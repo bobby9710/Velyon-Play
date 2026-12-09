@@ -11,7 +11,8 @@
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "prebuild": "node scripts/prepare-covers.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.7.0",
