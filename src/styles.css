@@ -16,3 +16,5 @@
 .resume-actions{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 12px}.resume-actions button{display:flex;align-items:center;gap:5px;background:#7545ff;color:white;border:0;border-radius:8px;padding:8px;font-size:12px}.resume-actions button:last-child{background:#29233b}.resume-card{min-width:0}.resume-card:hover{transform:none}
 
 .detail-actions{align-items:center;gap:8px}.detail-actions .detail-icon{width:46px;height:46px;padding:0;justify-content:center;flex-shrink:0}.detail-info{margin-top:20px;border-top:1px solid #ffffff20;padding-top:12px}.detail-info h3{margin:0}.detail{max-height:90vh;overflow:auto}.resume-card:hover{transform:scale(1.02)}
+
+.smart-tv button:focus,.smart-tv select:focus,.smart-tv input:focus{outline:3px solid #c38aff;outline-offset:3px}.smart-tv .mobile-bottom,.smart-tv .mobile-menu{display:none!important}.smart-tv .sidebar{position:sticky;left:0}.smart-tv .media-card:focus{border-color:#a329ff}.smart-tv .premium-tools button{min-width:48px;min-height:48px}
