@@ -1,6 +1,6 @@
 {
   "name": "velyon-play",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,7 +19,8 @@
     "lucide-react": "^0.468.0",
     "hls.js": "^1.5.18",
     "@capacitor/core": "^7.0.0",
-    "@capacitor/android": "^7.0.0"
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.0.0"
   },
   "devDependencies": {
     "typescript": "^5.7.3",
