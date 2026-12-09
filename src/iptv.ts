@@ -11,7 +11,7 @@ export function parseIPTV(text:string):Item[]{
  const title=entry.slice(entry.lastIndexOf(",")+1).trim();if(!title)continue;
  const identity=attr("tvg-id")||title;const id="iptv-br-"+encodeURIComponent(identity.toLowerCase());
  const old=channels.get(id);if(old){if(old.stream!==url.href&&!old.sources?.includes(url.href))old.sources=[...(old.sources||[]),url.href];continue}
- const logo=attr("tvg-logo");channels.set(id,{id,title,kind:"Canal",genre:attr("group-title")||"TV brasileira",description:"Transmissão externa indexada pelo IPTV-org. Disponibilidade e direitos dependem da emissora.",image:logo.startsWith("https://")?logo:"/favicon.svg",stream:url.href,sourcePage:IPTV_BR});
+ const logo=attr("tvg-logo");channels.set(id,{id,title,kind:"Canal",genre:attr("group-title")||"TV brasileira",description:"Transmissão externa indexada pelo IPTV-org. Disponibilidade e direitos dependem da emissora.",image:logo.startsWith("https://")?logo:"/favicon.svg",stream:url.href,sourcePage:IPTV_BR,epgId:attr("tvg-id")||undefined});
  if(channels.size>=2000)break;
  }return [...channels.values()];
 }
