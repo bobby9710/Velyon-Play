@@ -11,7 +11,8 @@
       "stream": "https://video.blender.org/download/web-videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-720.mp4",
       "license": "Creative Commons Attribution (Blender Studio; conferir versão na fonte)",
       "sourcePage": "https://studio.blender.org/films/",
-      "year": 2019
+      "year": 2019,
+      "durationMinutes": 8
     },
     {
       "id": "coffee-run",
@@ -23,7 +24,8 @@
       "stream": "https://video.blender.org/download/web-videos/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1-720.mp4",
       "license": "Creative Commons Attribution (Blender Studio; conferir versão na fonte)",
       "sourcePage": "https://studio.blender.org/films/",
-      "year": 2020
+      "year": 2020,
+      "durationMinutes": 3
     },
     {
       "id": "charge",
@@ -35,7 +37,8 @@
       "stream": "https://video.blender.org/download/web-videos/04da454b-9893-4184-98f3-248d00625efe-1080.mp4",
       "license": "Creative Commons Attribution (Blender Studio; conferir versão na fonte)",
       "sourcePage": "https://studio.blender.org/films/",
-      "year": 2022
+      "year": 2022,
+      "durationMinutes": 4
     },
     {
       "id": "caminandes-3",
@@ -50,7 +53,8 @@
       "seriesId": "caminandes",
       "season": 1,
       "episode": 3,
-      "year": 2016
+      "year": 2016,
+      "durationMinutes": 3
     }
   ]
 }
