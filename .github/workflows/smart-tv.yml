@@ -1,0 +1,24 @@
+name: Smart TV packages
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm run build -- --base ./ --target chrome79
+      - run: npx tauri icon public/favicon.svg
+      - run: node scripts/prepare-tv.mjs
+      - run: npm install -g @webos-tools/cli
+      - run: mkdir -p tv-packages && ares-package --no-minify -o tv-packages tv-build/webos
+      - run: cd tv-build/tizen && zip -r ../../tv-packages/Velyon-Samsung-unsigned.zip .
+      - name: Publish test packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "tv-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" tv-packages/* --target "$GITHUB_SHA" --title "Smart TV test packages" --notes "LG IPK and unsigned Samsung project ZIP. Samsung requires certificate signing before installation." --prerelease
