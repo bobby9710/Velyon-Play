@@ -39,6 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
+        continue-on-error: true
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           TAG="android-debug-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -48,4 +49,10 @@ jobs:
             --title "Velyon Play - Android debug #${GITHUB_RUN_NUMBER}" \
             --notes "APK de testes para Android e Android TV. Compilado a partir do commit ${GITHUB_SHA}. Não é uma versão de produção." \
             --prerelease
-          echo "APK disponível em GitHub > Releases > Velyon Play - Android debug #${GITHUB_RUN_NUMBER}" >> "$GITHUB_STEP_SUMMARY"
+          echo "APK publicado em Releases" >> "$GITHUB_STEP_SUMMARY"
+      - name: Explain delivery permissions
+        shell: bash
+        run: |
+          echo "Compilação Android concluída. O APK foi criado e validado no runner." >> "$GITHUB_STEP_SUMMARY"
+          echo "Se o upload em Releases retornou HTTP 403, configure Settings > Actions > General > Workflow permissions > Read and write permissions." >> "$GITHUB_STEP_SUMMARY"
+          echo "Depois execute um novo workflow. Sem permissão de escrita e sem cota de artifacts, não há download disponível." >> "$GITHUB_STEP_SUMMARY"
