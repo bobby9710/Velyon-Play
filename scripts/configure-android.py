@@ -37,3 +37,27 @@ for folder in res.glob("drawable*"):
     for old in folder.glob("splash.*"):
         old.unlink()
 (dest/"splash.xml").write_text(splash,encoding="utf-8")
+
+# Native Media3 player and Capacitor bridge.
+java=Path("android/app/src/main/java/com/velyon/play")
+java.mkdir(parents=True,exist_ok=True)
+for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java"]:
+    shutil.copy(Path("assets/android")/name,java/name)
+(java/"MainActivity.java").write_text("""package com.velyon.play;
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+public class MainActivity extends BridgeActivity {
+ @Override public void onCreate(Bundle savedInstanceState){
+  registerPlugin(VelyonPlayerPlugin.class);
+  super.onCreate(savedInstanceState);
+ }
+}
+""",encoding="utf-8")
+if not any(x.get(a("name"))==".VelyonPlayerActivity" for x in app.findall("activity")):
+    ET.SubElement(app,"activity",{a("name"):".VelyonPlayerActivity",a("exported"):"false",a("theme"):"@android:style/Theme.Material.NoActionBar",a("configChanges"):"orientation|screenSize|keyboardHidden"})
+tree.write(p,encoding="utf-8",xml_declaration=True)
+gradle=Path("android/app/build.gradle")
+g=gradle.read_text()
+if "androidx.media3:media3-exoplayer:" not in g:
+    g += "\ndependencies {\n" + "".join("    implementation 'androidx.media3:"+module+":1.6.1'\n" for module in ["media3-exoplayer","media3-exoplayer-hls","media3-exoplayer-dash","media3-ui"]) + "}\n"
+    gradle.write_text(g)
