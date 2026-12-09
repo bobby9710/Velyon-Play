@@ -28,7 +28,23 @@ jobs:
       - run: npm install
       - run: npx tauri icon public/favicon.svg
       - run: npm run desktop:build -- --bundles "${{ matrix.bundles }}"
+      - name: Verify generated installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=()
+          while IFS= read -r -d '' file; do files+=("$file"); done < <(find src-tauri/target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) -print0)
+          test "${#files[@]}" -gt 0
+          printf '%s\n' "${files[@]}"
+          for file in "${files[@]}"; do
+            test -s "$file"
+            ls -lh "$file"
+            sha256sum "$file"
+          done
+          echo "Desktop installers compiled and verified on $RUNNER_OS." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish private test release
+        id: publish
+        continue-on-error: true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -36,6 +52,15 @@ jobs:
           set -euo pipefail
           files=()
           while IFS= read -r -d '' file; do files+=("$file"); done < <(find src-tauri/target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) -print0)
-          test "${#files[@]}" -gt 0
           tag="desktop-${RUNNER_OS,,}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Velyon Play Desktop - $RUNNER_OS #$GITHUB_RUN_NUMBER" --notes "Experimental unsigned desktop installers. Commit $GITHUB_SHA." --prerelease
+          echo "Installers published to GitHub Releases." >> "$GITHUB_STEP_SUMMARY"
+      - name: Report blocked release permissions
+        if: steps.publish.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::warning::Installers built successfully, but publication was blocked. Check Settings > Actions > General > Workflow permissions > Read and write permissions."
+          echo "### Installers built but not downloadable" >> "$GITHUB_STEP_SUMMARY"
+          echo "The GitHub token could not publish a private Release (often HTTP 403)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Enable Settings > Actions > General > Workflow permissions > Read and write permissions, then start a NEW workflow run." >> "$GITHUB_STEP_SUMMARY"
+          echo "The generated files only exist on the temporary runner until publication succeeds." >> "$GITHUB_STEP_SUMMARY"
