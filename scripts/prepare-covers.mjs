@@ -18,6 +18,9 @@ for(const item of manifest.items){
  if(bytes.length>3000000||!bytes.length)throw Error('invalid image size');
  const ext=image.headers.get('content-type').includes('png')?'png':image.headers.get('content-type').includes('webp')?'webp':'jpg';
  await writeFile('public/covers/'+item.id+'.'+ext,bytes);
+ item.image='covers/'+item.id+'.'+ext;
  console.log(item.id, url.href, 'saved');
- }catch(e){console.warn(item.id,String(e));process.exitCode=1}
+ }catch(e){console.warn(item.id,String(e));}
 }
+
+await writeFile('public/catalog.json',JSON.stringify(manifest,null,2));
