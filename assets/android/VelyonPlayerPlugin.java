@@ -15,6 +15,6 @@ public class VelyonPlayerPlugin extends Plugin {
  }
  @ActivityCallback private void finished(PluginCall call,ActivityResult result){
  if(call==null)return;Intent data=result.getData();JSObject out=new JSObject();
- out.put("position",data==null?0:data.getLongExtra("position",0));out.put("failed",data!=null&&data.getBooleanExtra("failed",false));call.resolve(out);
+ out.put("position",data==null?0:data.getLongExtra("position",0));out.put("failed",data!=null&&data.getBooleanExtra("failed",false));out.put("completed",data!=null&&data.getBooleanExtra("completed",false));call.resolve(out);
  }
 }
