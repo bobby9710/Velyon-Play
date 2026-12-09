@@ -1,6 +1,8 @@
 name: Android debug APK
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -27,7 +29,23 @@ jobs:
       - run: python3 scripts/configure-android.py
       - run: npx cap sync android
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Velyon-Play-Android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify built APK
+        shell: bash
+        run: |
+          test -s android/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK in GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          TAG="android-debug-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$TAG" "$APK#Velyon-Play-debug.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Velyon Play - Android debug #${GITHUB_RUN_NUMBER}" \
+            --notes "APK de testes para Android e Android TV. Compilado a partir do commit ${GITHUB_SHA}. Não é uma versão de produção." \
+            --prerelease
+          echo "APK disponível em GitHub > Releases > Velyon Play - Android debug #${GITHUB_RUN_NUMBER}" >> "$GITHUB_STEP_SUMMARY"
