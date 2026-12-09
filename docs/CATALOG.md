@@ -14,3 +14,11 @@ node scripts/check-sources.mjs
 ```
 
 A primeira verificação valida o esquema usado no aplicativo. A segunda consulta cabeçalhos e intervalos de bytes das fontes. Valide também a licença, a reprodução e os idiomas antes de adicionar um título.
+
+## Fontes alternativas e continuidade
+
+O manifesto `public/catalog-mirrors.json` inclui cópias das mesmas obras em hospedagens independentes. O aplicativo também consulta catálogos HTTPS adicionais configurados em `VITE_CATALOG_MIRRORS` (URLs separadas por vírgula, até oito feeds remotos no total). Cada provedor atualiza separadamente a última lista válida. A indisponibilidade de um provedor não remove os títulos das outras listas.
+
+Provedores devem usar o mesmo `id` para a mesma edição sempre que possível. Filmes com IDs diferentes podem ser unidos por título, tipo e ano. Para séries e animes, também precisam coincidir o `seriesId`, a temporada e o episódio. Edições de anos diferentes ficam separadas. Uma obra anunciada com faixa PT-BR só aceita, de outro catálogo, fontes com a faixa correspondente declarada.
+
+O player tenta primeiro uma origem diferente se o vídeo falhar, retoma a posição em vídeos sob demanda e continua a transmissão ao vivo a partir do ponto atual da emissora. Cada player prioriza, durante a sessão, a última fonte que reproduziu o título. O aplicativo pesquisa apenas nas fontes configuradas. A qualidade da alternativa depende do arquivo e do dispositivo.

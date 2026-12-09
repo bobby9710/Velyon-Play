@@ -1,7 +1,33 @@
-import {Capacitor,registerPlugin} from "@capacitor/core";
-const player=registerPlugin<{play(options:{url:string;title:string;position:number;live:boolean}):Promise<{position:number;failed:boolean;completed?:boolean;channelDelta?:number}>}>("VelyonPlayer");
-export async function nativePlay(id:string,title:string,url:string,live=false):Promise<"unavailable"|"failed"|"completed"|"closed"|"previous"|"next">{
- if(Capacitor.getPlatform()!=="android"||!Capacitor.isPluginAvailable("VelyonPlayer")||!url.startsWith("https://"))return "unavailable";
- const key="velyon-progress-"+id;let position=0;try{position=Math.max(0,Number(localStorage.getItem(key))||0)*1000}catch{}
- try{const result=await player.play({url,title,position:live?0:Math.round(position),live});try{live||result.completed?localStorage.removeItem(key):localStorage.setItem(key,String(result.position/1000))}catch{}if(result.channelDelta===1)return "next";if(result.channelDelta===-1)return "previous";return result.failed?"failed":result.completed?"completed":"closed"}catch{return "failed"}
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { sourceFailed, sourceWorked } from "./sources";
+
+type NativeResult = "unavailable" | "failed" | "completed" | "closed" | "previous" | "next";
+const player = registerPlugin<{
+  play(options: { url: string; urls: string[]; title: string; position: number; live: boolean }): Promise<{
+    position: number; failed: boolean; completed?: boolean; channelDelta?: number; workedUrl?: string;
+  }>;
+}>("VelyonPlayer");
+
+export async function nativePlay(id: string, title: string, urls: string[], live = false): Promise<NativeResult> {
+  if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer") || !urls.length) {
+    return "unavailable";
+  }
+  const key = "velyon-progress-" + id;
+  let position = 0;
+  try { position = Math.max(0, Number(localStorage.getItem(key)) || 0) * 1000; } catch {}
+  try {
+    const result = await player.play({ url: urls[0], urls, title, position: live ? 0 : Math.round(position), live });
+    try {
+      if (live || result.completed) localStorage.removeItem(key);
+      else if (!result.failed || result.position > 0) localStorage.setItem(key, String(result.position / 1000));
+    } catch {}
+    if (result.failed) {
+      for (const url of urls) sourceFailed(id, "android", url);
+      return "failed";
+    }
+    if (result.workedUrl && urls.includes(result.workedUrl)) sourceWorked(id, "android", result.workedUrl);
+    if (result.channelDelta === 1) return "next";
+    if (result.channelDelta === -1) return "previous";
+    return result.completed ? "completed" : "closed";
+  } catch { return "failed"; }
 }

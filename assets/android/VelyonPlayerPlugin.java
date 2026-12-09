@@ -1,20 +1,52 @@
 package com.velyon.play;
+
 import android.content.Intent;
 import android.net.Uri;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.*;
-@CapacitorPlugin(name="VelyonPlayer")
+import java.util.ArrayList;
+
+@CapacitorPlugin(name = "VelyonPlayer")
 public class VelyonPlayerPlugin extends Plugin {
- @PluginMethod public void play(PluginCall call){
- String url=call.getString("url","");
- if(!"https".equalsIgnoreCase(Uri.parse(url).getScheme())||Uri.parse(url).getHost()==null){call.reject("HTTPS required");return;}
- Intent i=new Intent(getActivity(),VelyonPlayerActivity.class);
- i.putExtra("url",url);i.putExtra("live",Boolean.TRUE.equals(call.getBoolean("live",false)));i.putExtra("title",call.getString("title","Velyon Play"));i.putExtra("position",call.getLong("position",0L));
- startActivityForResult(call,i,"finished");
- }
- @ActivityCallback private void finished(PluginCall call,ActivityResult result){
- if(call==null)return;Intent data=result.getData();JSObject out=new JSObject();
- out.put("position",data==null?0:data.getLongExtra("position",0));out.put("failed",data!=null&&data.getBooleanExtra("failed",false));out.put("completed",data!=null&&data.getBooleanExtra("completed",false));out.put("channelDelta",data==null?0:data.getIntExtra("channelDelta",0));call.resolve(out);
- }
+    @PluginMethod
+    public void play(PluginCall call) {
+        ArrayList<String> urls = new ArrayList<>();
+        JSArray input = call.getArray("urls");
+        if (input != null) {
+            for (int index = 0; index < input.length() && urls.size() < 16; index++) {
+                addSource(urls, input.optString(index, ""));
+            }
+        }
+        if (urls.isEmpty()) addSource(urls, call.getString("url", ""));
+        if (urls.isEmpty()) {
+            call.reject("HTTPS required");
+            return;
+        }
+        Intent intent = new Intent(getActivity(), VelyonPlayerActivity.class);
+        intent.putStringArrayListExtra("urls", urls);
+        intent.putExtra("live", Boolean.TRUE.equals(call.getBoolean("live", false)));
+        intent.putExtra("title", call.getString("title", "Velyon Play"));
+        intent.putExtra("position", call.getLong("position", 0L));
+        startActivityForResult(call, intent, "finished");
+    }
+
+    private void addSource(ArrayList<String> urls, String value) {
+        Uri uri = Uri.parse(value);
+        if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null &&
+                uri.getUserInfo() == null && !urls.contains(value)) urls.add(value);
+    }
+
+    @ActivityCallback
+    private void finished(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Intent data = result.getData();
+        JSObject out = new JSObject();
+        out.put("position", data == null ? 0 : data.getLongExtra("position", 0));
+        out.put("failed", data != null && data.getBooleanExtra("failed", false));
+        out.put("completed", data != null && data.getBooleanExtra("completed", false));
+        out.put("channelDelta", data == null ? 0 : data.getIntExtra("channelDelta", 0));
+        if (data != null) out.put("workedUrl", data.getStringExtra("workedUrl"));
+        call.resolve(out);
+    }
 }

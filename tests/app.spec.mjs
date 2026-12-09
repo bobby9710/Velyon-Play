@@ -56,6 +56,7 @@ test.beforeEach(async ({ page }) => {
     serveMP4(route) : route.abort());
   await page.route(origin + "/**", route => {
     const name = new URL(route.request().url()).pathname.slice(1);
+    if (name === "capa.png") return route.abort();
     if (name === "live.m3u8") return route.fulfill({ status: 404, headers: cors });
     return route.fulfill({ path: join(fixtureDir, name), headers: cors,
       contentType: name.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t" });
@@ -139,4 +140,103 @@ test("reabre offline após instalar o shell", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "Assistir agora" })).toBeVisible();
   await nav(page, "Séries").click();
   await expect(card(page, "Caminandes")).toBeVisible();
+});
+
+test("combina provedores por edição e troca a fonte sem perder o ponto", async ({ page }) => {
+  const item = {
+    id: "filme-provedor-a", kind: "Filme", title: "Filme de Validação", year: 2021,
+    genre: "Teste", description: "Mídia criada para o teste.",
+    image: origin + "/capa.png", license: "Mídia de teste", sourcePage: origin + "/origem",
+    stream: "https://primary.velyon.test/movie.mp4",
+  };
+  const mirror = "https://mirror.velyon.test/movie.mp4";
+  const primary = page.waitForRequest(item.stream);
+  const secondary = page.waitForRequest(mirror);
+  await page.route("**/catalog.json", route => route.fulfill({ json: {
+    version: 1, items: [item, { id: "registro-inválido" }],
+  } }));
+  await page.route("**/catalog-mirrors.json", route => route.fulfill({ json: {
+    version: 1, items: [
+      { ...item, id: "filme-provedor-b", stream: mirror },
+      { ...item, id: "remake", year: 2024, stream: "https://remake.velyon.test/movie.mp4" },
+    ],
+  } }));
+  await page.route(item.stream, serveMP4);
+  await page.route(mirror, serveMP4);
+  await page.goto("/");
+  await nav(page, "Filmes").click();
+  const cards = page.locator(".media-card").filter({ hasText: item.title });
+  await expect(cards).toHaveCount(2);
+  await expect(card(page, "Coffee Run")).toBeVisible();
+  await cards.filter({ hasText: "2021" }).click();
+  await dialog(page).getByRole("button", { name: "Favoritar" }).click();
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await primary;
+  await expect.poll(() => media(page).evaluate(v => v.currentTime)).toBeGreaterThan(0);
+  await media(page).evaluate(v => { v.currentTime = 3; });
+  await expect.poll(() => page.evaluate(() => Number(localStorage.getItem("velyon-progress-filme-provedor-a")) ||
+    Number(localStorage.getItem("velyon-progress-filme-provedor-b")))).toBeGreaterThan(2);
+  await media(page).evaluate(v => v.dispatchEvent(new Event("error")));
+  await secondary;
+  await expect.poll(() => media(page).evaluate(v => v.currentSrc)).toBe(mirror);
+  await expect.poll(() => media(page).evaluate(v => v.currentTime)).toBeGreaterThan(2);
+  await expect(player(page).locator("header strong")).toHaveText(item.title);
+  await page.keyboard.press("Escape");
+  await nav(page, "Favoritos").click();
+  await expect(card(page, item.title)).toBeVisible();
+  await card(page, item.title).click();
+  await dialog(page).getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect.poll(() => media(page).evaluate(v => v.currentSrc)).toBe(mirror);
+});
+
+test("mantém o catálogo quando um provedor fica fora do ar", async ({ page }) => {
+  const item = {
+    id: "fonte-salva", kind: "Filme", title: "Título salvo", year: 2022,
+    genre: "Teste", description: "Mídia de teste.",
+    image: origin + "/capa.png", license: "Mídia de teste", sourcePage: origin + "/origem",
+    stream: "https://primary.velyon.test/movie.mp4",
+  };
+  let available = true;
+  await page.route("**/catalog.json", route => available
+    ? route.fulfill({ json: { version: 1, items: [item] } })
+    : route.fulfill({ status: 503 }));
+  await page.route("**/catalog-mirrors.json", route => route.fulfill({ json: {
+    version: 1, items: [{ ...item, id: "outro-titulo", title: "Outro título", year: 2024 }],
+  } }));
+  await page.goto("/");
+  await nav(page, "Filmes").click();
+  await expect(card(page, item.title)).toBeVisible();
+  available = false;
+  await page.reload();
+  await nav(page, "Filmes").click();
+  await expect(card(page, item.title)).toBeVisible();
+  await expect(card(page, "Outro título")).toBeVisible();
+  await expect(card(page, "Coffee Run")).toBeVisible();
+});
+
+test("busca uma fonte nova ao esgotar as disponíveis e continua na mesma tela", async ({ page }) => {
+  const original = "https://primeiro.velyon.test/episode.mp4";
+  const replacement = "https://segundo.velyon.test/episode.mp4";
+  const item = {
+    id: "recuperacao", kind: "Filme", title: "Recuperação automática", year: 2024,
+    genre: "Teste", description: "Mídia de teste.", image: origin + "/capa.png",
+    license: "Mídia de teste", sourcePage: origin + "/origem", stream: original,
+  };
+  let sourceFailed = false;
+  await page.route("**/catalog.json", route => route.fulfill({ json: { version: 1, items: [item] } }));
+  await page.route("**/catalog-mirrors.json", route => route.fulfill({ json: {
+    version: 1, items: sourceFailed ? [{ ...item, id: "recuperacao-espelho", stream: replacement }] : [],
+  } }));
+  await page.route(original, route => {
+    sourceFailed = true;
+    return route.fulfill({ status: 410 });
+  });
+  await page.route(replacement, serveMP4);
+  await page.goto("/");
+  await nav(page, "Filmes").click();
+  await card(page, item.title).click();
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await expect.poll(() => media(page).evaluate(v => v.currentSrc)).toBe(replacement);
+  await expect.poll(() => media(page).evaluate(v => v.currentTime)).toBeGreaterThan(0);
+  await expect(player(page).locator("header strong")).toHaveText(item.title);
 });

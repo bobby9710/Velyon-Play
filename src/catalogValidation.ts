@@ -11,14 +11,14 @@ export function httpsUrl(value: unknown): string | undefined {
   } catch {}
 }
 
-export function parseCatalog(manifest: unknown, base: string): Item[] {
+export function parseCatalog(manifest: unknown, base: string, allowPartial = false): Item[] {
   const data = manifest as { version?: number; items?: unknown[] } | null;
   if (data?.version !== 1 || !Array.isArray(data.items) || data.items.length > 10000) {
     throw new Error("Catálogo inválido");
   }
 
   const ids = new Set<string>();
-  return data.items.map(entry => {
+  const parseItem = (entry: unknown): Item => {
     const item = entry as Item | null;
     if (!item || !text(item.id) || ids.has(item.id) || !kinds.has(item.kind) ||
         ![item.title, item.genre, item.description, item.license].every(text)) {
@@ -49,5 +49,12 @@ export function parseCatalog(manifest: unknown, base: string): Item[] {
     }
     ids.add(item.id);
     return { ...item, stream, sourcePage, image, sources: item.sources?.map(url => httpsUrl(url)!) };
-  });
+  };
+  if (!allowPartial) return data.items.map(parseItem);
+  const items: Item[] = [];
+  for (const entry of data.items) {
+    try { items.push(parseItem(entry)); } catch {}
+  }
+  if (data.items.length && !items.length) throw new Error("Catálogo sem entradas válidas");
+  return items;
 }

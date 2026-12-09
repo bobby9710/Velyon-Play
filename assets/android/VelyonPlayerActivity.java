@@ -16,7 +16,10 @@ import androidx.media3.common.*;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 public class VelyonPlayerActivity extends Activity {
- private ExoPlayer player;private PlayerView view;private long position;private boolean failed=false;private boolean resume=true;private boolean completed=false;private boolean live=false;private int channelDelta=0; private int retries=0;
+ private ExoPlayer player;private PlayerView view;private long position;private boolean failed=false;private boolean resume=true;private boolean completed=false;private boolean live=false;private int channelDelta=0; private ArrayList<String> sources;
+ private int sourceIndex;
+ private String workedUrl;
+ private final Runnable sourceTimeout=this::nextSource;
  private FrameLayout overlay; private LinearLayout top,bottom,center; private TextView time; private Button quality; private Button toggle; private SeekBar progress; private boolean dragging=false;
  private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  private final Runnable hide=()->{if(player!=null&&player.isPlaying())overlay.setVisibility(View.GONE);};
@@ -30,14 +33,92 @@ public class VelyonPlayerActivity extends Activity {
  private boolean tv(){return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)==Configuration.UI_MODE_TYPE_TELEVISION;}
  private void rotateScreen(){boolean landscape=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;setRequestedOrientation(landscape?ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);}
  private void tracks(int type){if(player==null)return;ArrayList<String> labels=new ArrayList<>();ArrayList<TrackSelectionOverride> overrides=new ArrayList<>();labels.add(type==C.TRACK_TYPE_TEXT?"Desativar legendas":"Automático");overrides.add(null);for(Tracks.Group g:player.getCurrentTracks().getGroups()){if(g.getType()!=type)continue;for(int i=0;i<g.length;i++){if(!g.isTrackSupported(i))continue;Format f=g.getTrackFormat(i);String lang=f.language==null?"Idioma não informado":new java.util.Locale(f.language).getDisplayLanguage(new java.util.Locale("pt","BR"));labels.add((g.isTrackSelected(i)?"✓ ":"")+(type==C.TRACK_TYPE_VIDEO?(f.height>0?f.height+"p":"Qualidade "+(i+1)):(f.label==null?lang:f.label)));overrides.add(new TrackSelectionOverride(g.getMediaTrackGroup(),i));}}if(labels.size()==1){Toast.makeText(this,"Nenhuma faixa alternativa disponível",Toast.LENGTH_SHORT).show();return;}new AlertDialog.Builder(this).setTitle(type==C.TRACK_TYPE_VIDEO?"Qualidade do vídeo":type==C.TRACK_TYPE_TEXT?"Legendas":"Áudio").setItems(labels.toArray(new String[0]),(d,i)->{if(player==null)return;TrackSelectionParameters.Builder b=player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type,i==0&&type==C.TRACK_TYPE_TEXT);if(i>0)b.addOverride(overrides.get(i));player.setTrackSelectionParameters(b.build());}).setNegativeButton("Cancelar",null).show();}
- @Override public void onCreate(Bundle state){super.onCreate(state);live=getIntent().getBooleanExtra("live",false);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);getWindow().getDecorView().setSystemUiVisibility(5894);position=state==null?getIntent().getLongExtra("position",0):state.getLong("position");FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);view=new PlayerView(this);view.setUseController(false);root.addView(view,new FrameLayout.LayoutParams(-1,-1));overlay=new FrameLayout(this);root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));overlay.setOnClickListener(v->{overlay.setVisibility(View.GONE);handler.removeCallbacks(hide);});view.setOnClickListener(v->showControls());
+ @Override public void onCreate(Bundle state){super.onCreate(state);live=getIntent().getBooleanExtra("live",false);sources=getIntent().getStringArrayListExtra("urls");sourceIndex=state==null?0:state.getInt("sourceIndex");getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);getWindow().getDecorView().setSystemUiVisibility(5894);position=state==null?getIntent().getLongExtra("position",0):state.getLong("position");FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);view=new PlayerView(this);view.setUseController(false);root.addView(view,new FrameLayout.LayoutParams(-1,-1));overlay=new FrameLayout(this);root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));overlay.setOnClickListener(v->{overlay.setVisibility(View.GONE);handler.removeCallbacks(hide);});view.setOnClickListener(v->showControls());
  top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(12),dp(12),dp(12),dp(12));top.setBackgroundColor(0x99000000);Button back=action("←");back.setTextSize(26);back.setContentDescription("Voltar");top.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));back.setOnClickListener(v->finish());TextView title=new TextView(this);title.setText(getIntent().getStringExtra("title"));title.setTextColor(Color.WHITE);title.setTextSize(18);title.setMaxLines(2);title.setPadding(dp(10),0,dp(10),0);top.addView(title,new LinearLayout.LayoutParams(0,-2,1));overlay.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
  center=new LinearLayout(this);center.setGravity(Gravity.CENTER);Button rewind=action(live?"‹ Canal":"↶ 10s");center.addView(rewind,new LinearLayout.LayoutParams(dp(64),dp(56)));rewind.setOnClickListener(v->{if(live){channelDelta=-1;finish();}else seek(-10000); });toggle=action("▶");toggle.setTextSize(28);GradientDrawable purple=new GradientDrawable();purple.setColor(0xff7545ff);purple.setCornerRadius(dp(40));toggle.setBackground(purple);LinearLayout.LayoutParams middle=new LinearLayout.LayoutParams(dp(72),dp(72));middle.setMargins(dp(20),0,dp(20),0);center.addView(toggle,middle);toggle.setOnClickListener(v->{if(player!=null){if(player.isPlaying())player.pause();else player.play();}showControls();});Button forward=action(live?"Canal ›":"10s ↷");center.addView(forward,new LinearLayout.LayoutParams(dp(64),dp(56)));forward.setOnClickListener(v->{if(live){channelDelta=1;finish();}else seek(10000); });overlay.addView(center,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
  bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);bottom.setPadding(dp(12),dp(8),dp(12),dp(16));bottom.setBackgroundColor(0xAA000000);progress=new SeekBar(this);progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffa329ff));progress.setThumbTintList(android.content.res.ColorStateList.valueOf(0xffc38aff));bottom.addView(progress,new LinearLayout.LayoutParams(-1,dp(40)));if(live)progress.setVisibility(View.GONE);progress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){dragging=true;handler.removeCallbacks(hide);}public void onProgressChanged(SeekBar b,int n,boolean user){}public void onStopTrackingTouch(SeekBar b){if(player!=null&&player.getDuration()>0)player.seekTo(player.getDuration()*b.getProgress()/1000);dragging=false;showControls();}});time=new TextView(this);time.setTextColor(Color.WHITE);bottom.addView(time);LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER);addAction(tools,"Áudio",()->tracks(C.TRACK_TYPE_AUDIO));addAction(tools,"Legendas",()->tracks(C.TRACK_TYPE_TEXT));if(!live)addAction(tools,"1×",()->{if(player!=null)new AlertDialog.Builder(this).setTitle("Velocidade").setItems(new String[]{"0,75×","1×","1,25×","1,5×","2×"},(d,i)->{if(player!=null)player.setPlaybackSpeed(new float[]{.75f,1f,1.25f,1.5f,2f}[i]);}).show();});addAction(tools,"Auto",()->tracks(C.TRACK_TYPE_VIDEO));quality=(Button)tools.getChildAt(tools.getChildCount()-1);quality.setContentDescription("Qualidade do vídeo");if(!tv()){addAction(tools,"⛶",()->rotateScreen());((Button)tools.getChildAt(tools.getChildCount()-1)).setTextSize(26);}bottom.addView(tools,new LinearLayout.LayoutParams(-1,-2));overlay.addView(bottom,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(root);showControls();view.requestFocus();}
- @Override protected void onStart(){super.onStart();handler.removeCallbacks(tick);handler.post(tick);String url=getIntent().getStringExtra("url");if(url==null||!"https".equalsIgnoreCase(Uri.parse(url).getScheme())){failed=true;finish();return;}player=new ExoPlayer.Builder(this).build();view.setPlayer(player);MediaItem.Builder item=new MediaItem.Builder().setUri(url);String path=Uri.parse(url).getPath();if(path!=null&&path.endsWith(".m3u8"))item.setMimeType(MimeTypes.APPLICATION_M3U8);else if(path!=null&&path.endsWith(".mpd"))item.setMimeType(MimeTypes.APPLICATION_MPD);player.setMediaItem(item.build());if(position>0)player.seekTo(position);player.addListener(new Player.Listener(){@Override public void onPlaybackStateChanged(int state){if(state==Player.STATE_ENDED){completed=true;finish();}}@Override public void onPlayerError(PlaybackException error){if(retries++<2&&error.errorCode>=2000&&error.errorCode<3000){player.prepare();}else{failed=true;Toast.makeText(VelyonPlayerActivity.this,"Falha na reprodução",Toast.LENGTH_SHORT).show();finish();}}});player.prepare();player.setPlayWhenReady(resume);}
+ @Override protected void onStart() {
+  super.onStart();
+  handler.removeCallbacks(tick);
+  handler.post(tick);
+  if (sources == null || sourceIndex >= sources.size()) {
+   failed = true;
+   finish();
+   return;
+  }
+  player = new ExoPlayer.Builder(this).build();
+  view.setPlayer(player);
+  player.addListener(new Player.Listener() {
+   @Override public void onPlaybackStateChanged(int state) {
+    if (state == Player.STATE_BUFFERING && player != null && player.getPlayWhenReady()) {
+     armSourceTimeout();
+    } else if (state == Player.STATE_READY && player != null) {
+     handler.removeCallbacks(sourceTimeout);
+     workedUrl = sources.get(sourceIndex);
+    } else if (state == Player.STATE_ENDED) {
+     completed = true;
+     finish();
+    }
+   }
+   @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+    if (ready && player != null && player.getPlaybackState() == Player.STATE_BUFFERING) armSourceTimeout();
+    if (!ready) handler.removeCallbacks(sourceTimeout);
+   }
+   @Override public void onPlayerError(PlaybackException error) {
+    nextSource();
+   }
+  });
+  openSource();
+ }
+
+ private void armSourceTimeout() {
+  handler.removeCallbacks(sourceTimeout);
+  handler.postDelayed(sourceTimeout, 9000);
+ }
+
+ private void openSource() {
+  Uri uri = Uri.parse(sources.get(sourceIndex));
+  MediaItem.Builder item = new MediaItem.Builder().setUri(uri);
+  String path = uri.getPath();
+  if (path != null && path.endsWith(".m3u8")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
+  else if (path != null && path.endsWith(".mpd")) item.setMimeType(MimeTypes.APPLICATION_MPD);
+  player.setMediaItem(item.build());
+  if (!live && position > 0) player.seekTo(position);
+  player.setPlayWhenReady(resume);
+  player.prepare();
+  if (resume) armSourceTimeout();
+ }
+
+ private void nextSource() {
+  handler.removeCallbacks(sourceTimeout);
+  if (player == null || isFinishing()) return;
+  if (!live && player.getCurrentPosition() > 0) position = player.getCurrentPosition();
+  resume = player.getPlayWhenReady();
+  if (sourceIndex + 1 < sources.size()) {
+   sourceIndex++;
+   // The view and current position stay in place during source recovery.
+   openSource();
+  } else {
+   failed = true;
+   finish();
+  }
+ }
  @Override public boolean dispatchKeyEvent(KeyEvent event){if(live&&event.getAction()==KeyEvent.ACTION_DOWN&&(event.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_UP||event.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_DOWN)){channelDelta=event.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_UP?1:-1;finish();return true;}if(event.getAction()==KeyEvent.ACTION_DOWN&&overlay!=null&&overlay.getVisibility()!=View.VISIBLE&&event.getKeyCode()!=KeyEvent.KEYCODE_BACK){showControls();toggle.requestFocus();return true;}return super.dispatchKeyEvent(event);}
  @Override protected void onStop(){handler.removeCallbacks(tick);handler.removeCallbacks(hide);release();super.onStop();}
- private void release(){if(player!=null){position=live||player.isCurrentMediaItemLive()||player.getPlaybackState()==Player.STATE_ENDED||(player.getDuration()>0&&player.getDuration()-player.getCurrentPosition()<5000)?0:player.getCurrentPosition();resume=player.getPlayWhenReady();view.setPlayer(null);player.release();player=null;}}
- @Override public void finish(){release();Intent result=new Intent();result.putExtra("position",position);result.putExtra("failed",failed);result.putExtra("completed",completed);result.putExtra("channelDelta",channelDelta);setResult(RESULT_OK,result);super.finish();}
- @Override protected void onSaveInstanceState(Bundle out){out.putLong("position",player==null?position:player.getCurrentPosition());super.onSaveInstanceState(out);}
+ private void release() {
+  handler.removeCallbacks(sourceTimeout);
+  if (player == null) return;
+  long current = player.getCurrentPosition();
+  if (live || completed || !failed && player.getDuration() > 0 && player.getDuration() - current < 5000) {
+   position = 0;
+  } else if (current > 0 || !failed) {
+   position = current;
+  }
+  resume = player.getPlayWhenReady();
+  view.setPlayer(null);
+  player.release();
+  player = null;
+ }
+ @Override public void finish(){release();Intent result=new Intent();result.putExtra("position",position);result.putExtra("failed",failed);result.putExtra("completed",completed);result.putExtra("channelDelta",channelDelta);result.putExtra("workedUrl",workedUrl);setResult(RESULT_OK,result);super.finish();}
+ @Override protected void onSaveInstanceState(Bundle out){out.putLong("position",player==null?position:player.getCurrentPosition());out.putInt("sourceIndex",sourceIndex);super.onSaveInstanceState(out);}
 }

@@ -13,6 +13,7 @@ permissions:
   contents: write
 env:
   VITE_CATALOG_URL: ${{ vars.VITE_CATALOG_URL }}
+  VITE_CATALOG_MIRRORS: ${{ vars.VITE_CATALOG_MIRRORS }}
   VITE_EPG_URL: ${{ vars.VITE_EPG_URL }}
 jobs:
   tv:
