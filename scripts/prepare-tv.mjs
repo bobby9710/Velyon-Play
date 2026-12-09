@@ -1,6 +1,7 @@
-import {cp,mkdir,readFile,writeFile} from 'node:fs/promises';
+import {cp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 for(const platform of ['webos','tizen']){
  const out='tv-build/'+platform;
+ await rm(out,{recursive:true,force:true});
  await mkdir(out,{recursive:true});
  await cp('dist',out,{recursive:true});
  await cp('tv/'+platform,out,{recursive:true});
