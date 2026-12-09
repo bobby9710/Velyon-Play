@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  VITE_CATALOG_URL: ${{ vars.VITE_CATALOG_URL }}
 jobs:
   tv:
     runs-on: ubuntu-latest
