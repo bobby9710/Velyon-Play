@@ -1,0 +1,6 @@
+# Android / Android TV / Fire TV
+Primeiro pacote experimental Capacitor, com player WebView existente. Media3 nativo ainda não integrado.
+No GitHub Actions, execute Android debug APK > Run workflow. Baixe o artefato e extraia app-debug.apk.
+Instalação local: adb install -r app-debug.apk.
+Testar controle direcional, voltar, reprodução MP4/HLS, memória, suspensão e retomada em cada aparelho. Fire OS baseado em Android é alvo experimental; dispositivos com outros sistemas não são suportados por este APK.
+Build debug não é distribuição comercial. Banner provisório; assinatura release e assets definitivos pendentes.
