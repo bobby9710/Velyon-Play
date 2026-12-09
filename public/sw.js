@@ -1,1 +1,48 @@
-const CACHE="velyon-shell-v2";self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(["/","/favicon.svg","/manifest.webmanifest"])))});self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("velyon-shell-")&&k!==CACHE).map(k=>caches.delete(k)))))});self.addEventListener("fetch",event=>{const r=event.request;if(r.method!=="GET"||new URL(r.url).origin!==self.location.origin||r.headers.has("range"))return;if(r.mode==="navigate"){event.respondWith(fetch(r).catch(()=>caches.match("/")));return}if(!["script","style","image","font"].includes(r.destination))return;event.respondWith(caches.match(r).then(hit=>hit||fetch(r).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(c=>c.put(r,copy))}return response})))})
+const CACHE = "velyon-shell-v4";
+const base = new URL(self.registration.scope);
+const shell = base.href;
+
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const response = await fetch(shell, { cache: "reload" });
+    if (!response.ok) throw new Error("Shell unavailable");
+    const html = await response.clone().text();
+    const assets = Array.from(html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g), match =>
+      new URL(match[1], shell).href
+    );
+    await cache.addAll([...assets, new URL("favicon.svg", base).href]);
+    await cache.put(shell, response);
+  })());
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith("velyon-shell-") && key !== CACHE)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET" || new URL(request.url).origin !== base.origin ||
+      !request.url.startsWith(shell) || request.headers.has("range")) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(async () => {
+      const cache = await caches.open(CACHE);
+      return (await cache.match(shell)) || Response.error();
+    }));
+  } else if (["script", "style", "image", "font"].includes(request.destination)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(request, { ignoreVary: true });
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone()).catch(() => {});
+      return response;
+    })());
+  }
+});

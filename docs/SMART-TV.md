@@ -1,5 +1,8 @@
-# Smart TV experimental targets
-Run npm install, npm run build -- --base ./, npx tauri icon public/favicon.svg, node scripts/prepare-tv.mjs.
-LG: use webOS CLI ares-package tv-build/webos, then install the IPK on a registered Developer Mode TV.
-Samsung: import tv-build/tizen into Tizen Studio and package/sign using a Samsung TV certificate profile. The package identifier is provisional and must match the certificate/project configuration.
-Current player is shared HTML5/HLS.js; AVPlay is not integrated yet. Older engines may require transpilation/polyfills. Verify local storage, asset paths, CORS, remote focus, back, playback and resume on real devices. No store publication or signed packages yet.
+# Velyon Play para Smart TV
+
+O workflow **Smart TV packages** compila a interface, gera um IPK para LG webOS e prepara um projeto ZIP para Samsung Tizen. A execução manual publica os pacotes em uma pré-release privada.
+
+- **LG webOS**. Use o Developer Mode e o CLI da LG para instalar a prévia.
+- **Samsung Tizen**. Abra o projeto no Tizen Studio com a extensão Samsung TV. Empacote e assine o WGT com o certificado para o aparelho de teste.
+
+A compilação usa caminhos relativos e tem como alvo Chromium 69. Em aparelhos reais, valide abertura pelo menu, navegação com setas e Voltar, reprodução HLS e MP4, troca de fonte, legendas e retomada.

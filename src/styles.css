@@ -34,3 +34,10 @@
 .samsung-player header,.samsung-player footer,.samsung-center{transition:opacity .2s ease}.samsung-player.controls-hidden header,.samsung-player.controls-hidden footer,.samsung-player.controls-hidden .samsung-center{opacity:0;visibility:hidden;pointer-events:none}
 
 .samsung-player select{background:#21182e;color:white;padding:12px;margin:8px;border-radius:8px}.samsung-subtitle{position:absolute;bottom:22%;left:10%;right:10%;text-align:center;font-size:28px;color:white;text-shadow:0 2px 4px black;white-space:pre-line;pointer-events:none}.samsung-player.controls-hidden .samsung-subtitle{bottom:8%}
+
+.guide-settings { margin: 0 0 1rem; }
+.guide-settings summary { cursor: pointer; width: fit-content; }
+.guide-settings form { display: grid; gap: .75rem; max-width: 40rem; padding-top: .75rem; }
+.guide-settings input { color: inherit; background: #151527; border: 1px solid #5d527a; border-radius: .5rem; padding: .75rem; }
+.guide-settings button { justify-self: start; }
+.guide-settings p { margin: 0; }

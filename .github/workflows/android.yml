@@ -1,10 +1,20 @@
 name: Android debug APK
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'assets/android/**'
+      - 'scripts/configure-android.py'
+      - 'capacitor.config.ts'
+      - 'package*.json'
+      - '.github/workflows/android.yml'
 permissions:
   contents: write
 env:
   VITE_CATALOG_URL: ${{ vars.VITE_CATALOG_URL }}
+  VITE_EPG_URL: ${{ vars.VITE_EPG_URL }}
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -25,9 +35,9 @@ jobs:
           test -x "$MANAGER"
           "$MANAGER" --version
           "$MANAGER" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
-      - run: npm install
+      - run: npm ci
       - run: npm run build
-      - run: npx cap add android
+      - run: npm run android:init
       - run: python3 scripts/configure-android.py
       - run: npx cap sync android
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
@@ -38,6 +48,7 @@ jobs:
           ls -lh android/app/build/outputs/apk/debug/app-debug.apk
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk
       - name: Publish APK in GitHub Releases
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -53,6 +64,7 @@ jobs:
             --prerelease
           echo "APK publicado em Releases" >> "$GITHUB_STEP_SUMMARY"
       - name: Explain delivery permissions
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           echo "Compilação Android concluída. O APK foi criado e validado no runner." >> "$GITHUB_STEP_SUMMARY"

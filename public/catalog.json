@@ -8,11 +8,14 @@
       "description": "Uma pastora e seu cão encontram espíritos antigos.",
       "kind": "Filme",
       "image": "https://video.blender.org/lazy-static/thumbnails/3d95fb3d-c866-42c8-9db1-fe82f48ccb95.jpg",
-      "stream": "https://video.blender.org/download/web-videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-720.mp4",
-      "license": "Creative Commons Attribution (Blender Studio; conferir versão na fonte)",
-      "sourcePage": "https://studio.blender.org/films/",
+      "stream": "https://video.blender.org/object-storage/web_videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-720.mp4",
+      "license": "CC BY 4.0 · Blender Foundation",
+      "sourcePage": "https://studio.blender.org/projects/spring/pages/about/",
       "year": 2019,
-      "durationMinutes": 8
+      "durationMinutes": 8,
+      "sources": [
+        "https://video.blender.org/object-storage/web_videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-480.mp4"
+      ]
     },
     {
       "id": "coffee-run",
@@ -21,11 +24,14 @@
       "description": "Uma jovem revisita lembranças de um relacionamento.",
       "kind": "Filme",
       "image": "https://video.blender.org/lazy-static/thumbnails/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1.jpg",
-      "stream": "https://video.blender.org/download/web-videos/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1-720.mp4",
-      "license": "Creative Commons Attribution (Blender Studio; conferir versão na fonte)",
-      "sourcePage": "https://studio.blender.org/films/",
+      "stream": "https://video.blender.org/object-storage/web_videos/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1-720.mp4",
+      "license": "CC BY 4.0 · Blender Foundation",
+      "sourcePage": "https://studio.blender.org/projects/coffee-run/pages/licensing/",
       "year": 2020,
-      "durationMinutes": 3
+      "durationMinutes": 3,
+      "sources": [
+        "https://video.blender.org/object-storage/web_videos/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1-480.mp4"
+      ]
     },
     {
       "id": "charge",
@@ -33,12 +39,82 @@
       "genre": "Ficção científica",
       "description": "Um homem enfrenta um robô de segurança em uma fábrica.",
       "kind": "Filme",
-      "image": "https://video.blender.org/lazy-static/thumbnails/ffd458f8-adaf-4d95-8e09-8cbef33fd9b4.jpg",
-      "stream": "https://video.blender.org/download/web-videos/04da454b-9893-4184-98f3-248d00625efe-1080.mp4",
-      "license": "Creative Commons Attribution (Blender Studio; conferir versão na fonte)",
-      "sourcePage": "https://studio.blender.org/films/",
+      "image": "https://video.blender.org/lazy-static/thumbnails/0dd54e62-2ae7-4db9-8144-4da805fbe4ba.jpg",
+      "stream": "https://video.blender.org/object-storage/web_videos/70528f27-fd51-479f-8146-abb5a7a81fff-720.mp4",
+      "license": "CC BY 4.0 · Blender Foundation",
+      "sourcePage": "https://studio.blender.org/projects/charge/",
       "year": 2022,
-      "durationMinutes": 4
+      "durationMinutes": 4,
+      "sources": [
+        "https://video.blender.org/object-storage/web_videos/01d4421b-55f7-4349-bb6c-b8aa3053ffe4-1080.mp4"
+      ]
+    },
+    {
+      "id": "sintel",
+      "title": "Sintel",
+      "genre": "Fantasia",
+      "description": "Uma jovem busca seu amigo dragão.",
+      "year": 2010,
+      "kind": "Filme",
+      "image": "https://video.blender.org/lazy-static/thumbnails/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40.jpg",
+      "stream": "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4",
+      "sources": [
+        "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-480.mp4"
+      ],
+      "license": "CC BY 3.0 · Blender Foundation",
+      "sourcePage": "https://durian.blender.org/",
+      "durationMinutes": 15
+    },
+    {
+      "id": "elephants",
+      "title": "Elephants Dream",
+      "genre": "Ficção científica",
+      "description": "Uma aventura surreal dentro de uma máquina.",
+      "year": 2006,
+      "kind": "Filme",
+      "image": "https://video.blender.org/lazy-static/thumbnails/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5.jpg",
+      "stream": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4",
+      "sources": [
+        "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-480.mp4"
+      ],
+      "license": "CC BY 2.5 · Blender Foundation",
+      "sourcePage": "https://orange.blender.org/",
+      "durationMinutes": 11
+    },
+    {
+      "id": "tears",
+      "title": "Tears of Steel",
+      "genre": "Ficção científica",
+      "description": "Um grupo tenta salvar o mundo de robôs destrutivos.",
+      "year": 2012,
+      "kind": "Filme",
+      "image": "https://video.blender.org/lazy-static/thumbnails/8533ea43-4271-4a57-9694-e9d0b35e1aa1.jpg",
+      "stream": "https://video.blender.org/object-storage/web_videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4",
+      "sources": [
+        "https://video.blender.org/object-storage/web_videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-480.mp4"
+      ],
+      "license": "CC BY 3.0 · Blender Foundation",
+      "sourcePage": "https://mango.blender.org/",
+      "durationMinutes": 12
+    },
+    {
+      "id": "caminandes-2",
+      "title": "Caminandes: Gran Dillama",
+      "genre": "Comédia",
+      "description": "Koro tenta atravessar uma estrada para alcançar seu alimento.",
+      "kind": "Série",
+      "seriesId": "caminandes",
+      "season": 1,
+      "episode": 2,
+      "year": 2013,
+      "image": "https://video.blender.org/lazy-static/thumbnails/fb70d459-48d2-4db5-adba-813c84f9200a.jpg",
+      "stream": "https://video.blender.org/object-storage/web_videos/fb70d459-48d2-4db5-adba-813c84f9200a-720.mp4",
+      "sources": [
+        "https://video.blender.org/object-storage/web_videos/fb70d459-48d2-4db5-adba-813c84f9200a-480.mp4"
+      ],
+      "license": "Creative Commons Attribution · Blender Foundation",
+      "sourcePage": "https://studio.blender.org/projects/caminandes-2/",
+      "durationMinutes": 2
     },
     {
       "id": "caminandes-3",
@@ -47,14 +123,17 @@
       "description": "Uma lhama enfrenta os desafios do inverno patagônico.",
       "kind": "Série",
       "image": "https://video.blender.org/lazy-static/thumbnails/23f3ef79-15dc-44c5-aa45-cf92e78a4509.jpg",
-      "stream": "https://video.blender.org/download/web-videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-1080.mp4",
-      "license": "Creative Commons Attribution (Blender Studio; conferir versão na fonte)",
-      "sourcePage": "https://studio.blender.org/films/",
+      "stream": "https://video.blender.org/object-storage/web_videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-720.mp4",
+      "license": "Creative Commons Attribution · Blender Foundation",
+      "sourcePage": "https://studio.blender.org/projects/caminandes-3/",
       "seriesId": "caminandes",
       "season": 1,
       "episode": 3,
       "year": 2016,
-      "durationMinutes": 3
+      "durationMinutes": 2,
+      "sources": [
+        "https://video.blender.org/object-storage/web_videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-480.mp4"
+      ]
     }
   ]
 }

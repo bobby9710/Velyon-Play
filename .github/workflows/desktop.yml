@@ -1,10 +1,18 @@
 name: Desktop installers
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'src-tauri/**'
+      - 'package*.json'
+      - '.github/workflows/desktop.yml'
 permissions:
   contents: write
 env:
   VITE_CATALOG_URL: ${{ vars.VITE_CATALOG_URL }}
+  VITE_EPG_URL: ${{ vars.VITE_EPG_URL }}
 jobs:
   desktop:
     strategy:
@@ -27,7 +35,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev
-      - run: npm install
+      - run: npm ci
       - run: npx tauri icon public/favicon.svg
       - run: npm run desktop:build -- --bundles "${{ matrix.bundles }}"
       - name: Verify generated installers
@@ -35,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           files=()
-          while IFS= read -r -d '' file; do files+=("$file"); done < <(find src-tauri/target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) -print0)
+          while IFS= read -r -d '' file; do files+=("$file"); done < <(find src-tauri/target/release/bundle -type f -name 'Velyon.Play*' \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) -print0)
           test "${#files[@]}" -gt 0
           printf '%s\n' "${files[@]}"
           for file in "${files[@]}"; do
@@ -45,6 +53,7 @@ jobs:
           done
           echo "Desktop installers compiled and verified on $RUNNER_OS." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish private test release
+        if: github.event_name == 'workflow_dispatch'
         id: publish
         continue-on-error: true
         shell: bash
@@ -53,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           files=()
-          while IFS= read -r -d '' file; do files+=("$file"); done < <(find src-tauri/target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) -print0)
+          while IFS= read -r -d '' file; do files+=("$file"); done < <(find src-tauri/target/release/bundle -type f -name 'Velyon.Play*' \( -name '*-setup.exe' -o -name '*.deb' -o -name '*.AppImage' \) -print0)
           tag="desktop-${RUNNER_OS,,}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Velyon Play Desktop - $RUNNER_OS #$GITHUB_RUN_NUMBER" --notes "Experimental unsigned desktop installers. Commit $GITHUB_SHA." --prerelease
           echo "Installers published to GitHub Releases." >> "$GITHUB_STEP_SUMMARY"

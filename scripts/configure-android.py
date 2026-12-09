@@ -1,7 +1,8 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import shutil
-import subprocess
+import json
+import re
 p=Path("android/app/src/main/AndroidManifest.xml")
 ns="http://schemas.android.com/apk/res/android"
 ET.register_namespace("android",ns)
@@ -58,6 +59,10 @@ if not any(x.get(a("name"))==".VelyonPlayerActivity" for x in app.findall("activ
 tree.write(p,encoding="utf-8",xml_declaration=True)
 gradle=Path("android/app/build.gradle")
 g=gradle.read_text()
+version=json.loads(Path("package.json").read_text(encoding="utf-8"))["version"]
+major,minor,patch=map(int,version.split("."))
+g=re.sub(r'(?m)^(\s*versionName\s+)"[^"]+"',lambda match: f'{match[1]}"{version}"',g)
+g=re.sub(r'(?m)^(\s*versionCode\s+)\d+',lambda match: f'{match[1]}{major*1000000+minor*1000+patch}',g)
 if "androidx.media3:media3-exoplayer:" not in g:
     g += "\ndependencies {\n" + "".join("    implementation 'androidx.media3:"+module+":1.6.1'\n" for module in ["media3-exoplayer","media3-exoplayer-hls","media3-exoplayer-dash","media3-ui"]) + "}\n"
-    gradle.write_text(g)
+gradle.write_text(g)

@@ -1,7 +1,67 @@
-import {useEffect,useState} from "react";
-import {items as bundled,type Item} from "./catalog";
-const CACHE=import.meta.env.DEV?"velyon-catalog-dev-v1":"velyon-catalog-v1";
-const endpoint=import.meta.env.DEV?new URL("catalog.json",location.href).href:import.meta.env.VITE_CATALOG_URL || (location.protocol==="https:"&&!location.hostname.includes("localhost")&&location.hostname!=="tauri.localhost"?new URL("catalog.json",location.href).href:"");
-function parse(value:unknown):Item[]{if(!value||typeof value!=="object")throw Error("Invalid catalog");const m=value as {version?:number;items?:unknown[]};if(m.version!==1||!Array.isArray(m.items)||m.items.length>10000)throw Error("Invalid catalog");const ids=new Set<string>();return m.items.map(raw=>{const i=raw as Item;if(!i||typeof i.id!=="string"||!i.id||ids.has(i.id)||!["Filme","Série","Anime","Canal"].includes(i.kind)||![i.title,i.genre,i.description,i.image].every(x=>typeof x==="string")||!(i.image.startsWith("https://")||/^covers\/[a-z0-9-]+\.(jpg|png|webp)$/.test(i.image))||typeof i.stream!=="string"||!i.stream.startsWith("https://")||!i.license||!i.sourcePage?.startsWith("https://"))throw Error("Invalid item");for(const list of [i.sources,i.audioLanguages,i.subtitleLanguages])if(list!==undefined&&(!Array.isArray(list)||!list.every(x=>typeof x==="string")))throw Error("Invalid metadata");if(i.year!==undefined&&(!Number.isInteger(i.year)||i.year<1888||i.year>2100))throw Error("Invalid year");if(i.durationMinutes!==undefined&&(!Number.isFinite(i.durationMinutes)||i.durationMinutes<=0))throw Error("Invalid duration");if(i.sources?.some(x=>!x.startsWith("https://")))throw Error("Invalid source");ids.add(i.id);return {...i,image:i.image.startsWith("covers/")?new URL(i.image,endpoint||location.href).href:i.image}})}
-function merge(remote:Item[]){const map=new Map(bundled.map(i=>[i.id,i]));for(const i of remote)map.set(i.id,i);return Array.from(map.values())}
-export function useCatalog(){const [items,setItems]=useState(()=>{try{return merge(parse(JSON.parse(localStorage.getItem(CACHE)||"null")))}catch{return bundled}});const [status,setStatus]=useState("Catálogo local");useEffect(()=>{if(!endpoint)return;let active=true;let controller:AbortController|undefined;async function refresh(){controller?.abort();const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),10000);try{const r=await fetch(endpoint,{signal:c.signal,cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const data=await r.json();const list=parse(data);if(!active)return;setItems(merge(list));setStatus("Catálogo atualizado");try{localStorage.setItem(CACHE,JSON.stringify(data))}catch{}}catch{if(active&&controller===c)setStatus("Catálogo local (servidor indisponível)")}finally{clearTimeout(timer)}}void refresh();const interval=setInterval(refresh,15*60*1000);return()=>{active=false;controller?.abort();clearInterval(interval)}},[]);return {items,status}}
+import { useEffect, useState } from "react";
+import manifest from "../public/catalog.json";
+import { items as bundled, type Item } from "./catalog";
+import { httpsUrl, parseCatalog } from "./catalogValidation";
+
+const local = new URL(import.meta.env.BASE_URL + "catalog.json", document.baseURI);
+const endpoint = httpsUrl(import.meta.env.VITE_CATALOG_URL) ||
+  (/^https?:$/.test(local.protocol) && !local.hostname.endsWith(".localhost") ? local.href : "");
+const cacheKey = "velyon-catalog-v2:" + endpoint;
+const initial = merge(bundled, parseCatalog(manifest, local.href));
+
+function merge(base: Item[], remote: Item[]) {
+  const items = new Map(base.map(item => [item.id, item]));
+  for (const item of remote) items.set(item.id, item);
+  return [...items.values()];
+}
+
+export function useCatalog() {
+  const [items, setItems] = useState(() => {
+    if (endpoint) {
+      try {
+        return merge(initial, parseCatalog(JSON.parse(localStorage.getItem(cacheKey) || "null"), endpoint));
+      } catch {}
+    }
+    return initial;
+  });
+  const [status, setStatus] = useState("Catálogo local");
+
+  useEffect(() => {
+    if (!endpoint) return;
+    let active = true;
+    let pending: AbortController | undefined;
+
+    async function refresh() {
+      pending?.abort();
+      const request = new AbortController();
+      pending = request;
+      const timer = setTimeout(() => request.abort(), 10000);
+
+      try {
+        const response = await fetch(endpoint, { signal: request.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const raw = await response.text();
+        if (raw.length > 5000000) throw new Error("Catálogo muito grande");
+        const list = parseCatalog(JSON.parse(raw), response.url || endpoint);
+        if (!active || pending !== request) return;
+        setItems(merge(initial, list));
+        setStatus("Catálogo atualizado");
+        try { localStorage.setItem(cacheKey, raw); } catch {}
+      } catch {
+        if (active && pending === request) setStatus("Catálogo salvo · atualização indisponível");
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    void refresh();
+    const timer = setInterval(refresh, 15 * 60000);
+    return () => {
+      active = false;
+      pending?.abort();
+      clearInterval(timer);
+    };
+  }, []);
+
+  return { items, status };
+}

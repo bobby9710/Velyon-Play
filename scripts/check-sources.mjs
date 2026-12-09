@@ -7,5 +7,5 @@ async function probe(url,kind){
  await r.body?.cancel();
  if(!r.ok|| (kind==='image'?!type.startsWith('image/'):!(/video\/|mpegurl|octet-stream/i.test(type))))throw Error('HTTP '+r.status+' '+type);
 }
-for(const item of items){for(const [kind,url] of [['image',item.image],['video',item.stream]]){try{await probe(url,kind);console.log('OK',item.id,kind)}catch(e){failed++;console.log('FAIL',item.id,kind,String(e))}}}
+await Promise.all(items.map(async item=>{for(const [kind,url] of [['image',item.image],['video',item.stream],...(item.sources||[]).map(url=>['video',url])]){try{await probe(url,kind);console.log('OK',item.id,kind)}catch(e){failed++;console.log('FAIL',item.id,kind,String(e))}}}));
 console.log('Failures:',failed);if(failed)process.exitCode=1;

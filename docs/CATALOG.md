@@ -1,9 +1,16 @@
-# Remote catalog
-The public/catalog.json manifest is served by Vercel. Set VITE_CATALOG_URL to the deployed HTTPS catalog.json URL before building Android, desktop and TV packages. No secret is needed. Web uses same-origin by default. The remote host must allow CORS for packaged apps.
-Schema: {"version":1,"items":[...]}.
-Each entry requires id, title, kind (Filme, Série, Anime, Canal), genre, description, HTTPS image and stream, license and HTTPS sourcePage. Optional sources, audioLanguages, subtitleLanguages, seriesId, season, episode. Use stable episode IDs and pt-BR only for verified tracks. Only add authorized streams. Never represent demo videos as live channels.
-Remote entries merge with bundled items by ID; removal of bundled entries requires a new build. Cached metadata does not make video playback available offline.
-Before release validate manifest, CORS, actual playback, source permissions and language tracks. Initial remote manifest is empty.
+# Catálogo
 
-## Development checks
-Run npm install, npm run dev (uses branch-local catalog), node scripts/validate-catalog.mjs, node scripts/check-sources.mjs and npm run build. HTTP checks are diagnostic only; test playback separately. Keep production main unchanged until a consolidated release is verified.
+O manifesto `public/catalog.json` é incluído nas versões empacotadas e servido na Web. `VITE_CATALOG_URL` permite atualizar o catálogo a partir de um endereço HTTPS com CORS habilitado para a origem do aplicativo. O cache guarda metadados. A reprodução depende da conexão com a fonte de vídeo.
+
+Cada item precisa de ID, título, tipo, gênero, descrição, capa, stream, licença e página de origem. Use os campos `seriesId`, `season` e `episode` para agrupar episódios. Marque `pt-BR` em áudio e legendas somente após verificar a faixa correspondente. O catálogo inicial atribui as obras abertas ao Blender Foundation e aponta para suas páginas de origem.
+
+Na TV ao vivo, a lista brasileira do IPTV-org é uma fonte externa. O EPG aceita um XMLTV via HTTPS, configurado na tela de TV ao Vivo ou via `VITE_EPG_URL` no build. IDs como `TVBrasil.br@HD` também aceitam `TVBrasil.br` no guia. O provedor do guia precisa permitir CORS, e a grade deve estar atualizada.
+
+## Validação
+
+```sh
+node scripts/validate-catalog.mjs
+node scripts/check-sources.mjs
+```
+
+A primeira verificação valida o esquema usado no aplicativo. A segunda consulta cabeçalhos e intervalos de bytes das fontes. Valide também a licença, a reprodução e os idiomas antes de adicionar um título.
