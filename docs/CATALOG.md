@@ -27,4 +27,4 @@ O player tenta primeiro uma origem diferente se o vídeo falhar, retoma a posiç
 
 A aba TV ao Vivo consulta a grade brasileira pública do [EPG.PW](https://epg.pw/xmltv.html?lang=en). A associação inicial cobre BandNews, Band Sports e Rede Brasil. O aplicativo valida o identificador e o nome da emissora publicados na grade antes de usá-la. Um XMLTV configurado pelo usuário substitui a grade padrão.
 
-A seção Animes ao vivo reúne as emissoras identificadas de anime da lista brasileira do IPTV-org. Esses canais mantêm as funções de TV ao vivo, e as opções de áudio e de legenda da seção sob demanda continuam dependentes das faixas confirmadas em cada título.
+A seção Animes ao vivo reúne as emissoras identificadas de anime da lista brasileira do IPTV-org. Esses canais mantêm as funções de TV ao vivo, e as opções de áudio e de legenda da seção sob demanda continuam dependentes das faixas confirmadas em cada título. Os canais identificados oferecem também a página oficial da Pluto TV quando a distribuição restringe a reprodução dentro do aplicativo.

@@ -285,6 +285,8 @@ test("mantém os canais de anime separados dos títulos sob demanda", async ({ p
   const live = page.getByRole("region", { name: "Animes ao vivo" });
   await live.getByRole("button", { name: /Naruto Brazil/ }).click();
   await expect(dialog(page).getByText("Canal · Animation")).toBeVisible();
+  await expect(dialog(page).getByRole("link", { name: "Abrir na Pluto TV" }))
+    .toHaveAttribute("href", "https://pluto.tv/br/watch/live-tv/30698/");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Dublados PT-BR" }).click();
   await expect(live).toHaveCount(0);
