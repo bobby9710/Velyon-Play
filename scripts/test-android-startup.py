@@ -1,0 +1,57 @@
+import re
+import subprocess
+import sys
+import time
+from xml.etree import ElementTree as ET
+
+PACKAGE = "com.velyon.play"
+ACTIVITY = PACKAGE + "/.MainActivity"
+UI_DUMP = "/sdcard/velyon-startup.xml"
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], text=True, timeout=60)
+
+
+def find_label(label):
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        try:
+            adb("shell", "rm", "-f", UI_DUMP)
+            adb("shell", "uiautomator", "dump", UI_DUMP)
+            root = ET.fromstring(adb("shell", "cat", UI_DUMP))
+            for node in root.iter("node"):
+                if label in (node.get("text", ""), node.get("content-desc", "")):
+                    return node
+        except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(1)
+    raise RuntimeError(f"A tela do aplicativo não exibiu {label!r}")
+
+
+def tap(node):
+    bounds = re.findall(r"\d+", node.get("bounds", ""))
+    x1, y1, x2, y2 = map(int, bounds)
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+
+def main(apk):
+    print(adb("install", "-r", apk).strip(), flush=True)
+    launcher = adb("shell", "cmd", "package", "resolve-activity", "--brief",
+                   "-a", "android.intent.action.MAIN", "-c",
+                   "android.intent.category.LEANBACK_LAUNCHER", "-p", PACKAGE)
+    if ACTIVITY not in launcher:
+        raise RuntimeError("O pacote não expõe a atividade para o launcher de TV")
+    adb("shell", "wm", "dismiss-keyguard")
+    launch = adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+    if "Status: ok" not in launch:
+        raise RuntimeError(launch)
+    find_label("Assistir agora")
+    tap(find_label("Abrir menu"))
+    tap(find_label("TV ao Vivo"))
+    find_label("Guia de programação (EPG)")
+    print("APK instalado, interface aberta e guia acessível. Launcher de TV confirmado.", flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

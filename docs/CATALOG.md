@@ -22,3 +22,9 @@ O manifesto `public/catalog-mirrors.json` inclui cópias das mesmas obras em hos
 Provedores devem usar o mesmo `id` para a mesma edição sempre que possível. Filmes com IDs diferentes podem ser unidos por título, tipo e ano. Para séries e animes, também precisam coincidir o `seriesId`, a temporada e o episódio. Edições de anos diferentes ficam separadas. Uma obra anunciada com faixa PT-BR só aceita, de outro catálogo, fontes com a faixa correspondente declarada.
 
 O player tenta primeiro uma origem diferente se o vídeo falhar, retoma a posição em vídeos sob demanda e continua a transmissão ao vivo a partir do ponto atual da emissora. Cada player prioriza, durante a sessão, a última fonte que reproduziu o título. O aplicativo pesquisa apenas nas fontes configuradas. A qualidade da alternativa depende do arquivo e do dispositivo.
+
+## Grade padrão e animes ao vivo
+
+A aba TV ao Vivo consulta a grade brasileira pública do [EPG.PW](https://epg.pw/xmltv.html?lang=en). A associação inicial cobre BandNews, Band Sports e Rede Brasil. O aplicativo valida o identificador e o nome da emissora publicados na grade antes de usá-la. Um XMLTV configurado pelo usuário substitui a grade padrão.
+
+A seção Animes ao vivo reúne as emissoras identificadas de anime da lista brasileira do IPTV-org. Esses canais mantêm as funções de TV ao vivo, e as opções de áudio e de legenda da seção sob demanda continuam dependentes das faixas confirmadas em cada título.

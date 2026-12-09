@@ -50,6 +50,7 @@ test.afterAll(() => {
   if (fixtureDir) rmSync(fixtureDir, { force: true, recursive: true });
 });
 test.beforeEach(async ({ page }) => {
+  await page.route("https://epg.pw/xmltv/epg_BR.xml", route => route.fulfill({ contentType: "application/xml", headers: cors, body: "<tv/>" }));
   await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
     route.fulfill({ body: m3u, contentType: "audio/x-mpegurl", headers: cors }));
   await page.route("https://video.blender.org/**", route => route.request().resourceType() === "media" ?
@@ -239,4 +240,52 @@ test("busca uma fonte nova ao esgotar as disponíveis e continua na mesma tela",
   await expect.poll(() => media(page).evaluate(v => v.currentSrc)).toBe(replacement);
   await expect.poll(() => media(page).evaluate(v => v.currentTime)).toBeGreaterThan(0);
   await expect(player(page).locator("header strong")).toHaveText(item.title);
+});
+
+test("carrega a grade padrão e associa somente canais confirmados", async ({ page }) => {
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 tvg-id="RedeBrasil.br@SD" group-title="General",Rede Brasil',
+    origin + "/alternate.m3u8",
+    '#EXTINF:-1 tvg-id="BandNews.br@SD" group-title="News",BandNews',
+    origin + "/alternate.m3u8",
+  ].join("\n");
+  await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
+    route.fulfill({ body: playlist, contentType: "audio/x-mpegurl", headers: cors }));
+  await page.route("https://epg.pw/xmltv/epg_BR.xml", route => {
+    const format = date => date.toISOString().slice(0, 19).replace(/\D/g, "") + " +0000";
+    const start = format(new Date(Date.now() - 60000));
+    const stop = format(new Date(Date.now() + 600000));
+    return route.fulfill({ contentType: "application/xml", headers: cors, body: `<tv>
+      <channel id="417589"><display-name>Rede Brasil HD</display-name></channel>
+      <channel id="523314"><display-name>Outra emissora</display-name></channel>
+      <programme channel="417589" start="${start}" stop="${stop}"><title>Programa confirmado</title></programme>
+      <programme channel="523314" start="${start}" stop="${stop}"><title>Programa de outra emissora</title></programme>
+    </tv>` });
+  });
+  await page.goto("/");
+  await tv(page).click();
+  await card(page, "Rede Brasil").click();
+  await expect(dialog(page).getByText("Agora · Programa confirmado")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await card(page, "BandNews").click();
+  await expect(dialog(page).getByText("Sem programação para este canal")).toBeVisible();
+});
+
+test("mantém os canais de anime separados dos títulos sob demanda", async ({ page }) => {
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 tvg-id="Naruto.us@Brazil" group-title="Animation",Naruto Brazil',
+    origin + "/alternate.m3u8",
+  ].join("\n");
+  await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
+    route.fulfill({ body: playlist, contentType: "audio/x-mpegurl", headers: cors }));
+  await page.goto("/");
+  await nav(page, "Animes").click();
+  const live = page.getByRole("region", { name: "Animes ao vivo" });
+  await live.getByRole("button", { name: /Naruto Brazil/ }).click();
+  await expect(dialog(page).getByText("Canal · Animation")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Dublados PT-BR" }).click();
+  await expect(live).toHaveCount(0);
 });

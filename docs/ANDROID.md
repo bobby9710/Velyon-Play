@@ -4,3 +4,5 @@ No GitHub Actions, execute Android debug APK > Run workflow. Baixe o artefato e 
 Instalação local: adb install -r app-debug.apk.
 Testar controle direcional, voltar, reprodução MP4/HLS, memória, suspensão e retomada em cada aparelho. Fire OS baseado em Android é alvo experimental; dispositivos com outros sistemas não são suportados por este APK.
 Build debug não é distribuição comercial. Banner provisório; assinatura release e assets definitivos pendentes.
+
+O CI instala e abre o APK em um emulador Android, confere o launcher de TV e navega até a tela do guia. A homologação em Android TV, TV Box e Fire TV ainda exige teste nos dispositivos de destino.
