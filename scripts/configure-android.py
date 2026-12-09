@@ -23,3 +23,17 @@ tree.write(p,encoding="utf-8",xml_declaration=True)
 dest=Path("android/app/src/main/res/drawable")
 dest.mkdir(parents=True,exist_ok=True)
 shutil.copy("assets/android/tv_banner.xml",dest/"tv_banner.xml")
+
+# Replace launcher icons in all density folders, including adaptive icons.
+res=Path("android/app/src/main/res")
+icon='''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#101020" android:pathData="M0,0H108V108H0Z"/><path android:strokeColor="#00CAFF" android:strokeWidth="8" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M34,28L34,80L79,54Z"/><path android:fillColor="#A329FF" android:pathData="M42,35L42,73L76,54Z"/><path android:fillColor="#FFFFFF" android:pathData="M49,45L49,63L65,54Z"/></vector>'''
+(dest/"velyon_launcher.xml").write_text(icon,encoding="utf-8")
+app.set(a("icon"),"@drawable/velyon_launcher")
+app.set(a("roundIcon"),"@drawable/velyon_launcher")
+tree.write(p,encoding="utf-8",xml_declaration=True)
+# Replace Capacitor's splash drawables with a centered branded vector.
+splash='''<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:drawable="@android:color/black"/><item android:width="108dp" android:height="108dp" android:gravity="center" android:drawable="@drawable/velyon_launcher"/></layer-list>'''
+for folder in res.glob("drawable*"):
+    for old in folder.glob("splash.*"):
+        old.unlink()
+(dest/"splash.xml").write_text(splash,encoding="utf-8")
