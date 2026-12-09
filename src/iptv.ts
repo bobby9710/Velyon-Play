@@ -1,0 +1,18 @@
+import type {Item} from "./catalog";
+export const IPTV_BR="https://iptv-org.github.io/iptv/countries/br.m3u";
+export function parseIPTV(text:string):Item[]{
+ if(!text.trimStart().startsWith("#EXTM3U"))throw Error("Lista M3U inválida");
+ const channels=new Map<string,Item>();let info="";
+ for(const raw of text.split(/\r?\n/)){
+ const line=raw.trim();if(line.startsWith("#EXTINF:")){info=line;continue}if(!line||line.startsWith("#"))continue;
+ if(!info)continue;const entry=info;info="";
+ let url:URL;try{url=new URL(line)}catch{continue}if(url.protocol!=="https:"||url.username||url.password)continue;
+ const attr=(key:string)=>entry.match(new RegExp(key+'="([^"]*)"'))?.[1]||"";
+ const title=entry.slice(entry.lastIndexOf(",")+1).trim();if(!title)continue;
+ const identity=attr("tvg-id")||title;const id="iptv-br-"+encodeURIComponent(identity.toLowerCase());
+ const old=channels.get(id);if(old){if(old.stream!==url.href&&!old.sources?.includes(url.href))old.sources=[...(old.sources||[]),url.href];continue}
+ const logo=attr("tvg-logo");channels.set(id,{id,title,kind:"Canal",genre:attr("group-title")||"TV brasileira",description:"Transmissão externa indexada pelo IPTV-org. Disponibilidade e direitos dependem da emissora.",image:logo.startsWith("https://")?logo:"/favicon.svg",stream:url.href,sourcePage:IPTV_BR});
+ if(channels.size>=2000)break;
+ }return [...channels.values()];
+}
+export async function fetchIPTV(signal:AbortSignal){const r=await fetch(IPTV_BR,{signal,cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);return parseIPTV(await r.text())}
