@@ -1,0 +1,10 @@
+{
+  "id": "com.velyon.play",
+  "version": "0.2.3",
+  "vendor": "Velyon Play",
+  "type": "web",
+  "main": "index.html",
+  "title": "Velyon Play",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png"
+}
