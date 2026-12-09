@@ -13,5 +13,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "develop": false
+    }
+  }
 }
