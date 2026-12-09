@@ -24,3 +24,5 @@
 .anime-filters{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px}.anime-filters button{background:#21182e;color:white;border:1px solid #ffffff25;border-radius:22px;padding:10px 16px}.anime-filters button[aria-pressed=true]{background:#7545ff}.sidebar nav{overflow-y:auto;min-height:0}
 
 .main>section:not(.hero):not(.listing) .media-grid{grid-auto-columns:clamp(185px,16vw,240px);justify-content:start}.media-card img{height:auto;aspect-ratio:16/9;object-fit:cover}@media(max-width:600px){.main>section:not(.hero):not(.listing) .media-grid{grid-auto-columns:160px}}
+
+.channel-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}.channel-filters input,.channel-filters select{background:#21182e;color:white;border:1px solid #ffffff30;border-radius:10px;padding:12px;max-width:100%}.channel-filters span{color:#b8afca;font-size:13px}.channel-filters input{flex:1;min-width:140px}
