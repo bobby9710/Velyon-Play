@@ -4,7 +4,7 @@ import {remoteKey} from "./tvPlatform";
 type AV={open(url:string):void;close():void;stop():void;play():void;pause():void;prepareAsync(ok:()=>void,fail:(e:unknown)=>void):void;setDisplayRect(x:number,y:number,w:number,h:number):void;setListener(l:Record<string,(...args:any[])=>void>):void;getDuration():number;getCurrentTime():number;seekTo(ms:number,ok?:()=>void,fail?:(e:unknown)=>void):void};
 export function samsungAvailable(){return !!(window as Window & {webapis?:{avplay?:AV}}).webapis?.avplay}
 export default function SamsungPlayer({item,onClose}:{item:Item;onClose:()=>void}){
- const av=(window as Window & {webapis:{avplay:AV}}).webapis.avplay;
+ const av=(window as unknown as Window & {webapis:{avplay:AV}}).webapis.avplay;
  const [status,setStatus]=useState("Carregando…"),[paused,setPaused]=useState(true),[position,setPosition]=useState(0),[duration,setDuration]=useState(0);
  const ready=useRef(false),last=useRef(0),total=useRef(0),ended=useRef(false);
  const key="velyon-progress-"+item.id;
