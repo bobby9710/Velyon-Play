@@ -14,7 +14,11 @@ function edition(item: Item): string | undefined {
 }
 
 function compatible(first: Item, other: Item) {
-  if (first.kind !== other.kind || normalize(first.title) !== normalize(other.title)) return false;
+  if (first.kind !== other.kind) return false;
+  if (first.kind === "Canal" && first.epgId && other.epgId) {
+    return first.epgId.toLowerCase() === other.epgId.toLowerCase();
+  }
+  if (normalize(first.title) !== normalize(other.title)) return false;
   return (!first.year || !other.year || first.year === other.year) &&
     (first.seriesId || "") === (other.seriesId || "") &&
     (first.season || 0) === (other.season || 0) &&

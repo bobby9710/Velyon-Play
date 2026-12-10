@@ -1,11 +1,14 @@
 import type { Item } from "./catalog";
+import { isAnimeBroadcast } from "./iptv";
 
 type Engine = "web" | "samsung" | "android" | "desktop";
 const preferred = new Map<string, string>();
 
 export function sourcesFor(item: Item, engine?: Engine): string[] {
+  const animeBroadcast = isAnimeBroadcast(item);
   const all = Array.from(new Set([item.stream, ...(item.sources || [])]
-    .filter((url): url is string => typeof url === "string" && url.startsWith("https://"))));
+    .filter((url): url is string => typeof url === "string" && url.startsWith("https://"))))
+    .filter(url => !animeBroadcast || !/(^|\.)jmp2\.uk$/i.test(new URL(url).hostname));
   const last = engine && preferred.get(engine + ":" + item.id);
   const first = last && all.includes(last) ? last : all[0];
   if (!first) return [];

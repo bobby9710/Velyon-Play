@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const origin = "https://media.velyon.test";
+const brasilFull = "https://raw.githubusercontent.com/iptv-com/iptv/main/lists/brazil.m3u";
 const channel = "Canal de Teste";
 const m3u = [
   "#EXTM3U", '#EXTINF:-1 tvg-id="CanalTeste.br@HD" group-title="Notícias",Canal de Teste',
@@ -53,6 +54,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://epg.pw/xmltv/epg_BR.xml", route => route.fulfill({ contentType: "application/xml", headers: cors, body: "<tv/>" }));
   await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
     route.fulfill({ body: m3u, contentType: "audio/x-mpegurl", headers: cors }));
+  await page.route(brasilFull, route => route.fulfill({ status: 503, headers: cors }));
   await page.route("https://video.blender.org/**", route => route.request().resourceType() === "media" ?
     serveMP4(route) : route.abort());
   await page.route(origin + "/**", route => {
@@ -276,9 +278,15 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
   await expect(dialog(page).getByText("Sem programação para este canal")).toBeVisible();
 });
 
-test("mantém os canais de anime separados dos títulos sob demanda", async ({ page }) => {
+test("reproduz canais de anime no player interno mesmo com MPV disponível", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.velyonMpvCalls = 0;
+    window.__TAURI__ = { core: { invoke: async () => { window.velyonMpvCalls++; return 0; } } };
+  });
   const playlist = [
     "#EXTM3U",
+    '#EXTINF:-1 tvg-id="Naruto.us@Brazil" group-title="Animation",Naruto Brazil',
+    "https://jmp2.uk/indisponivel.m3u8",
     '#EXTINF:-1 tvg-id="Naruto.us@Brazil" group-title="Animation",Naruto Brazil',
     origin + "/alternate.m3u8",
   ].join("\n");
@@ -289,9 +297,11 @@ test("mantém os canais de anime separados dos títulos sob demanda", async ({ p
   const live = page.getByRole("region", { name: "Animes ao vivo" });
   await live.getByRole("button", { name: /Naruto Brazil/ }).click();
   await expect(dialog(page).getByText("Canal · Animation")).toBeVisible();
-  await expect(dialog(page).getByRole("link", { name: "Abrir na Pluto TV" }))
-    .toHaveAttribute("href", "https://pluto.tv/br/watch/live-tv/30698/");
-  await page.keyboard.press("Escape");
+  await expect(dialog(page).locator('a[href*="pluto.tv"]')).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.velyonMpvCalls)).toBe(0);
+  await player(page).getByRole("button", { name: "Voltar" }).click();
   await page.getByRole("button", { name: "Dublados PT-BR" }).click();
   await expect(live).toHaveCount(0);
 });
@@ -312,7 +322,7 @@ test("mostra a lista testada por padrão e ajusta os logos sem corte", async ({ 
   await expect(card(page, "Canal de Teste")).toBeVisible();
 });
 
-test("oferece a página oficial em um erro de transmissão", async ({ page }) => {
+test("mantém o usuário no player quando um sinal externo falha", async ({ page }) => {
   const playlist = ['#EXTM3U',
     '#EXTINF:-1 tvg-id="iCarly.us@BR" group-title="Series",iCarly (720p)',
     origin + "/live.m3u8"].join("\n");
@@ -325,6 +335,42 @@ test("oferece a página oficial em um erro de transmissão", async ({ page }) =>
   await expect(dialog(page).getByRole("heading", { name: "iCarly", exact: true })).toBeVisible();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
   await expect(player(page).getByRole("status")).toHaveText("Transmissão indisponível no momento.");
-  await expect(player(page).getByRole("link", { name: "Abrir na Pluto TV" }))
-    .toHaveAttribute("href", "https://pluto.tv/br/watch/live-tv/19326/");
+  await expect(player(page).getByRole("link")).toHaveCount(0);
+  await expect(player(page).getByRole("button", { name: "Tentar novamente" })).toBeVisible();
+});
+
+
+test("combina Brasil Full por ID, troca a fonte e conserva o cache por lista", async ({ page }) => {
+  let available = true;
+  const full = [
+    "#EXTM3U",
+    '#EXTINF:-1 tvg-id="CanalTeste.br@HD",Canal Teste Brasil (720p)',
+    origin + "/alternate.m3u8",
+    '#EXTINF:-1 tvg-id="TVSenado.br@SD",TV Senado',
+    origin + "/alternate.m3u8",
+  ].join("\n");
+  await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
+    route.fulfill({ headers: cors, body: m3u.split("\n").slice(0, 3).join("\n") }));
+  await page.route(brasilFull, route => available
+    ? route.fulfill({ headers: cors, body: full })
+    : route.fulfill({ status: 503, headers: cors }));
+  await page.goto("/");
+  await tv(page).click();
+  const scope = page.getByRole("combobox", { name: "Lista de canais" });
+  await scope.selectOption("full");
+  await expect(page.locator(".channel-card")).toHaveCount(2);
+  await card(page, channel).click();
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
+  await player(page).getByRole("button", { name: "Voltar" }).click();
+  await scope.selectOption("open");
+  await expect(card(page, "TV Senado")).toBeVisible();
+  await expect(card(page, channel)).toHaveCount(0);
+  available = false;
+  await page.reload();
+  await tv(page).click();
+  await scope.selectOption("full");
+  await expect(card(page, "TV Senado")).toBeVisible();
+  await scope.selectOption("all");
+  await expect(page.locator(".channel-card").filter({ hasText: channel })).toHaveCount(1);
 });

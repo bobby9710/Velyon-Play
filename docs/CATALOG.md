@@ -2,9 +2,9 @@
 
 O manifesto `public/catalog.json` é incluído nas versões empacotadas e servido na Web. `VITE_CATALOG_URL` permite atualizar o catálogo a partir de um endereço HTTPS com CORS habilitado para a origem do aplicativo. O cache guarda metadados. A reprodução depende da conexão com a fonte de vídeo.
 
-Cada item precisa de ID, título, tipo, gênero, descrição, capa, stream, licença e página de origem. Use os campos `seriesId`, `season` e `episode` para agrupar episódios. Marque `pt-BR` em áudio e legendas somente após verificar a faixa correspondente. O catálogo inicial atribui as obras abertas ao Blender Foundation e aponta para suas páginas de origem.
+Cada item precisa de ID, título, tipo, gênero, descrição, capa, stream, licença e página de origem. Use os campos `seriesId`, `season` e `episode` para agrupar episódios. Marque `pt-BR` em áudio e legendas somente após verificar a faixa correspondente. O catálogo identifica a licença e a página de origem de cada obra, incluindo as obras da Blender Foundation e do Wikimedia Commons.
 
-Na TV ao vivo, a lista brasileira do IPTV-org é uma fonte externa. O EPG aceita um XMLTV via HTTPS, configurado na tela de TV ao Vivo ou via `VITE_EPG_URL` no build. IDs como `TVBrasil.br@HD` também aceitam `TVBrasil.br` no guia. O provedor do guia precisa permitir CORS, e a grade deve estar atualizada.
+Na TV ao vivo, o aplicativo importa as listas da IPTV-org e Brasil Full (IPTV-com) por HTTPS. Cada lista tem seu próprio cache e atualização. IDs iguais de emissora unem suas fontes no mesmo cartão, mesmo quando o nome exibido varia. O EPG aceita um XMLTV via HTTPS, configurado na tela de TV ao Vivo ou via `VITE_EPG_URL` no build. IDs como `TVBrasil.br@HD` também aceitam `TVBrasil.br` no guia. O provedor do guia precisa permitir CORS, e a grade deve estar atualizada.
 
 ## Validação
 
@@ -27,10 +27,8 @@ O player tenta primeiro uma origem diferente se o vídeo falhar, retoma a posiç
 
 A aba TV ao Vivo consulta a grade brasileira pública do [EPG.PW](https://epg.pw/xmltv.html?lang=en). A associação inicial cobre BandNews, Band Sports e Rede Brasil. O aplicativo valida o identificador e o nome da emissora publicados na grade antes de usá-la. Um XMLTV configurado pelo usuário substitui a grade padrão.
 
-A seção Animes ao vivo reúne as emissoras identificadas de anime da lista brasileira do IPTV-org. Esses canais mantêm as funções de TV ao vivo, e as opções de áudio e de legenda da seção sob demanda continuam dependentes das faixas confirmadas em cada título. Os canais identificados oferecem também a página oficial da Pluto TV quando a distribuição restringe a reprodução dentro do aplicativo.
+A seção Animes ao vivo aparece quando uma das listas fornece uma fonte para uma emissora de anime identificada. O player interno tenta as fontes de mídia disponíveis. O redirecionador que falhou nos testes foi removido da seleção dessas emissoras. Os animes sob demanda do Wikimedia Commons abrem no mesmo player. Os filtros PT-BR dependem das faixas declaradas em cada título.
 
 ## Canais testados e Rio Grande do Sul
 
-A seção TV ao Vivo abre com o conjunto de sinais testados no Chromium. O filtro **Rio Grande do Sul** destaca TVE RS, TV Pampa e TV Passo Fundo. A lista do IPTV-org continua disponível no seletor. A resolução no player vem do vídeo recebido. Os nomes dos canais não exibem a resolução declarada no M3U.
-
-Os links oficiais de iCarly e Bob Esponja oferecem acesso à Pluto TV quando o fluxo externo do canal não abre no navegador. Não há retransmissão do conteúdo pelo Velyon.
+A seção TV ao Vivo abre com o conjunto de sinais testados no Chromium. O filtro **Rio Grande do Sul** destaca TVE RS, TV Pampa e TV Passo Fundo. O seletor também oferece Brasil Full, Canais Abertos e Todas as fontes. Canais Abertos é um filtro local por emissoras nacionais identificadas. O endereço publicado como exemplo para `abertos.m3u` retorna 404. A resolução no player vem do vídeo recebido. Os nomes dos canais não exibem a resolução declarada no M3U.

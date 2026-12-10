@@ -170,6 +170,88 @@
       "sources": [
         "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bf/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm.480p.vp9.webm"
       ]
+    },
+    {
+      "id": "kobu-tori-jiisan",
+      "title": "Kobu-tori Jiisan",
+      "kind": "Anime",
+      "genre": "Animação clássica",
+      "description": "Uma animação japonesa baseada no conto popular do velho que dança com os ogros.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Kobu-tori_Jiisan_%281929%29.webm/330px-Kobu-tori_Jiisan_%281929%29.webm.jpg?_=20150314094314",
+      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/32/Kobu-tori_Jiisan_%281929%29.webm/Kobu-tori_Jiisan_%281929%29.webm.240p.vp9.webm",
+      "license": "Domínio público · Wikimedia Commons",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Kobu-tori_Jiisan_%281929%29.webm",
+      "year": 1929,
+      "durationMinutes": 10,
+      "sources": [
+        "https://upload.wikimedia.org/wikipedia/commons/3/32/Kobu-tori_Jiisan_%281929%29.webm"
+      ]
+    },
+    {
+      "id": "taro-san-no-kisha",
+      "title": "Tarô-san no Kisha",
+      "kind": "Anime",
+      "genre": "Animação clássica",
+      "description": "O trem de Tarô é o ponto de partida para uma aventura animada japonesa.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Tar%C3%B4-san_no_kisha_%281929%29.webm/330px-Tar%C3%B4-san_no_kisha_%281929%29.webm.jpg?_=20150314095607",
+      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/83/Tar%C3%B4-san_no_kisha_%281929%29.webm/Tar%C3%B4-san_no_kisha_%281929%29.webm.240p.vp9.webm",
+      "license": "Domínio público · Wikimedia Commons",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Tar%C3%B4-san_no_kisha_%281929%29.webm",
+      "year": 1929,
+      "durationMinutes": 15,
+      "silent": true,
+      "sources": [
+        "https://upload.wikimedia.org/wikipedia/commons/8/83/Tar%C3%B4-san_no_kisha_%281929%29.webm"
+      ]
+    },
+    {
+      "id": "ugokie-ko-ri-no-tatehiki",
+      "title": "Ugokie Ko-Ri no Tatehiki",
+      "kind": "Anime",
+      "genre": "Animação clássica",
+      "description": "Uma raposa e um tanuki disputam quem é mais habilidoso em se transformar.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm/500px-Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm.jpg?_=20171206195532",
+      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/4c/Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm/Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm.480p.vp9.webm",
+      "license": "Domínio público · Wikimedia Commons",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm",
+      "year": 1933,
+      "durationMinutes": 11,
+      "sources": [
+        "https://upload.wikimedia.org/wikipedia/commons/4/4c/Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm"
+      ]
+    },
+    {
+      "id": "at-the-circus",
+      "title": "At the Circus",
+      "kind": "Anime",
+      "genre": "Comédia",
+      "description": "Um número de circo num curta japonês de Yasuji Murata.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/At_The_Circus_%281931%29.webm/500px-At_The_Circus_%281931%29.webm.jpg?_=20171208164434",
+      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cc/At_The_Circus_%281931%29.webm/At_The_Circus_%281931%29.webm.480p.vp9.webm",
+      "sources": [
+        "https://upload.wikimedia.org/wikipedia/commons/c/cc/At_The_Circus_%281931%29.webm"
+      ],
+      "license": "Domínio público · Wikimedia Commons",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:At_The_Circus_%281931%29.webm",
+      "year": 1931,
+      "durationMinutes": 3
+    },
+    {
+      "id": "tanuki-musume-ponko",
+      "title": "Tanuki Musume Ponko",
+      "kind": "Anime",
+      "genre": "Comédia",
+      "description": "Curta independente de zokune sobre uma menina tanuki. Versão sem áudio.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm/960px-Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm.jpg?_=20221026010427",
+      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a8/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm.720p.vp9.webm",
+      "sources": [
+        "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a8/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm.480p.vp9.webm"
+      ],
+      "license": "CC BY 3.0 · zokune (ゾクネ)",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm",
+      "year": 2022,
+      "durationMinutes": 3,
+      "silent": true
     }
   ]
 }
