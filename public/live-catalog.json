@@ -98,7 +98,8 @@
       "description": "Sinal ao vivo testado no navegador.",
       "image": "https://i.imgur.com/KgetM8j.png",
       "stream": "https://cdn.jmvstream.com/w/LVW-9715/LVW9715_12B26T62tm/playlist.m3u8",
-      "epgId": "AdessoTV.br@SD"
+      "epgId": "AdessoTV.br@SD",
+      "region": "RS"
     },
     {
       "id": "iptv-br-aratuon.br%40sd",
@@ -117,6 +118,117 @@
       "image": "https://i.imgur.com/noqGfuy.png",
       "stream": "https://5ad482a77183d.streamlock.net/operacaotbomt.com/operacaotbomt.com/playlist.m3u8",
       "epgId": "TVBrasilOeste.br@SD"
+    },
+    {
+      "id": "iptv-br-soutv.br%40sd",
+      "title": "SOU TV",
+      "genre": "Regional",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.ibb.co/8cKmCNm/ezgif-com-gif-maker.png",
+      "stream": "https://video10.logicahost.com.br/soutv/soutv/playlist.m3u8",
+      "epgId": "SOUTV.br@SD",
+      "region": "RS"
+    },
+    {
+      "id": "iptv-br-maspertv.br%40sd",
+      "title": "Masper TV",
+      "genre": "Regional",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://www.maspertv.com.br/wp-content/uploads/sites/2/2026/10/cropped-cropped-cropped-cropped-logo-branca-sfundo600-x-150-px.png",
+      "stream": "https://tv02.zas.media:1936/masper/masper/playlist.m3u8",
+      "epgId": "MasperTV.br@SD",
+      "region": "RS",
+      "sourcePage": "https://www.maspertv.com.br/ao-vivo/"
+    },
+    {
+      "id": "iptv-br-redeminas.br%40sd",
+      "title": "Rede Minas",
+      "genre": "Cultura e educação",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.imgur.com/MtQWAHv.png",
+      "stream": "https://8hzcavccys.zoeweb.tv/redeminas/ngrp:redeminas_all/playlist.m3u8",
+      "epgId": "RedeMinas.br@SD"
+    },
+    {
+      "id": "iptv-br-conectvbrasil.br%40sd",
+      "title": "ConecTV Brasil",
+      "genre": "Variedades",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.imgur.com/XN6jjMR.png",
+      "stream": "https://stream01.msolutionbrasil.com.br/hls/conectv/live.m3u8",
+      "epgId": "ConecTVBrasil.br@SD"
+    },
+    {
+      "id": "iptv-br-canal38.br%40sd",
+      "title": "Canal 38",
+      "genre": "Notícias",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.imgur.com/co7TCWC.png",
+      "stream": "https://cdn.jmvstream.com/w/LVW-8503/LVW8503_d0V5oduFlK/playlist.m3u8",
+      "epgId": "Canal38.br@SD"
+    },
+    {
+      "id": "iptv-br-redengt.br%40sd",
+      "title": "Rede NGT",
+      "genre": "Variedades",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.imgur.com/ZFN1R4B.png",
+      "stream": "https://isaocorp.cloudecast.com/ngt/index.m3u8",
+      "epgId": "RedeNGT.br@SD"
+    },
+    {
+      "id": "iptv-br-tvbrusque.br%40sd",
+      "title": "TV Brusque",
+      "genre": "Notícias",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.imgur.com/J2EAZPS.png",
+      "stream": "https://5ad482a77183d.streamlock.net/rodrigotvbrusque.com.br/5d880199c902eb4a1e8df00d/playlist.m3u8",
+      "epgId": "TVBrusque.br@SD"
+    },
+    {
+      "id": "iptv-br-tvbrasil.br%40sd",
+      "title": "TV Brasil",
+      "genre": "Variedades",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/TvBrasil2023.png/960px-TvBrasil2023.png",
+      "stream": "https://tvbrasil-stream.ebc.com.br/index.m3u8",
+      "epgId": "TVBrasil.br@SD"
+    },
+    {
+      "id": "iptv-br-tvcultura.br%40sd",
+      "title": "TV Cultura",
+      "genre": "Cultura e educação",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.ibb.co/nm0jXMM/cultura-3x.png",
+      "stream": "https://player-tvcultura.stream.uol.com.br/live/tvcultura.m3u8",
+      "epgId": "TVCultura.br@SD"
+    },
+    {
+      "id": "iptv-br-plusmaisum.br%40hd",
+      "title": "+MaisUm",
+      "genre": "Variedades",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.ibb.co/ZRDvqJcf/Logo-Mais-Um-original-sem-fundo.png",
+      "stream": "https://stream.ichibansys.com:3230/hybrid/play.m3u8",
+      "epgId": "PlusMaisUm.br@HD"
+    },
+    {
+      "id": "iptv-br-classiquetv.br%40sd",
+      "title": "Classique TV",
+      "genre": "Filmes",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.imgur.com/rHxcraT.png",
+      "stream": "https://stmv1.srvif.com/classique/classique/playlist.m3u8",
+      "epgId": "ClassiqueTV.br@SD"
+    },
+    {
+      "id": "iptv-br-mytimemovienetwork.br%40sd",
+      "title": "MyTime Movie Network",
+      "genre": "Filmes",
+      "description": "Transmissão ao vivo testada no navegador.",
+      "image": "https://i.imgur.com/aiGQtzI.png",
+      "stream": "https://appletree-mytime-samsungbrazil.amagi.tv/playlist.m3u8",
+      "epgId": "MyTimeMovieNetwork.br@SD"
     }
   ]
 }

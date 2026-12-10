@@ -31,6 +31,6 @@ A seção Animes ao vivo aparece quando uma das listas fornece uma fonte para um
 
 ## Canais testados e Rio Grande do Sul
 
-A seção TV ao Vivo abre com o conjunto de sinais testados no Chromium. O filtro **Rio Grande do Sul** destaca TVE RS, TV Pampa e TV Passo Fundo. O seletor também oferece Brasil Full, Canais Abertos e Todas as fontes. Canais Abertos é um filtro local por emissoras nacionais identificadas. O endereço publicado como exemplo para `abertos.m3u` retorna 404. A resolução no player vem do vídeo recebido. Os nomes dos canais não exibem a resolução declarada no M3U.
+A seção TV ao Vivo abre com o conjunto de sinais testados no Chromium. O filtro **Rio Grande do Sul** destaca Masper TV, SOU TV, TVE RS, TV Pampa, TV Passo Fundo e Adesso TV. O seletor também oferece Brasil Full, Canais Abertos e Todas as fontes. Canais Abertos é um filtro local por emissoras nacionais identificadas. O endereço publicado como exemplo para `abertos.m3u` retorna 404. A resolução no player vem do vídeo recebido. Os nomes dos canais não exibem a resolução declarada no M3U.
 
 A Band RS usa o [player publicado pela própria emissora](https://www.band.com.br/nacional/brasil/band-rs). O filtro gaúcho também reconhece IDs regionais de Record Guaíba, RBS TV, SBT RS e Band RS quando um catálogo fornece a transmissão correspondente.

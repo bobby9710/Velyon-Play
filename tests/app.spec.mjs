@@ -16,6 +16,11 @@ const m3u = [
 const tv = page => page.getByRole("button", { name: "TV ao Vivo", exact: true }).first();
 const nav = (page, name) => page.getByRole("button", { name, exact: true }).first();
 const card = (page, title) => page.locator(".media-card").filter({ hasText: title }).first();
+async function openFilmCatalog(page) {
+  await nav(page, "Filmes").click();
+  const more = page.getByRole("button", { name: "Carregar mais títulos" });
+  while (await more.isVisible()) await more.click();
+}
 const dialog = page => page.getByRole("dialog");
 const player = page => page.locator(".player-overlay");
 const media = page => player(page).locator("video");
@@ -147,7 +152,7 @@ test("abre no desktop com o player interno quando o MPV está indisponível", as
     window.__TAURI__ = { core: { invoke: () => Promise.reject(new Error("MPV indisponível")) } };
   });
   await page.goto("/");
-  await nav(page, "Filmes").click();
+  await openFilmCatalog(page);
   await card(page, "Aventura de Teste").click();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
@@ -189,7 +194,7 @@ test("combina provedores por edição e troca a fonte sem perder o ponto", async
   await page.route(item.stream, serveMP4);
   await page.route(mirror, serveMP4);
   await page.goto("/");
-  await nav(page, "Filmes").click();
+  await openFilmCatalog(page);
   const cards = page.locator(".media-card").filter({ hasText: item.title });
   await expect(cards).toHaveCount(2);
   await expect(card(page, "A Cozinha do Amor")).toBeVisible();
@@ -230,11 +235,11 @@ test("mantém o catálogo quando um provedor fica fora do ar", async ({ page }) 
     version: 1, items: [{ ...item, id: "outro-titulo", title: "Outro título", year: 2024 }],
   } }));
   await page.goto("/");
-  await nav(page, "Filmes").click();
+  await openFilmCatalog(page);
   await expect(card(page, item.title)).toBeVisible();
   available = false;
   await page.reload();
-  await nav(page, "Filmes").click();
+  await openFilmCatalog(page);
   await expect(card(page, item.title)).toBeVisible();
   await expect(card(page, "Outro título")).toBeVisible();
   await expect(card(page, "A Cozinha do Amor")).toBeVisible();
@@ -260,7 +265,7 @@ test("busca uma fonte nova ao esgotar as disponíveis e continua na mesma tela",
   });
   await page.route(replacement, serveMP4);
   await page.goto("/");
-  await nav(page, "Filmes").click();
+  await openFilmCatalog(page);
   await card(page, item.title).click();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
   await expect.poll(() => media(page).evaluate(v => v.currentSrc)).toBe(replacement);
@@ -334,7 +339,10 @@ test("mostra a lista testada por padrão e ajusta os logos sem corte", async ({ 
   await expect(scope).toHaveValue("tested");
   await expect(card(page, "Canal de Teste")).toHaveCount(0);
   await scope.selectOption("rs");
-  await expect(page.locator(".channel-card")).toHaveCount(4);
+  for (const title of ["TV Passo Fundo", "Masper TV", "SOU TV", "Adesso TV"]) {
+    await expect(card(page, title)).toBeVisible();
+  }
+  await expect(card(page, "Rede Minas")).toHaveCount(0);
   await expect(card(page, "TVE RS").locator("img")).toHaveCSS("object-fit", "contain");
   await card(page, "TV Pampa").click();
   await expect(dialog(page).locator("img")).toHaveCSS("object-fit", "contain");
@@ -405,7 +413,7 @@ test("filtra curtas e exibe a fonte oficial em um player dentro do aplicativo", 
     ],
   } }));
   await page.goto("/");
-  await nav(page, "Filmes").click();
+  await openFilmCatalog(page);
   await expect(card(page, "Curta de regressão")).toHaveCount(0);
   await expect(card(page, "Sem dublagem")).toHaveCount(0);
   await expect(card(page, "Iframe inválido")).toHaveCount(0);
