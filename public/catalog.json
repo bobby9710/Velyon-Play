@@ -2,256 +2,909 @@
   "version": 1,
   "items": [
     {
-      "id": "spring",
-      "title": "Spring",
-      "genre": "Fantasia",
-      "description": "Uma pastora e seu cão encontram espíritos antigos.",
+      "id": "yt-69wDIzrJ3wo",
+      "title": "A Cozinha do Amor",
       "kind": "Filme",
-      "image": "https://video.blender.org/lazy-static/thumbnails/3d95fb3d-c866-42c8-9db1-fe82f48ccb95.jpg",
-      "stream": "https://video.blender.org/object-storage/web_videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-720.mp4",
-      "license": "CC BY 4.0 · Blender Foundation",
-      "sourcePage": "https://studio.blender.org/projects/spring/pages/about/",
-      "year": 2019,
-      "durationMinutes": 8,
-      "sources": [
-        "https://video.blender.org/object-storage/web_videos/3d95fb3d-c866-42c8-9db1-fe82f48ccb95-480.mp4"
+      "genre": "Comédia",
+      "description": "Uma chef encontra um novo caminho na cozinha e fora dela.",
+      "image": "https://i.ytimg.com/vi/69wDIzrJ3wo/hqdefault.jpg",
+      "youtubeId": "69wDIzrJ3wo",
+      "sourcePage": "https://www.youtube.com/watch?v=69wDIzrJ3wo",
+      "license": "Player oficial · Filmelier TV BR",
+      "durationMinutes": 90,
+      "audioLanguages": [
+        "pt-BR"
       ]
     },
     {
-      "id": "coffee-run",
-      "title": "Coffee Run",
-      "genre": "Animação",
-      "description": "Uma jovem revisita lembranças de um relacionamento.",
+      "id": "yt-zj3f0uvaLEU",
+      "title": "Três Espiãs Demais: O Filme",
       "kind": "Filme",
-      "image": "https://video.blender.org/lazy-static/thumbnails/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1.jpg",
-      "stream": "https://video.blender.org/object-storage/web_videos/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1-720.mp4",
-      "license": "CC BY 4.0 · Blender Foundation",
-      "sourcePage": "https://studio.blender.org/projects/coffee-run/pages/licensing/",
-      "year": 2020,
-      "durationMinutes": 3,
-      "sources": [
-        "https://video.blender.org/object-storage/web_videos/ff8fe61b-026f-4f07-b66b-2a790d6f6ab1-480.mp4"
+      "description": "Sam, Clover e Alex assumem a primeira missão para uma organização secreta.",
+      "image": "https://i.ytimg.com/vi/zj3f0uvaLEU/hqdefault.jpg",
+      "youtubeId": "zj3f0uvaLEU",
+      "sourcePage": "https://www.youtube.com/watch?v=zj3f0uvaLEU",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 76,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "genre": "Aventura"
+    },
+    {
+      "id": "yt-Cwap2Qkja3o",
+      "title": "Elle: Um Conto de Fadas Moderno",
+      "kind": "Filme",
+      "genre": "Drama",
+      "description": "Uma jovem cantora tenta retomar o sonho de seguir carreira musical.",
+      "image": "https://i.ytimg.com/vi/Cwap2Qkja3o/hqdefault.jpg",
+      "youtubeId": "Cwap2Qkja3o",
+      "sourcePage": "https://www.youtube.com/watch?v=Cwap2Qkja3o",
+      "license": "Player oficial · Filmelier TV BR",
+      "durationMinutes": 98,
+      "audioLanguages": [
+        "pt-BR"
       ]
     },
     {
-      "id": "charge",
-      "title": "Charge",
+      "id": "yt-kPUPBc9ZTx0",
+      "title": "Desafiando os Limites",
+      "kind": "Filme",
+      "genre": "Ação",
+      "description": "Um piloto e um ator passam do treinamento para um combate real.",
+      "image": "https://i.ytimg.com/vi/kPUPBc9ZTx0/hqdefault.jpg",
+      "youtubeId": "kPUPBc9ZTx0",
+      "sourcePage": "https://www.youtube.com/watch?v=kPUPBc9ZTx0",
+      "license": "Player oficial · NetMovies",
+      "durationMinutes": 102,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-Jsb3g5QL8xY",
+      "title": "Kin",
+      "kind": "Filme",
+      "genre": "Ação",
+      "description": "Dois irmãos fogem com uma arma de origem desconhecida.",
+      "image": "https://i.ytimg.com/vi/Jsb3g5QL8xY/hqdefault.jpg",
+      "youtubeId": "Jsb3g5QL8xY",
+      "sourcePage": "https://www.youtube.com/watch?v=Jsb3g5QL8xY",
+      "license": "Player oficial · NetMovies",
+      "durationMinutes": 97,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-Qgsq_z5NvxQ",
+      "title": "Meu Maior Amigo",
+      "kind": "Filme",
+      "genre": "Comédia",
+      "description": "Um cão atravessa o país para reencontrar seu dono.",
+      "image": "https://i.ytimg.com/vi/Qgsq_z5NvxQ/hqdefault.jpg",
+      "youtubeId": "Qgsq_z5NvxQ",
+      "sourcePage": "https://www.youtube.com/watch?v=Qgsq_z5NvxQ",
+      "license": "Player oficial · Filmelier TV BR",
+      "durationMinutes": 88,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-7YEBYYApGBg",
+      "title": "O Contrato",
+      "kind": "Filme",
+      "genre": "Ação",
+      "description": "Um pai e seu filho acabam no caminho de um fugitivo durante uma viagem.",
+      "image": "https://i.ytimg.com/vi/7YEBYYApGBg/hqdefault.jpg",
+      "youtubeId": "7YEBYYApGBg",
+      "sourcePage": "https://www.youtube.com/watch?v=7YEBYYApGBg",
+      "license": "Player oficial · Adrenalina Pura TV BR",
+      "durationMinutes": 96,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-AZpRRUgvqKM",
+      "title": "Lavalântula",
+      "kind": "Filme",
+      "genre": "Ação",
+      "description": "Aranhas gigantes saem de uma erupção e avançam sobre Los Angeles.",
+      "image": "https://i.ytimg.com/vi/AZpRRUgvqKM/hqdefault.jpg",
+      "youtubeId": "AZpRRUgvqKM",
+      "sourcePage": "https://www.youtube.com/watch?v=AZpRRUgvqKM",
+      "license": "Player oficial · Adrenalina Pura TV BR",
+      "durationMinutes": 84,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-aeF2u_QCy6A",
+      "title": "O Devorador de Ossos",
+      "kind": "Filme",
+      "genre": "Terror",
+      "description": "Uma escavação desperta uma criatura que ameaça uma comunidade.",
+      "image": "https://i.ytimg.com/vi/aeF2u_QCy6A/hqdefault.jpg",
+      "youtubeId": "aeF2u_QCy6A",
+      "sourcePage": "https://www.youtube.com/watch?v=aeF2u_QCy6A",
+      "license": "Player oficial · Adrenalina Pura TV BR",
+      "durationMinutes": 88,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-wBAqZwNiIBM",
+      "title": "Xeque-Mate",
+      "kind": "Filme",
+      "genre": "Ação",
+      "description": "Um assalto a banco conecta personagens com objetivos opostos.",
+      "image": "https://i.ytimg.com/vi/wBAqZwNiIBM/hqdefault.jpg",
+      "youtubeId": "wBAqZwNiIBM",
+      "sourcePage": "https://www.youtube.com/watch?v=wBAqZwNiIBM",
+      "license": "Player oficial · Adrenalina Pura TV BR",
+      "durationMinutes": 108,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-O5KH3Rqel98",
+      "title": "É Natal de Novo",
+      "kind": "Filme",
+      "genre": "Comédia",
+      "description": "Uma comédia natalina sobre recomeços.",
+      "image": "https://i.ytimg.com/vi/O5KH3Rqel98/hqdefault.jpg",
+      "youtubeId": "O5KH3Rqel98",
+      "sourcePage": "https://www.youtube.com/watch?v=O5KH3Rqel98",
+      "license": "Player oficial · NetMovies Comédia",
+      "durationMinutes": 88,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-VDFrQNZaqdI",
+      "title": "O Lado Simples da Vida",
+      "kind": "Filme",
+      "genre": "Comédia",
+      "description": "Um jovem ator encontra uma forma diferente de encarar a vida ao visitar uma pequena cidade.",
+      "image": "https://i.ytimg.com/vi/VDFrQNZaqdI/hqdefault.jpg",
+      "youtubeId": "VDFrQNZaqdI",
+      "sourcePage": "https://www.youtube.com/watch?v=VDFrQNZaqdI",
+      "license": "Player oficial · NetMovies Comédia",
+      "durationMinutes": 99,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-Qgvdo-_6cwo",
+      "title": "Vingança Entre Assassinos",
+      "kind": "Filme",
+      "genre": "Ação",
+      "description": "Uma investigação por vingança leva dois irmãos ao mundo dos assassinos.",
+      "image": "https://i.ytimg.com/vi/Qgvdo-_6cwo/hqdefault.jpg",
+      "youtubeId": "Qgvdo-_6cwo",
+      "sourcePage": "https://www.youtube.com/watch?v=Qgvdo-_6cwo",
+      "license": "Player oficial · NetMovies Drama",
+      "durationMinutes": 90,
+      "audioLanguages": [
+        "pt-BR"
+      ]
+    },
+    {
+      "id": "yt-bUzNgEynP-8",
+      "title": "A Chegada",
+      "kind": "Filme",
       "genre": "Ficção científica",
-      "description": "Um homem enfrenta um robô de segurança em uma fábrica.",
-      "kind": "Filme",
-      "image": "https://video.blender.org/lazy-static/thumbnails/0dd54e62-2ae7-4db9-8144-4da805fbe4ba.jpg",
-      "stream": "https://video.blender.org/object-storage/web_videos/70528f27-fd51-479f-8146-abb5a7a81fff-720.mp4",
-      "license": "CC BY 4.0 · Blender Foundation",
-      "sourcePage": "https://studio.blender.org/projects/charge/",
-      "year": 2022,
-      "durationMinutes": 4,
-      "sources": [
-        "https://video.blender.org/object-storage/web_videos/01d4421b-55f7-4349-bb6c-b8aa3053ffe4-1080.mp4"
+      "description": "Um astrônomo detecta um sinal que pode ter origem extraterrestre.",
+      "image": "https://i.ytimg.com/vi/bUzNgEynP-8/hqdefault.jpg",
+      "youtubeId": "bUzNgEynP-8",
+      "sourcePage": "https://www.youtube.com/watch?v=bUzNgEynP-8",
+      "license": "Player oficial · NetMovies Drama",
+      "durationMinutes": 110,
+      "audioLanguages": [
+        "pt-BR"
       ]
     },
     {
-      "id": "sintel",
-      "title": "Sintel",
-      "genre": "Fantasia",
-      "description": "Uma jovem busca seu amigo dragão.",
-      "year": 2010,
+      "id": "yt-nPVjC4w3YRA",
+      "title": "A Redenção",
       "kind": "Filme",
-      "image": "https://video.blender.org/lazy-static/thumbnails/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40.jpg",
-      "stream": "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-720.mp4",
-      "sources": [
-        "https://video.blender.org/object-storage/web_videos/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40-480.mp4"
-      ],
-      "license": "CC BY 3.0 · Blender Foundation",
-      "sourcePage": "https://durian.blender.org/",
-      "durationMinutes": 15
+      "genre": "Drama",
+      "description": "Um drama sobre reconciliação e segundas chances.",
+      "image": "https://i.ytimg.com/vi/nPVjC4w3YRA/hqdefault.jpg",
+      "youtubeId": "nPVjC4w3YRA",
+      "sourcePage": "https://www.youtube.com/watch?v=nPVjC4w3YRA",
+      "license": "Player oficial · Super Cinema",
+      "durationMinutes": 86,
+      "audioLanguages": [
+        "pt-BR"
+      ]
     },
     {
-      "id": "elephants",
-      "title": "Elephants Dream",
-      "genre": "Ficção científica",
-      "description": "Uma aventura surreal dentro de uma máquina.",
-      "year": 2006,
+      "id": "yt-YA5QMURsKdU",
+      "title": "Um Anjo em Nossas Vidas",
       "kind": "Filme",
-      "image": "https://video.blender.org/lazy-static/thumbnails/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5.jpg",
-      "stream": "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-720.mp4",
-      "sources": [
-        "https://video.blender.org/object-storage/web_videos/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5-480.mp4"
-      ],
-      "license": "CC BY 2.5 · Blender Foundation",
-      "sourcePage": "https://orange.blender.org/",
-      "durationMinutes": 11
+      "genre": "Drama",
+      "description": "Uma menina faz amizade com um homem que precisa de uma segunda chance.",
+      "image": "https://i.ytimg.com/vi/YA5QMURsKdU/hqdefault.jpg",
+      "youtubeId": "YA5QMURsKdU",
+      "sourcePage": "https://www.youtube.com/watch?v=YA5QMURsKdU",
+      "license": "Player oficial · Super Cinema",
+      "durationMinutes": 88,
+      "audioLanguages": [
+        "pt-BR"
+      ]
     },
     {
-      "id": "tears",
-      "title": "Tears of Steel",
-      "genre": "Ficção científica",
-      "description": "Um grupo tenta salvar o mundo de robôs destrutivos.",
-      "year": 2012,
-      "kind": "Filme",
-      "image": "https://video.blender.org/lazy-static/thumbnails/8533ea43-4271-4a57-9694-e9d0b35e1aa1.jpg",
-      "stream": "https://video.blender.org/object-storage/web_videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-720.mp4",
-      "sources": [
-        "https://video.blender.org/object-storage/web_videos/8533ea43-4271-4a57-9694-e9d0b35e1aa1-480.mp4"
-      ],
-      "license": "CC BY 3.0 · Blender Foundation",
-      "sourcePage": "https://mango.blender.org/",
-      "durationMinutes": 12
-    },
-    {
-      "id": "caminandes-1",
-      "title": "Caminandes: Llama Drama",
+      "id": "tres-espias-demais-2-6",
+      "title": "Lá vem o sol",
       "kind": "Série",
-      "genre": "Comédia",
-      "description": "Uma lhama tenta atravessar uma estrada na Patagônia.",
-      "image": "https://upload.wikimedia.org/wikipedia/commons/6/61/Pablo_Vazquez_-_Caminandes_-_Episode_1_-_Llama_Drama_-_Cover_thumbnail.png",
-      "license": "CC BY 3.0 · Pablo Vazquez, Beorn Leonard e Francesco Siddi. Música e som de Jan Morgenstern.",
-      "sourcePage": "https://commons.wikimedia.org/wiki/File:Caminandes-_Llama_Drama_-_Short_Movie.ogv",
-      "seriesId": "caminandes",
-      "season": 1,
-      "episode": 1,
-      "year": 2013,
-      "durationMinutes": 2,
-      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d0/Caminandes-_Llama_Drama_-_Short_Movie.ogv/Caminandes-_Llama_Drama_-_Short_Movie.ogv.720p.vp9.webm",
-      "sources": [
-        "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d0/Caminandes-_Llama_Drama_-_Short_Movie.ogv/Caminandes-_Llama_Drama_-_Short_Movie.ogv.480p.vp9.webm"
-      ]
+      "description": "Episódio completo do canal brasileiro oficial.",
+      "seriesId": "tres-espias-demais",
+      "seriesTitle": "Três Espiãs Demais",
+      "season": 2,
+      "episode": 6,
+      "image": "https://i.ytimg.com/vi/87RPuMY_MCA/hqdefault.jpg",
+      "youtubeId": "87RPuMY_MCA",
+      "sourcePage": "https://www.youtube.com/watch?v=87RPuMY_MCA",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "genre": "Aventura"
     },
     {
-      "id": "caminandes-2",
-      "title": "Caminandes: Gran Dillama",
-      "genre": "Comédia",
-      "description": "Koro tenta atravessar uma estrada para alcançar seu alimento.",
+      "id": "tres-espias-demais-2-9",
+      "title": "Eu, Dude",
       "kind": "Série",
-      "seriesId": "caminandes",
-      "season": 1,
-      "episode": 2,
-      "year": 2013,
-      "image": "https://video.blender.org/lazy-static/thumbnails/fb70d459-48d2-4db5-adba-813c84f9200a.jpg",
-      "stream": "https://video.blender.org/object-storage/web_videos/fb70d459-48d2-4db5-adba-813c84f9200a-720.mp4",
-      "sources": [
-        "https://video.blender.org/object-storage/web_videos/fb70d459-48d2-4db5-adba-813c84f9200a-480.mp4"
+      "description": "Episódio completo do canal brasileiro oficial.",
+      "seriesId": "tres-espias-demais",
+      "seriesTitle": "Três Espiãs Demais",
+      "season": 2,
+      "episode": 9,
+      "image": "https://i.ytimg.com/vi/T8nLKzc8BJ0/hqdefault.jpg",
+      "youtubeId": "T8nLKzc8BJ0",
+      "sourcePage": "https://www.youtube.com/watch?v=T8nLKzc8BJ0",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
       ],
-      "license": "Creative Commons Attribution · Blender Foundation",
-      "sourcePage": "https://studio.blender.org/projects/caminandes-2/",
-      "durationMinutes": 2
+      "genre": "Aventura"
     },
     {
-      "id": "caminandes-3",
-      "title": "Caminandes: Llamigos",
-      "genre": "Comédia",
-      "description": "Uma lhama enfrenta os desafios do inverno patagônico.",
+      "id": "tres-espias-demais-2-10",
+      "title": "Mãezinhas queridas",
       "kind": "Série",
-      "image": "https://video.blender.org/lazy-static/thumbnails/23f3ef79-15dc-44c5-aa45-cf92e78a4509.jpg",
-      "stream": "https://video.blender.org/object-storage/web_videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-720.mp4",
-      "license": "Creative Commons Attribution · Blender Foundation",
-      "sourcePage": "https://studio.blender.org/projects/caminandes-3/",
-      "seriesId": "caminandes",
+      "description": "Episódio completo do canal brasileiro oficial.",
+      "seriesId": "tres-espias-demais",
+      "seriesTitle": "Três Espiãs Demais",
+      "season": 2,
+      "episode": 10,
+      "image": "https://i.ytimg.com/vi/5pjHz2qMvSA/hqdefault.jpg",
+      "youtubeId": "5pjHz2qMvSA",
+      "sourcePage": "https://www.youtube.com/watch?v=5pjHz2qMvSA",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "genre": "Aventura"
+    },
+    {
+      "id": "tres-espias-demais-2-19",
+      "title": "Alex se demite",
+      "kind": "Série",
+      "genre": "Aventura",
+      "description": "Episódio completo do canal brasileiro oficial.",
+      "image": "https://i.ytimg.com/vi/nIyr14PwxSE/hqdefault.jpg",
+      "youtubeId": "nIyr14PwxSE",
+      "sourcePage": "https://www.youtube.com/watch?v=nIyr14PwxSE",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "tres-espias-demais",
+      "seriesTitle": "Três Espiãs Demais",
+      "season": 2,
+      "episode": 19
+    },
+    {
+      "id": "tres-espias-demais-2-23",
+      "title": "O casamenteiro",
+      "kind": "Série",
+      "genre": "Aventura",
+      "description": "Episódio completo do canal brasileiro oficial.",
+      "image": "https://i.ytimg.com/vi/wu-4smnuujI/hqdefault.jpg",
+      "youtubeId": "wu-4smnuujI",
+      "sourcePage": "https://www.youtube.com/watch?v=wu-4smnuujI",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "tres-espias-demais",
+      "seriesTitle": "Três Espiãs Demais",
+      "season": 2,
+      "episode": 23
+    },
+    {
+      "id": "tres-espias-demais-3-6",
+      "title": "Cafezinho Indigesto",
+      "kind": "Série",
+      "genre": "Aventura",
+      "description": "Episódio completo do canal brasileiro oficial.",
+      "image": "https://i.ytimg.com/vi/w3ZMTJsf8cc/hqdefault.jpg",
+      "youtubeId": "w3ZMTJsf8cc",
+      "sourcePage": "https://www.youtube.com/watch?v=w3ZMTJsf8cc",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 21,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "tres-espias-demais",
+      "seriesTitle": "Três Espiãs Demais",
+      "season": 3,
+      "episode": 6
+    },
+    {
+      "id": "tres-espias-demais-3-12",
+      "title": "A Ilha WOOHP",
+      "kind": "Série",
+      "genre": "Aventura",
+      "description": "Episódio completo do canal brasileiro oficial.",
+      "image": "https://i.ytimg.com/vi/x3A7NsFaezU/hqdefault.jpg",
+      "youtubeId": "x3A7NsFaezU",
+      "sourcePage": "https://www.youtube.com/watch?v=x3A7NsFaezU",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 21,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "tres-espias-demais",
+      "seriesTitle": "Três Espiãs Demais",
+      "season": 3,
+      "episode": 12
+    },
+    {
+      "id": "tres-espias-demais-4-20",
+      "title": "As Aparências Enganam",
+      "kind": "Série",
+      "description": "Episódio completo do canal brasileiro oficial.",
+      "seriesId": "tres-espias-demais",
+      "seriesTitle": "Três Espiãs Demais",
+      "season": 4,
+      "episode": 20,
+      "image": "https://i.ytimg.com/vi/KKQ4njpY8bA/hqdefault.jpg",
+      "youtubeId": "KKQ4njpY8bA",
+      "sourcePage": "https://www.youtube.com/watch?v=KKQ4njpY8bA",
+      "license": "Player oficial · Três Espiãs Demais em português Brasil",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "genre": "Aventura"
+    },
+    {
+      "id": "beyblade-burst-1",
+      "title": "Pra Cima Dele, Valtryek!",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Valt Aoi começa sua jornada e enfrenta Rantaro.",
+      "image": "https://i.ytimg.com/vi/hDItS3K3Qbg/hqdefault.jpg",
+      "youtubeId": "hDItS3K3Qbg",
+      "sourcePage": "https://www.youtube.com/watch?v=hDItS3K3Qbg",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-burst",
+      "seriesTitle": "Beyblade Burst",
       "season": 1,
-      "episode": 3,
-      "year": 2016,
-      "durationMinutes": 2,
-      "sources": [
-        "https://video.blender.org/object-storage/web_videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-480.mp4"
-      ]
+      "episode": 1
     },
     {
-      "id": "namakura-gatana",
-      "title": "Namakura Gatana",
+      "id": "beyblade-metal-fusion-1",
+      "title": "Pegasus Pousou!",
       "kind": "Anime",
-      "genre": "Animação clássica",
-      "description": "Um aspirante a samurai descobre que sua nova espada não corta como ele esperava. Curta japonês mudo, com cartelas originais.",
-      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm/960px-Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm.jpg?_=20210407081144",
-      "license": "Domínio público · Jun’ichi Kōuchi, conforme a ficha da Wikimedia Commons",
-      "sourcePage": "https://commons.wikimedia.org/wiki/File:Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm",
-      "year": 1917,
-      "durationMinutes": 4,
-      "silent": true,
-      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bf/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm.720p.vp9.webm",
-      "sources": [
-        "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bf/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm.480p.vp9.webm"
-      ]
-    },
-    {
-      "id": "kobu-tori-jiisan",
-      "title": "Kobu-tori Jiisan",
-      "kind": "Anime",
-      "genre": "Animação clássica",
-      "description": "Uma animação japonesa baseada no conto popular do velho que dança com os ogros.",
-      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Kobu-tori_Jiisan_%281929%29.webm/330px-Kobu-tori_Jiisan_%281929%29.webm.jpg?_=20150314094314",
-      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/32/Kobu-tori_Jiisan_%281929%29.webm/Kobu-tori_Jiisan_%281929%29.webm.240p.vp9.webm",
-      "license": "Domínio público · Wikimedia Commons",
-      "sourcePage": "https://commons.wikimedia.org/wiki/File:Kobu-tori_Jiisan_%281929%29.webm",
-      "year": 1929,
-      "durationMinutes": 10,
-      "sources": [
-        "https://upload.wikimedia.org/wikipedia/commons/3/32/Kobu-tori_Jiisan_%281929%29.webm"
-      ]
-    },
-    {
-      "id": "taro-san-no-kisha",
-      "title": "Tarô-san no Kisha",
-      "kind": "Anime",
-      "genre": "Animação clássica",
-      "description": "O trem de Tarô é o ponto de partida para uma aventura animada japonesa.",
-      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Tar%C3%B4-san_no_kisha_%281929%29.webm/330px-Tar%C3%B4-san_no_kisha_%281929%29.webm.jpg?_=20150314095607",
-      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/83/Tar%C3%B4-san_no_kisha_%281929%29.webm/Tar%C3%B4-san_no_kisha_%281929%29.webm.240p.vp9.webm",
-      "license": "Domínio público · Wikimedia Commons",
-      "sourcePage": "https://commons.wikimedia.org/wiki/File:Tar%C3%B4-san_no_kisha_%281929%29.webm",
-      "year": 1929,
-      "durationMinutes": 15,
-      "silent": true,
-      "sources": [
-        "https://upload.wikimedia.org/wikipedia/commons/8/83/Tar%C3%B4-san_no_kisha_%281929%29.webm"
-      ]
-    },
-    {
-      "id": "ugokie-ko-ri-no-tatehiki",
-      "title": "Ugokie Ko-Ri no Tatehiki",
-      "kind": "Anime",
-      "genre": "Animação clássica",
-      "description": "Uma raposa e um tanuki disputam quem é mais habilidoso em se transformar.",
-      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm/500px-Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm.jpg?_=20171206195532",
-      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/4c/Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm/Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm.480p.vp9.webm",
-      "license": "Domínio público · Wikimedia Commons",
-      "sourcePage": "https://commons.wikimedia.org/wiki/File:Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm",
-      "year": 1933,
-      "durationMinutes": 11,
-      "sources": [
-        "https://upload.wikimedia.org/wikipedia/commons/4/4c/Ugokie-Ko-Ri-No-Tatehiki_%281933%29.webm"
-      ]
-    },
-    {
-      "id": "at-the-circus",
-      "title": "At the Circus",
-      "kind": "Anime",
-      "genre": "Comédia",
-      "description": "Um número de circo num curta japonês de Yasuji Murata.",
-      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/At_The_Circus_%281931%29.webm/500px-At_The_Circus_%281931%29.webm.jpg?_=20171208164434",
-      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cc/At_The_Circus_%281931%29.webm/At_The_Circus_%281931%29.webm.480p.vp9.webm",
-      "sources": [
-        "https://upload.wikimedia.org/wikipedia/commons/c/cc/At_The_Circus_%281931%29.webm"
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/TSs2fOVyYNQ/hqdefault.jpg",
+      "youtubeId": "TSs2fOVyYNQ",
+      "sourcePage": "https://www.youtube.com/watch?v=TSs2fOVyYNQ",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
       ],
-      "license": "Domínio público · Wikimedia Commons",
-      "sourcePage": "https://commons.wikimedia.org/wiki/File:At_The_Circus_%281931%29.webm",
-      "year": 1931,
-      "durationMinutes": 3
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 1
     },
     {
-      "id": "tanuki-musume-ponko",
-      "title": "Tanuki Musume Ponko",
+      "id": "beyblade-metal-fusion-2",
+      "title": "O Rugido de Leone",
       "kind": "Anime",
-      "genre": "Comédia",
-      "description": "Curta independente de zokune sobre uma menina tanuki. Versão sem áudio.",
-      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm/960px-Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm.jpg?_=20221026010427",
-      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a8/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm.720p.vp9.webm",
-      "sources": [
-        "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a8/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm/Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm.480p.vp9.webm"
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/T6vSEMj6VFY/hqdefault.jpg",
+      "youtubeId": "T6vSEMj6VFY",
+      "sourcePage": "https://www.youtube.com/watch?v=T6vSEMj6VFY",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
       ],
-      "license": "CC BY 3.0 · zokune (ゾクネ)",
-      "sourcePage": "https://commons.wikimedia.org/wiki/File:Zokune_-_Tanuki_Musume_Ponko_%282022%29_%28without_audio_variant%29.webm",
-      "year": 2022,
-      "durationMinutes": 3,
-      "silent": true
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 2
+    },
+    {
+      "id": "beyblade-metal-fusion-3",
+      "title": "A Ambição de Wolf",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/xfjBc0jJrVI/hqdefault.jpg",
+      "youtubeId": "xfjBc0jJrVI",
+      "sourcePage": "https://www.youtube.com/watch?v=xfjBc0jJrVI",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 3
+    },
+    {
+      "id": "beyblade-metal-fusion-4",
+      "title": "Atacar! Força do Bull!",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/aqkEXdArxPs/hqdefault.jpg",
+      "youtubeId": "aqkEXdArxPs",
+      "sourcePage": "https://www.youtube.com/watch?v=aqkEXdArxPs",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 4
+    },
+    {
+      "id": "beyblade-metal-fusion-5",
+      "title": "Arranhões da Vingança",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/ACQgIVPmZ0M/hqdefault.jpg",
+      "youtubeId": "ACQgIVPmZ0M",
+      "sourcePage": "https://www.youtube.com/watch?v=ACQgIVPmZ0M",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 5
+    },
+    {
+      "id": "beyblade-metal-fusion-7",
+      "title": "É Nossa Jogada Especial! Sagittario",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/3jwXYEKtig0/hqdefault.jpg",
+      "youtubeId": "3jwXYEKtig0",
+      "sourcePage": "https://www.youtube.com/watch?v=3jwXYEKtig0",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 7
+    },
+    {
+      "id": "beyblade-metal-fusion-8",
+      "title": "A Perigosa Armadilha de Merci",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/qDdlAtemdU8/hqdefault.jpg",
+      "youtubeId": "qDdlAtemdU8",
+      "sourcePage": "https://www.youtube.com/watch?v=qDdlAtemdU8",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 8
+    },
+    {
+      "id": "beyblade-metal-fusion-9",
+      "title": "O Contra-ataque de Leone",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/bKkS2i4bZXc/hqdefault.jpg",
+      "youtubeId": "bKkS2i4bZXc",
+      "sourcePage": "https://www.youtube.com/watch?v=bKkS2i4bZXc",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 9
+    },
+    {
+      "id": "beyblade-metal-fusion-12",
+      "title": "Infiltrar o Castelo da Nébula Sombria!",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/vOIgHlNygCk/hqdefault.jpg",
+      "youtubeId": "vOIgHlNygCk",
+      "sourcePage": "https://www.youtube.com/watch?v=vOIgHlNygCk",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-metal-fusion",
+      "seriesTitle": "Beyblade Metal Fusion",
+      "season": 1,
+      "episode": 12
+    },
+    {
+      "id": "beyblade-metal-masters-1",
+      "title": "Em busca da Lenda",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/9hBTPXIa9w0/hqdefault.jpg",
+      "youtubeId": "9hBTPXIa9w0",
+      "sourcePage": "https://www.youtube.com/watch?v=9hBTPXIa9w0",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 22,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-metal-masters",
+      "seriesTitle": "Beyblade Metal Masters",
+      "season": 1,
+      "episode": 1
+    },
+    {
+      "id": "beyblade-x-1",
+      "title": "X",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/HntI77JSiwQ/hqdefault.jpg",
+      "youtubeId": "HntI77JSiwQ",
+      "sourcePage": "https://www.youtube.com/watch?v=HntI77JSiwQ",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 1,
+      "episode": 1
+    },
+    {
+      "id": "beyblade-x-4",
+      "title": "Patrocínio Bey",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/_Zeu92VbZq8/hqdefault.jpg",
+      "youtubeId": "_Zeu92VbZq8",
+      "sourcePage": "https://www.youtube.com/watch?v=_Zeu92VbZq8",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 1,
+      "episode": 4
+    },
+    {
+      "id": "beyblade-x-7",
+      "title": "TIME ZOOGANIC",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/0-kxPGn2jdU/hqdefault.jpg",
+      "youtubeId": "0-kxPGn2jdU",
+      "sourcePage": "https://www.youtube.com/watch?v=0-kxPGn2jdU",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 1,
+      "episode": 7
+    },
+    {
+      "id": "beyblade-x-8",
+      "title": "A MÁSCARA E A COROA",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/12oWMZMHHOQ/hqdefault.jpg",
+      "youtubeId": "12oWMZMHHOQ",
+      "sourcePage": "https://www.youtube.com/watch?v=12oWMZMHHOQ",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 1,
+      "episode": 8
+    },
+    {
+      "id": "beyblade-x-9",
+      "title": "ForjaBeys",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/LpA-aOpElXM/hqdefault.jpg",
+      "youtubeId": "LpA-aOpElXM",
+      "sourcePage": "https://www.youtube.com/watch?v=LpA-aOpElXM",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 1,
+      "episode": 9
+    },
+    {
+      "id": "beyblade-x-10",
+      "title": "O MUNDO PROFISSIONAL",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/_R6Y9w39rGw/hqdefault.jpg",
+      "youtubeId": "_R6Y9w39rGw",
+      "sourcePage": "https://www.youtube.com/watch?v=_R6Y9w39rGw",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 1,
+      "episode": 10
+    },
+    {
+      "id": "beyblade-x-11",
+      "title": "TESTE DO WARDEN",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/XiU_Db8XSiM/hqdefault.jpg",
+      "youtubeId": "XiU_Db8XSiM",
+      "sourcePage": "https://www.youtube.com/watch?v=XiU_Db8XSiM",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 1,
+      "episode": 11
+    },
+    {
+      "id": "beyblade-x-52",
+      "title": "Reinício",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/FGep7OIWFbw/hqdefault.jpg",
+      "youtubeId": "FGep7OIWFbw",
+      "sourcePage": "https://www.youtube.com/watch?v=FGep7OIWFbw",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 52
+    },
+    {
+      "id": "beyblade-x-53",
+      "title": "Sinais de uma Nova Era",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/EadSTsHFD_0/hqdefault.jpg",
+      "youtubeId": "EadSTsHFD_0",
+      "sourcePage": "https://www.youtube.com/watch?v=EadSTsHFD_0",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 53
+    },
+    {
+      "id": "beyblade-x-54",
+      "title": "O Caminho da Determinação",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/h5tUeo8jqvs/hqdefault.jpg",
+      "youtubeId": "h5tUeo8jqvs",
+      "sourcePage": "https://www.youtube.com/watch?v=h5tUeo8jqvs",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 54
+    },
+    {
+      "id": "beyblade-x-55",
+      "title": "Bey Timeshift Avançado",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/t_vAlv1Uucg/hqdefault.jpg",
+      "youtubeId": "t_vAlv1Uucg",
+      "sourcePage": "https://www.youtube.com/watch?v=t_vAlv1Uucg",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 55
+    },
+    {
+      "id": "beyblade-x-58",
+      "title": "Batalha Tripla",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/6kxDn_bHul8/hqdefault.jpg",
+      "youtubeId": "6kxDn_bHul8",
+      "sourcePage": "https://www.youtube.com/watch?v=6kxDn_bHul8",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 58
+    },
+    {
+      "id": "beyblade-x-59",
+      "title": "Blader S",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/RVGl5pdwLno/hqdefault.jpg",
+      "youtubeId": "RVGl5pdwLno",
+      "sourcePage": "https://www.youtube.com/watch?v=RVGl5pdwLno",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 59
+    },
+    {
+      "id": "beyblade-x-60",
+      "title": "Desafio Multicolorido",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/0-mmaRF-ZYE/hqdefault.jpg",
+      "youtubeId": "0-mmaRF-ZYE",
+      "sourcePage": "https://www.youtube.com/watch?v=0-mmaRF-ZYE",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 60
+    },
+    {
+      "id": "beyblade-x-61",
+      "title": "Invencível",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/l0R9SgRJW8A/hqdefault.jpg",
+      "youtubeId": "l0R9SgRJW8A",
+      "sourcePage": "https://www.youtube.com/watch?v=l0R9SgRJW8A",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 61
+    },
+    {
+      "id": "beyblade-x-62",
+      "title": "A Prestigiosa Academia Bey",
+      "kind": "Anime",
+      "genre": "Aventura",
+      "description": "Episódio completo divulgado pelo canal oficial de Beyblade em português.",
+      "image": "https://i.ytimg.com/vi/D-HLS4Hc9_Q/hqdefault.jpg",
+      "youtubeId": "D-HLS4Hc9_Q",
+      "sourcePage": "https://www.youtube.com/watch?v=D-HLS4Hc9_Q",
+      "license": "Player oficial · BEYBLADE Português Brasil - Canal Oficial",
+      "durationMinutes": 23,
+      "audioLanguages": [
+        "pt-BR"
+      ],
+      "seriesId": "beyblade-x",
+      "seriesTitle": "Beyblade X",
+      "season": 2,
+      "episode": 62
     }
   ]
 }

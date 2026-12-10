@@ -1,6 +1,18 @@
 {
   "items": [
     {
+      "id": "iptv-br-bandrs.br%40sd",
+      "title": "Band RS",
+      "genre": "Variedades",
+      "description": "Transmissão da Band Rio Grande do Sul pelo player oficial da emissora.",
+      "image": "https://assets.spalla.io/65fde634ee57a9690ee36bb9/live.thumbnail-1754397236.jpg?resize=1056",
+      "spallaLiveId": "01995331-340e-7730-9dc8-ddcbf32b45a1",
+      "epgId": "BandRS.br@SD",
+      "sourcePage": "https://www.band.com.br/nacional/brasil/band-rs",
+      "region": "RS",
+      "tested": false
+    },
+    {
       "id": "iptv-br-tvers.br%40sd",
       "title": "TVE RS",
       "genre": "Cultura e educação",

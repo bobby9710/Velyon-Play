@@ -34,7 +34,7 @@ function withSources(item: Item, other: Item): Item {
   const stream = item.stream || other.stream;
   const sources = Array.from(new Set([...(item.sources || []), other.stream, ...(other.sources || [])]))
     .filter((url): url is string => !!url && url !== stream);
-  return { ...item, stream, sources };
+  return { ...item, stream, sources, youtubeId: item.youtubeId || other.youtubeId };
 }
 
 export function catalogIdentities(items: Item[]) {

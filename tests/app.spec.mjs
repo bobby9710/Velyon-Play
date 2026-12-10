@@ -20,6 +20,20 @@ const dialog = page => page.getByRole("dialog");
 const player = page => page.locator(".player-overlay");
 const media = page => player(page).locator("video");
 const cors = { "access-control-allow-origin": "*" };
+const directTitle = {
+  genre: "Teste", description: "Mídia criada para o teste.",
+  image: origin + "/capa.png", license: "Teste", sourcePage: origin + "/origem",
+  stream: "https://video.blender.org/velyon-fixture.mp4",
+  audioLanguages: ["pt-BR"], durationMinutes: 80,
+};
+const directFixtures = [
+  { ...directTitle, id: "longa-teste", kind: "Filme", title: "Aventura de Teste", genre: "Ficção científica" },
+  ...["Episódio inicial", "Segundo episódio", "Terceiro episódio"].map((title, index) => ({
+    ...directTitle, id: "serie-teste-" + (index + 1), kind: "Série", title, durationMinutes: 22,
+    seriesId: "serie-teste", seriesTitle: "Série de Teste", season: 1, episode: index + 1,
+  })),
+];
+
 let fixtureDir;
 let mp4;
 
@@ -51,6 +65,9 @@ test.afterAll(() => {
   if (fixtureDir) rmSync(fixtureDir, { force: true, recursive: true });
 });
 test.beforeEach(async ({ page }) => {
+  await page.route("**/catalog.json", route => route.fulfill({ json: { version: 1, items: directFixtures } }));
+  await page.route("https://www.youtube-nocookie.com/embed/**", route =>
+    route.fulfill({ contentType: "text/html", body: "<p>Player incorporado de teste</p>" }));
   await page.route("https://epg.pw/xmltv/epg_BR.xml", route => route.fulfill({ contentType: "application/xml", headers: cors, body: "<tv/>" }));
   await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
     route.fulfill({ body: m3u, contentType: "audio/x-mpegurl", headers: cors }));
@@ -70,34 +87,34 @@ test("busca sem acento, favoritos persistentes e retorno de foco", async ({ page
   await page.goto("/");
   await nav(page, "Pesquisar").click();
   await page.getByPlaceholder("Buscar filmes, séries e canais...").fill("ficcao cientifica");
-  await expect(card(page, "Charge")).toBeVisible();
-  await card(page, "Charge").click();
+  await expect(card(page, "Aventura de Teste")).toBeVisible();
+  await card(page, "Aventura de Teste").click();
   await dialog(page).getByRole("button", { name: "Favoritar", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
-  await expect(card(page, "Charge")).toBeFocused();
+  await expect(card(page, "Aventura de Teste")).toBeFocused();
   await page.reload();
   await nav(page, "Favoritos").click();
-  await expect(card(page, "Charge")).toBeVisible();
+  await expect(card(page, "Aventura de Teste")).toBeVisible();
 });
 
 test("reproduz MP4, salva progresso e avança para o próximo episódio", async ({ page }) => {
   await page.goto("/");
   await nav(page, "Séries").click();
-  await card(page, "Caminandes").click();
-  await dialog(page).getByRole("button", {name:/Gran Dillama/}).click();
+  await card(page, "Série de Teste").click();
+  await dialog(page).getByRole("button", {name:/Segundo episódio/}).click();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
   await media(page).evaluate(video => { video.currentTime = 3; });
-  await expect.poll(() => page.evaluate(() => Number(localStorage.getItem("velyon-progress-caminandes-2")))).toBeGreaterThan(2);
+  await expect.poll(() => page.evaluate(() => Number(localStorage.getItem("velyon-progress-serie-teste-2")))).toBeGreaterThan(2);
   await page.keyboard.press("Escape");
-  await card(page, "Caminandes").click();
-  await dialog(page).getByRole("button", {name:/Gran Dillama/}).click();
+  await card(page, "Série de Teste").click();
+  await dialog(page).getByRole("button", {name:/Segundo episódio/}).click();
   await dialog(page).getByRole("button", { name: "Continuar", exact: true }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(2);
   await media(page).evaluate(video => { video.currentTime = video.duration - 0.15; });
-  await expect(player(page).locator("header strong")).toHaveText("Caminandes: Llamigos");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("velyon-progress-caminandes-2"))).toBe(null);
+  await expect(player(page).locator("header strong")).toHaveText("Terceiro episódio");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("velyon-progress-serie-teste-2"))).toBe(null);
 });
 
 test("usa XMLTV configurável, agrupa IPTV e reproduz HLS pela fonte alternativa", async ({ page }) => {
@@ -131,7 +148,7 @@ test("abre no desktop com o player interno quando o MPV está indisponível", as
   });
   await page.goto("/");
   await nav(page, "Filmes").click();
-  await card(page, "Spring").click();
+  await card(page, "Aventura de Teste").click();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
 });
@@ -145,11 +162,13 @@ test("reabre offline após instalar o shell", async ({ page, context }) => {
   await page.reload();
   await expect(page.getByRole("button", { name: "Assistir agora" })).toBeVisible();
   await nav(page, "Séries").click();
-  await expect(card(page, "Caminandes")).toBeVisible();
+  await nav(page, "Animes").click();
+  await expect(card(page, "Beyblade X")).toBeVisible();
 });
 
 test("combina provedores por edição e troca a fonte sem perder o ponto", async ({ page }) => {
   const item = {
+    ...directTitle,
     id: "filme-provedor-a", kind: "Filme", title: "Filme de Validação", year: 2021,
     genre: "Teste", description: "Mídia criada para o teste.",
     image: origin + "/capa.png", license: "Mídia de teste", sourcePage: origin + "/origem",
@@ -173,7 +192,7 @@ test("combina provedores por edição e troca a fonte sem perder o ponto", async
   await nav(page, "Filmes").click();
   const cards = page.locator(".media-card").filter({ hasText: item.title });
   await expect(cards).toHaveCount(2);
-  await expect(card(page, "Coffee Run")).toBeVisible();
+  await expect(card(page, "A Cozinha do Amor")).toBeVisible();
   await cards.filter({ hasText: "2021" }).click();
   await dialog(page).getByRole("button", { name: "Favoritar" }).click();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
@@ -197,6 +216,7 @@ test("combina provedores por edição e troca a fonte sem perder o ponto", async
 
 test("mantém o catálogo quando um provedor fica fora do ar", async ({ page }) => {
   const item = {
+    ...directTitle,
     id: "fonte-salva", kind: "Filme", title: "Título salvo", year: 2022,
     genre: "Teste", description: "Mídia de teste.",
     image: origin + "/capa.png", license: "Mídia de teste", sourcePage: origin + "/origem",
@@ -217,13 +237,14 @@ test("mantém o catálogo quando um provedor fica fora do ar", async ({ page }) 
   await nav(page, "Filmes").click();
   await expect(card(page, item.title)).toBeVisible();
   await expect(card(page, "Outro título")).toBeVisible();
-  await expect(card(page, "Coffee Run")).toBeVisible();
+  await expect(card(page, "A Cozinha do Amor")).toBeVisible();
 });
 
 test("busca uma fonte nova ao esgotar as disponíveis e continua na mesma tela", async ({ page }) => {
   const original = "https://primeiro.velyon.test/episode.mp4";
   const replacement = "https://segundo.velyon.test/episode.mp4";
   const item = {
+    ...directTitle,
     id: "recuperacao", kind: "Filme", title: "Recuperação automática", year: 2024,
     genre: "Teste", description: "Mídia de teste.", image: origin + "/capa.png",
     license: "Mídia de teste", sourcePage: origin + "/origem", stream: original,
@@ -313,7 +334,7 @@ test("mostra a lista testada por padrão e ajusta os logos sem corte", async ({ 
   await expect(scope).toHaveValue("tested");
   await expect(card(page, "Canal de Teste")).toHaveCount(0);
   await scope.selectOption("rs");
-  await expect(page.locator(".channel-card")).toHaveCount(3);
+  await expect(page.locator(".channel-card")).toHaveCount(4);
   await expect(card(page, "TVE RS").locator("img")).toHaveCSS("object-fit", "contain");
   await card(page, "TV Pampa").click();
   await expect(dialog(page).locator("img")).toHaveCSS("object-fit", "contain");
@@ -373,4 +394,36 @@ test("combina Brasil Full por ID, troca a fonte e conserva o cache por lista", a
   await expect(card(page, "TV Senado")).toBeVisible();
   await scope.selectOption("all");
   await expect(page.locator(".channel-card").filter({ hasText: channel })).toHaveCount(1);
+});
+
+test("filtra curtas e exibe a fonte oficial em um player dentro do aplicativo", async ({ page }) => {
+  await page.route("**/catalog.json", route => route.fulfill({ json: {
+    version: 1, items: [
+      { ...directTitle, id: "curta-regressao", title: "Curta de regressão", kind: "Filme", durationMinutes: 10 },
+      { ...directTitle, id: "sem-dublagem", title: "Sem dublagem", kind: "Filme", audioLanguages: ["en"] },
+      { ...directTitle, id: "iframe-invalido", title: "Iframe inválido", kind: "Filme", stream: undefined, youtubeId: "https://other.test" },
+    ],
+  } }));
+  await page.goto("/");
+  await nav(page, "Filmes").click();
+  await expect(card(page, "Curta de regressão")).toHaveCount(0);
+  await expect(card(page, "Sem dublagem")).toHaveCount(0);
+  await expect(card(page, "Iframe inválido")).toHaveCount(0);
+  await card(page, "A Cozinha do Amor").click();
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await expect(player(page).locator("iframe")).toHaveAttribute("src", /youtube-nocookie\.com\/embed\/69wDIzrJ3wo/);
+  await expect(player(page).frameLocator("iframe").getByText("Player incorporado de teste")).toBeVisible();
+  expect(page.context().pages()).toHaveLength(1);
+});
+
+test("carrega o player publicado pela Band RS na própria tela", async ({ page }) => {
+  await page.route("https://beyond.spalla.io/player/**", route =>
+    route.fulfill({ contentType: "text/html", body: "<p>Player oficial de teste da Band</p>" }));
+  await page.goto("/");
+  await tv(page).click();
+  await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("rs");
+  await card(page, "Band RS").click();
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await expect(player(page).frameLocator("iframe").getByText("Player oficial de teste da Band")).toBeVisible();
+  await expect(player(page).getByText("AO VIVO", { exact: true })).toBeVisible();
 });

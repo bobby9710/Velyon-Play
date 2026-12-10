@@ -26,10 +26,19 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
     }
 
     const stream = httpsUrl(item.stream);
+    const youtubeId = item.youtubeId;
+    if (youtubeId !== undefined && (typeof youtubeId !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(youtubeId))) {
+      throw new Error("Identificador de vídeo inválido em " + item.id);
+    }
+    const spallaLiveId = item.spallaLiveId;
+    if (spallaLiveId !== undefined && (item.kind !== "Canal" || typeof spallaLiveId !== "string" ||
+        !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(spallaLiveId))) {
+      throw new Error("Identificador de transmissão inválido em " + item.id);
+    }
     const sourcePage = httpsUrl(item.sourcePage);
     const image = httpsUrl(item.image) || (text(item.image) &&
       /^covers\/[a-z0-9-]+\.(jpg|png|webp)$/.test(item.image) && new URL(item.image, base).href);
-    if (!stream || !sourcePage || !image) throw new Error("URL inválida em " + item.id);
+    if ((!stream && !youtubeId && !spallaLiveId) || !sourcePage || !image) throw new Error("URL inválida em " + item.id);
 
     for (const list of [item.audioLanguages, item.subtitleLanguages]) {
       if (list !== undefined && (!Array.isArray(list) || !list.every(text))) {
@@ -43,7 +52,7 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
     if (item.year !== undefined && (!Number.isInteger(item.year) || item.year < 1888 || item.year > 2100) ||
         item.durationMinutes !== undefined && (!Number.isFinite(item.durationMinutes) || item.durationMinutes <= 0) ||
         [item.season, item.episode].some(n => n !== undefined && (!Number.isInteger(n) || n < 1)) ||
-        [item.seriesId, item.epgId, item.rating].some(value => value !== undefined && !text(value)) ||
+        [item.seriesId, item.seriesTitle, item.epgId, item.rating].some(value => value !== undefined && !text(value)) ||
         (item.demo !== undefined && typeof item.demo !== "boolean") ||
         (item.silent !== undefined && typeof item.silent !== "boolean")) {
       throw new Error("Metadados inválidos em " + item.id);

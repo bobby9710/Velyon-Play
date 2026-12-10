@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import manifest from "../public/catalog.json";
 import mirrors from "../public/catalog-mirrors.json";
-import { items as bundled, type Item } from "./catalog";
+import type { Item } from "./catalog";
 import { httpsUrl, parseCatalog } from "./catalogValidation";
 import { catalogIdentities, mergeCatalogs } from "./mergeCatalogs";
 
@@ -14,7 +14,6 @@ const endpoints = Array.from(new Set([
   ...(String(import.meta.env.VITE_CATALOG_MIRRORS || "").split(",").map(httpsUrl)),
 ].filter((url): url is string => !!url))).slice(0, 8);
 const packaged = [
-  bundled,
   parseCatalog(manifest, local.href),
   parseCatalog(mirrors, localMirrors.href),
 ];
