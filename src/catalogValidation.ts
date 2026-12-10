@@ -25,6 +25,8 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
       throw new Error("Item inválido ou duplicado");
     }
 
+    if ("driveId" in item) throw new Error("Arquivos do Drive exigem o servidor local.");
+
     const stream = httpsUrl(item.stream);
     const youtubeId = item.youtubeId;
     if (youtubeId !== undefined && (typeof youtubeId !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(youtubeId))) {

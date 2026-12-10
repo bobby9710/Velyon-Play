@@ -34,3 +34,35 @@ A seção Animes ao vivo aparece quando uma das listas fornece uma fonte para um
 A seção TV ao Vivo abre com o conjunto de sinais testados no Chromium. O filtro **Rio Grande do Sul** destaca Masper TV, SOU TV, TVE RS, TV Pampa, TV Passo Fundo e Adesso TV. O seletor também oferece Brasil Full, Canais Abertos e Todas as fontes. Canais Abertos é um filtro local por emissoras nacionais identificadas. O endereço publicado como exemplo para `abertos.m3u` retorna 404. A resolução no player vem do vídeo recebido. Os nomes dos canais não exibem a resolução declarada no M3U.
 
 A Band RS usa o [player publicado pela própria emissora](https://www.band.com.br/nacional/brasil/band-rs). O filtro gaúcho também reconhece IDs regionais de Record Guaíba, RBS TV, SBT RS e Band RS quando um catálogo fornece a transmissão correspondente.
+
+## Acervo pessoal no Google Drive e no TeraBox
+
+No Windows ou Linux, use Node.js 22 ou mais recente e instale o FFmpeg com suporte a `libx264`, disponível no `PATH`. Crie o arquivo local `.env.drive` na raiz do repositório.
+
+### Google Drive
+
+1. No [Google Cloud](https://console.cloud.google.com/), habilite a Google Drive API e crie uma conta de serviço dedicada. Gere a chave JSON e salve-a fora do repositório.
+2. No Drive, compartilhe a pasta do acervo com o e-mail `client_email` da conta de serviço como **Leitor**, com permissão de download. Para pastas de terceiros, o proprietário precisa permitir o acesso da conta de serviço.
+3. Configure o caminho da chave e os links ou IDs das pastas separados por vírgula.
+
+```dotenv
+GOOGLE_APPLICATION_CREDENTIALS=C:/Users/Robert/velyon-drive-key.json
+VELYON_DRIVE_FOLDERS=https://drive.google.com/drive/folders/ID_DA_PASTA
+```
+
+### TeraBox
+
+Cadastre o aplicativo na [plataforma de integração do TeraBox](https://www.terabox.com/integrations/docs/portuguese), obtenha um token pela autorização oficial e coloque os vídeos dentro da pasta concedida ao aplicativo. Configure o caminho absoluto conforme a plataforma, usando aspas se houver espaços.
+
+```dotenv
+VELYON_TERABOX_TOKEN=TOKEN_AUTORIZADO
+VELYON_TERABOX_FOLDER="/CAMINHO_DA_PASTA_DO_APLICATIVO"
+```
+
+Quando o token expirar, renove-o na plataforma e substitua o valor local. É possível configurar os dois provedores no mesmo arquivo.
+
+### Abrir o acervo
+
+Na primeira execução, rode `npm ci`. Depois rode `npm run drive` e abra [http://127.0.0.1:4180](http://127.0.0.1:4180). Mantenha o terminal aberto enquanto usa o app. A integração funciona nesta instância local do Velyon no navegador. Novos uploads aparecem ao reabrir a página ou usar **Configurações → Atualizar acervo**. Organize séries em pastas e use nomes como `Minha Série S01E02 - Título.mkv`. A duração e o idioma podem depender dos metadados disponíveis.
+
+O navegador recebe os dados conforme a reprodução. Para formatos como MKV, o FFmpeg converte para MP4 durante a transmissão. Nesse modo, o vídeo começa do início e a navegação pela linha do tempo é limitada. A conversão usa a primeira faixa de áudio. Legendas externas ainda precisam de integração.

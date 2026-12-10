@@ -12,3 +12,5 @@ tv-build/
 
 playwright-report/
 test-results/
+
+.env.drive
