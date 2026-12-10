@@ -83,12 +83,14 @@ test("reproduz MP4, salva progresso e avança para o próximo episódio", async 
   await page.goto("/");
   await nav(page, "Séries").click();
   await card(page, "Caminandes").click();
+  await dialog(page).getByRole("button", {name:/Gran Dillama/}).click();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
   await media(page).evaluate(video => { video.currentTime = 3; });
   await expect.poll(() => page.evaluate(() => Number(localStorage.getItem("velyon-progress-caminandes-2")))).toBeGreaterThan(2);
   await page.keyboard.press("Escape");
   await card(page, "Caminandes").click();
+  await dialog(page).getByRole("button", {name:/Gran Dillama/}).click();
   await dialog(page).getByRole("button", { name: "Continuar", exact: true }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(2);
   await media(page).evaluate(video => { video.currentTime = video.duration - 0.15; });
@@ -106,6 +108,7 @@ test("usa XMLTV configurável, agrupa IPTV e reproduz HLS pela fonte alternativa
   });
   await page.goto("/");
   await tv(page).click();
+  await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
   await expect(page.locator(".media-card").filter({ hasText: channel })).toHaveCount(1);
   await page.getByText("Guia de programação (EPG)", { exact: true }).click();
   await page.getByLabel("Endereço HTTPS do arquivo XMLTV").fill("https://guide.velyon.test/guide.xml");
@@ -265,6 +268,7 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
   });
   await page.goto("/");
   await tv(page).click();
+  await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
   await card(page, "Rede Brasil").click();
   await expect(dialog(page).getByText("Agora · Programa confirmado")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -290,4 +294,37 @@ test("mantém os canais de anime separados dos títulos sob demanda", async ({ p
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Dublados PT-BR" }).click();
   await expect(live).toHaveCount(0);
+});
+
+test("mostra a lista testada por padrão e ajusta os logos sem corte", async ({ page }) => {
+  await page.goto("/");
+  await tv(page).click();
+  const scope = page.getByRole("combobox", { name: "Lista de canais" });
+  await expect(scope).toHaveValue("tested");
+  await expect(card(page, "Canal de Teste")).toHaveCount(0);
+  await scope.selectOption("rs");
+  await expect(page.locator(".channel-card")).toHaveCount(3);
+  await expect(card(page, "TVE RS").locator("img")).toHaveCSS("object-fit", "contain");
+  await card(page, "TV Pampa").click();
+  await expect(dialog(page).locator("img")).toHaveCSS("object-fit", "contain");
+  await page.keyboard.press("Escape");
+  await scope.selectOption("all");
+  await expect(card(page, "Canal de Teste")).toBeVisible();
+});
+
+test("oferece a página oficial em um erro de transmissão", async ({ page }) => {
+  const playlist = ['#EXTM3U',
+    '#EXTINF:-1 tvg-id="iCarly.us@BR" group-title="Series",iCarly (720p)',
+    origin + "/live.m3u8"].join("\n");
+  await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
+    route.fulfill({ body: playlist, contentType: "audio/x-mpegurl", headers: cors }));
+  await page.goto("/");
+  await tv(page).click();
+  await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
+  await card(page, "iCarly").click();
+  await expect(dialog(page).getByRole("heading", { name: "iCarly", exact: true })).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await expect(player(page).getByRole("status")).toHaveText("Transmissão indisponível no momento.");
+  await expect(player(page).getByRole("link", { name: "Abrir na Pluto TV" }))
+    .toHaveAttribute("href", "https://pluto.tv/br/watch/live-tv/19326/");
 });

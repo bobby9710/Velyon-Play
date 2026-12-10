@@ -44,7 +44,8 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
         item.durationMinutes !== undefined && (!Number.isFinite(item.durationMinutes) || item.durationMinutes <= 0) ||
         [item.season, item.episode].some(n => n !== undefined && (!Number.isInteger(n) || n < 1)) ||
         [item.seriesId, item.epgId, item.rating].some(value => value !== undefined && !text(value)) ||
-        item.demo !== undefined && typeof item.demo !== "boolean") {
+        (item.demo !== undefined && typeof item.demo !== "boolean") ||
+        (item.silent !== undefined && typeof item.silent !== "boolean")) {
       throw new Error("Metadados inválidos em " + item.id);
     }
     ids.add(item.id);

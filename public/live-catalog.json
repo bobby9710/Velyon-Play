@@ -1,0 +1,110 @@
+{
+  "items": [
+    {
+      "id": "iptv-br-tvers.br%40sd",
+      "title": "TVE RS",
+      "genre": "Cultura e educação",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.imgur.com/MQ6lJpS.png",
+      "stream": "https://streaming.procergs.com.br:8443/tve/stve/playlist.m3u8",
+      "epgId": "TVERS.br@SD",
+      "sourcePage": "https://www.tve.com.br/",
+      "region": "RS"
+    },
+    {
+      "id": "iptv-br-tvpampa.br%40sd",
+      "title": "TV Pampa",
+      "genre": "Variedades",
+      "description": "Sinal do Rio Grande do Sul testado no navegador.",
+      "image": "https://www.tvpampa.com.br/wp-content/uploads/2021/10/cropped-logo-e1635362586617-192x192.png",
+      "stream": "https://video04.logicahost.com.br/tvpampa/tvpampa/playlist.m3u8",
+      "epgId": "TVPampa.br@SD",
+      "region": "RS",
+      "sourcePage": "https://www.tvpampa.com.br/aovivo/"
+    },
+    {
+      "id": "iptv-br-tvpassofundo.br%40sd",
+      "title": "TV Passo Fundo",
+      "genre": "Regional",
+      "description": "Sinal do Rio Grande do Sul testado no navegador.",
+      "image": "https://i.imgur.com/QFE6TiV.png",
+      "stream": "https://5a57bda70564a.streamlock.net/tvpasso/tvpasso.sdp/playlist.m3u8",
+      "epgId": "TVPassoFundo.br@SD",
+      "region": "RS"
+    },
+    {
+      "id": "iptv-br-tvcamara.br%40sd",
+      "title": "TV Câmara",
+      "genre": "Legislativo",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.imgur.com/Sdou1Ab.png",
+      "stream": "https://stream3.camara.gov.br/tv1/manifest.m3u8",
+      "epgId": "TVCamara.br@SD",
+      "sourcePage": "https://www.camara.leg.br/tv/"
+    },
+    {
+      "id": "iptv-br-culturafast.br%40sd",
+      "title": "Cultura Fast",
+      "genre": "Cultura e educação",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.ibb.co/HDv0ZPZ1/quadrada-3-pequeno-1723832301.png",
+      "stream": "https://fpa-gateway.tvcultura.com.br:8181/memfs/606caef0-a290-413d-9f1f-8fcdb3a73831.m3u8",
+      "epgId": "CulturaFast.br@SD",
+      "sourcePage": "https://tvcultura.com.br/"
+    },
+    {
+      "id": "iptv-br-redebrasil.br%40sd",
+      "title": "Rede Brasil",
+      "genre": "Variedades",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.imgur.com/TXJKwzZ.png",
+      "stream": "https://redebrasil.nuvemplay.live/hls/stream.m3u8",
+      "epgId": "RedeBrasil.br@SD"
+    },
+    {
+      "id": "iptv-br-amazonsat.br%40sd",
+      "title": "Amazon Sat",
+      "genre": "Regional",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.imgur.com/7rjCS5i.png",
+      "stream": "https://amazonsat.brasilstream.com.br/hls/amazonsat/index.m3u8",
+      "epgId": "AmazonSat.br@SD"
+    },
+    {
+      "id": "iptv-br-boasnovas.br%40sd",
+      "title": "Boas Novas",
+      "genre": "Religioso",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.imgur.com/ZqhizdP.png",
+      "stream": "https://cdn.jmvstream.com/w/LVW-9375/LVW9375_6i0wPBCHYc/playlist.m3u8",
+      "epgId": "BoasNovas.br@SD"
+    },
+    {
+      "id": "iptv-br-adessotv.br%40sd",
+      "title": "Adesso TV",
+      "genre": "Variedades",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.imgur.com/KgetM8j.png",
+      "stream": "https://cdn.jmvstream.com/w/LVW-9715/LVW9715_12B26T62tm/playlist.m3u8",
+      "epgId": "AdessoTV.br@SD"
+    },
+    {
+      "id": "iptv-br-aratuon.br%40sd",
+      "title": "Aratu On",
+      "genre": "Notícias",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.imgur.com/Ht4jCab.png",
+      "stream": "https://cdn.live.br1.jmvstream.com/w/LVW-9359/LVW9359_XSyReL0QVf/playlist.m3u8",
+      "epgId": "AratuOn.br@SD"
+    },
+    {
+      "id": "iptv-br-tvbrasiloeste.br%40sd",
+      "title": "TV Brasil Oeste",
+      "genre": "Regional",
+      "description": "Sinal ao vivo testado no navegador.",
+      "image": "https://i.imgur.com/noqGfuy.png",
+      "stream": "https://5ad482a77183d.streamlock.net/operacaotbomt.com/operacaotbomt.com/playlist.m3u8",
+      "epgId": "TVBrasilOeste.br@SD"
+    }
+  ]
+}

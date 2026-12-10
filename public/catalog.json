@@ -98,6 +98,25 @@
       "durationMinutes": 12
     },
     {
+      "id": "caminandes-1",
+      "title": "Caminandes: Llama Drama",
+      "kind": "Série",
+      "genre": "Comédia",
+      "description": "Uma lhama tenta atravessar uma estrada na Patagônia.",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/6/61/Pablo_Vazquez_-_Caminandes_-_Episode_1_-_Llama_Drama_-_Cover_thumbnail.png",
+      "license": "CC BY 3.0 · Pablo Vazquez, Beorn Leonard e Francesco Siddi. Música e som de Jan Morgenstern.",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Caminandes-_Llama_Drama_-_Short_Movie.ogv",
+      "seriesId": "caminandes",
+      "season": 1,
+      "episode": 1,
+      "year": 2013,
+      "durationMinutes": 2,
+      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d0/Caminandes-_Llama_Drama_-_Short_Movie.ogv/Caminandes-_Llama_Drama_-_Short_Movie.ogv.720p.vp9.webm",
+      "sources": [
+        "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/d0/Caminandes-_Llama_Drama_-_Short_Movie.ogv/Caminandes-_Llama_Drama_-_Short_Movie.ogv.480p.vp9.webm"
+      ]
+    },
+    {
       "id": "caminandes-2",
       "title": "Caminandes: Gran Dillama",
       "genre": "Comédia",
@@ -133,6 +152,23 @@
       "durationMinutes": 2,
       "sources": [
         "https://video.blender.org/object-storage/web_videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-480.mp4"
+      ]
+    },
+    {
+      "id": "namakura-gatana",
+      "title": "Namakura Gatana",
+      "kind": "Anime",
+      "genre": "Animação clássica",
+      "description": "Um aspirante a samurai descobre que sua nova espada não corta como ele esperava. Curta japonês mudo, com cartelas originais.",
+      "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm/960px-Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm.jpg?_=20210407081144",
+      "license": "Domínio público · Jun’ichi Kōuchi, conforme a ficha da Wikimedia Commons",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm",
+      "year": 1917,
+      "durationMinutes": 4,
+      "silent": true,
+      "stream": "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bf/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm.720p.vp9.webm",
+      "sources": [
+        "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bf/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm/Kouichi_Jun%27ichi_-_Namakura_Gatana_%281917%29_-_4-minute_restored_version.webm.480p.vp9.webm"
       ]
     }
   ]

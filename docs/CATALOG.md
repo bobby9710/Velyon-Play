@@ -28,3 +28,9 @@ O player tenta primeiro uma origem diferente se o vídeo falhar, retoma a posiç
 A aba TV ao Vivo consulta a grade brasileira pública do [EPG.PW](https://epg.pw/xmltv.html?lang=en). A associação inicial cobre BandNews, Band Sports e Rede Brasil. O aplicativo valida o identificador e o nome da emissora publicados na grade antes de usá-la. Um XMLTV configurado pelo usuário substitui a grade padrão.
 
 A seção Animes ao vivo reúne as emissoras identificadas de anime da lista brasileira do IPTV-org. Esses canais mantêm as funções de TV ao vivo, e as opções de áudio e de legenda da seção sob demanda continuam dependentes das faixas confirmadas em cada título. Os canais identificados oferecem também a página oficial da Pluto TV quando a distribuição restringe a reprodução dentro do aplicativo.
+
+## Canais testados e Rio Grande do Sul
+
+A seção TV ao Vivo abre com o conjunto de sinais testados no Chromium. O filtro **Rio Grande do Sul** destaca TVE RS, TV Pampa e TV Passo Fundo. A lista do IPTV-org continua disponível no seletor. A resolução no player vem do vídeo recebido. Os nomes dos canais não exibem a resolução declarada no M3U.
+
+Os links oficiais de iCarly e Bob Esponja oferecem acesso à Pluto TV quando o fluxo externo do canal não abre no navegador. Não há retransmissão do conteúdo pelo Velyon.

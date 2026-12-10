@@ -41,3 +41,42 @@
 .guide-settings input { color: inherit; background: #151527; border: 1px solid #5d527a; border-radius: .5rem; padding: .75rem; }
 .guide-settings button { justify-self: start; }
 .guide-settings p { margin: 0; }
+
+.media-card.channel-card img {
+  object-fit: contain;
+  padding: 12px 15px;
+  background: #29283f;
+}
+.channel-card .media-title, .channel-card .media-kind {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.detail.channel-detail > img {
+  object-fit: contain;
+  padding: 24px;
+  background: #29283f;
+}
+.channel-note { margin: 0 0 1rem; color: #c5bfd1; font-size: .875rem; }
+.player-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 5rem 1.25rem 2rem;
+  text-align: center;
+}
+.player-empty section {
+  padding: 24px;
+  border: 1px solid #ffffff26;
+  border-radius: 14px;
+  background: #161427;
+}
+.player-empty p { color: #f5f1ff; }
+.player-empty-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.player-empty-actions a { text-decoration: none; }
