@@ -315,12 +315,15 @@ test("reproduz canais de anime no player interno mesmo com MPV disponível", asy
     "https://jmp2.uk/indisponivel.m3u8",
     '#EXTINF:-1 tvg-id="Naruto.us@Brazil" group-title="Animation",Naruto Brazil',
     origin + "/alternate.m3u8",
+    '#EXTINF:-1 tvg-id="OnePiece.us@BR" group-title="Animation",One Piece BR',
+    origin + "/alternate.m3u8",
   ].join("\n");
   await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
     route.fulfill({ body: playlist, contentType: "audio/x-mpegurl", headers: cors }));
   await page.goto("/");
   await nav(page, "Animes").click();
   const live = page.getByRole("region", { name: "Animes ao vivo" });
+  await expect(live.getByRole("button", { name: /One Piece BR/ })).toBeVisible();
   await live.getByRole("button", { name: /Naruto Brazil/ }).click();
   await expect(dialog(page).getByText("Canal · Animation")).toBeVisible();
   await expect(dialog(page).locator('a[href*="pluto.tv"]')).toHaveCount(0);
@@ -429,7 +432,7 @@ test("carrega o player publicado pela Band RS na própria tela", async ({ page }
     route.fulfill({ contentType: "text/html", body: "<p>Player oficial de teste da Band</p>" }));
   await page.goto("/");
   await tv(page).click();
-  await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("rs");
+  await expect(page.getByRole("combobox", { name: "Lista de canais" })).toHaveValue("tested");
   await card(page, "Band RS").click();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
   await expect(player(page).frameLocator("iframe").getByText("Player oficial de teste da Band")).toBeVisible();

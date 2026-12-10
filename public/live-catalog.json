@@ -10,7 +10,7 @@
       "epgId": "BandRS.br@SD",
       "sourcePage": "https://www.band.com.br/nacional/brasil/band-rs",
       "region": "RS",
-      "tested": false
+      "tested": true
     },
     {
       "id": "iptv-br-tvers.br%40sd",

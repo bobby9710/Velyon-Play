@@ -8,7 +8,7 @@ export const IPTV_PLAYLISTS = [
 ] as const;
 
 const animeChannelIds = new Set([
-  "naruto.us@brazil", "onepiece.us@brazil", "plutotvanime.us@br", "plutotvanimeacao.us@br",
+  "naruto.us@brazil", "onepiece.us@brazil", "onepiece.us@br", "plutotvanime.us@br", "plutotvanimeacao.us@br",
 ]);
 
 export function isAnimeBroadcast(item: Item) {
