@@ -721,3 +721,42 @@ test.describe("Kids no celular", () => {
     await expect(bottom.getByRole("button", { name: "TV", exact: true })).toBeVisible();
   });
 });
+
+test("explora o destaque e avança pelas fileiras da tela inicial", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const spotlight = page.getByRole("region", { name: "Destaques", exact: true });
+  const title = spotlight.getByRole("heading");
+  const initial = await title.textContent();
+  await spotlight.getByRole("button", { name: "Próximo destaque" }).click();
+  await expect(title).not.toHaveText(initial);
+  await expect(spotlight.getByRole("button", { pressed: true })).toHaveCount(1);
+  await spotlight.getByRole("button", { name: "Destaque anterior" }).click();
+  await expect(title).toHaveText(initial);
+
+  const regional = page.getByRole("region", { name: "Ao vivo no RS", exact: true });
+  const rail = regional.locator(".media-grid");
+  const previous = regional.getByRole("button", { name: "Voltar em Ao vivo no RS" });
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
+  await regional.getByRole("button", { name: "Avançar em Ao vivo no RS" }).click();
+  await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await previous.click();
+  await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBe(0);
+
+  await page.getByRole("button", { name: "Abrir pesquisa" }).click();
+  await expect(page.getByRole("heading", { name: "Pesquisar", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Pesquisar no catálogo")).toBeFocused();
+});
+
+test("Smart TV mantém o foco visível e navega pelo controle direcional", async ({ page }) => {
+  await page.addInitScript(() => { window.tizen = {}; });
+  await page.goto("/");
+  const sidebar = page.getByRole("navigation", { name: "Menu do Velyon" });
+  await expect(sidebar.getByRole("button", { name: "Início" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const live = sidebar.getByRole("button", { name: "TV ao Vivo" });
+  await expect(live).toBeFocused();
+  await expect(live).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "TV ao Vivo" })).toBeVisible();
+});
