@@ -12,6 +12,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
 }) {
   const [input, setInput] = useState("");
   const [authorization, authorize] = useState("");
+  const [approveKids, setApproveKids] = useState(false);
   const [drafts, setDrafts] = useState<(ImportDraft & { selected: boolean })[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
   const [next, setNext] = useState<{ link: string; page: string }>();
@@ -95,8 +96,10 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
     try {
       const { entries, updates, duplicates } = importedEntries(selected, items, authorization, () => crypto.randomUUID());
       if (!entries.length && !updates.length) throw new Error("Nenhum item novo ou correção selecionado para publicar.");
-      const updatedById = new Map(updates.map(item => [item.id, item]));
-      if (await publish([...items.map(item => updatedById.get(item.id) ?? item), ...entries])) {
+      const mark = (item: Item) => approveKids ? { ...item, kidsApproved: true } : item;
+      const updatedById = new Map(updates.map(item => [item.id, mark(item)]));
+      if (await publish([...items.map(item => updatedById.get(item.id) ?? item), ...entries.map(mark)])) {
+        setApproveKids(false);
         setMessages([
           entries.length ? entries.length + (entries.length === 1 ? " item publicado." : " itens publicados.") : "",
           updates.length ? updates.length + (updates.length === 1 ? " item reclassificado." : " itens reclassificados.") : "",
@@ -123,6 +126,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
     </button>}
     {working && pagesLoaded > 0 && <p role="status">Páginas analisadas · {pagesLoaded}</p>}
     {drafts.length > 0 && <>
+      <label><input data-focusable type="checkbox" checked={approveKids} disabled={disabled}
+        onChange={event => setApproveKids(event.target.checked)}/> Aprovar para o Kids os vídeos publicados neste lote</label>
       <p>Itens selecionados · {selected.length} de {drafts.length} | Obras agrupadas · {groups.size}</p>
       {playlistInput && <fieldset disabled={disabled}>
         <legend>Classificação do lote</legend>

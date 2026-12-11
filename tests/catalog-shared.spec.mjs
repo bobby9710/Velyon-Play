@@ -26,9 +26,12 @@ test("publishes a short episode and shows it in a separate viewer session", asyn
   await page.getByLabel("Link do vídeo").fill("https://youtu.be/aqz-KE-bpKQ");
   await page.getByLabel("Licença ou autorização").fill("Teste");
   await page.getByLabel("Duração em minutos").fill("7");
+  await page.getByLabel("Aprovar este vídeo para o Kids").check();
   await page.getByRole("button", { name: "Salvar e cadastrar próximo episódio" }).click();
   await expect(page.getByText("Salvo e publicado no Velyon.")).toBeVisible();
   await expect(page.getByLabel("Número do episódio")).toHaveValue("2");
+  expect(catalog.items[0].kidsApproved).toBe(true);
+  await expect(page.getByLabel("Aprovar este vídeo para o Kids")).not.toBeChecked();
   expect(catalog.items[0].image).toBe("https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg");
 
   const viewer = await browser.newPage();
@@ -69,9 +72,11 @@ test("reviews and publishes several links as one series", async ({ page }) => {
   await page.getByRole("button", { name: "Analisar links" }).click();
   await expect(page.getByText("Itens selecionados · 2 de 2 | Obras agrupadas · 1")).toBeVisible();
   await page.getByLabel("Licença ou autorização do lote").fill("Teste");
+  await page.getByLabel("Aprovar para o Kids os vídeos publicados neste lote").check();
   await page.getByRole("button", { name: "Publicar selecionados" }).click();
   await expect(page.getByText("2 itens publicados.")).toBeVisible();
   expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
+  expect(catalog.items.every(item => item.kidsApproved)).toBe(true);
   expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
 });
 

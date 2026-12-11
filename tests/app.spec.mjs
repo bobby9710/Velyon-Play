@@ -587,7 +587,7 @@ test("mantém favoritos separados e preserva o perfil principal", async ({ page 
   await nav(page, "Configurações").click();
   await page.getByText("Perfis neste dispositivo", {exact:true}).click();
   await page.getByLabel("Nome do novo perfil").fill("Sala");
-  await page.getByRole("button", {name:"Criar perfil"}).click();
+  await page.getByRole("button", {name:"Criar perfil",exact:true}).click();
   await nav(page, "Favoritos").click();
   await expect(card(page, "Aventura de Teste")).toHaveCount(0);
   await nav(page, "Configurações").click();
@@ -625,4 +625,99 @@ test("transfere favoritos e retomada para outro aparelho pelo arquivo de perfil"
     await nav(other,"Favoritos").click();
     await expect(card(other,"Aventura de Teste")).toBeVisible();
   } finally { await other.close(); }
+});
+
+test("Kids restringe catálogo, busca e episódios aos vídeos aprovados e exige PIN para sair", async ({ page }) => {
+  const episodes = ["História da amizade", "Episódio fora do Kids", "História da paciência"].map((title, index) => ({
+    ...directTitle, id: "shared-kids-" + index, kind: "Série", seriesId: "shared-series-kids-fixture",
+    seriesTitle: "Histórias de teste", title, genre: "Histórias", season: 1, episode: index + 1, kidsApproved: index !== 1,
+  }));
+  const youtube = {
+    ...directTitle, stream: undefined, id: "shared-kids-musical", kind: "Filme", title: "Musical de teste",
+    genre: "Músicas", youtubeId: "aqz-KE-bpKQ", kidsApproved: true,
+  };
+  await page.route("**/api/catalog-shared", route => route.fulfill({
+    json: { version: 1, revision: 1, items: [...episodes, youtube] },
+  }));
+
+  await page.goto("/");
+  await nav(page, "Pesquisar").click();
+  await page.getByLabel("Pesquisar no catálogo").fill("Aventura de Teste");
+  await card(page, "Aventura de Teste").click();
+  await dialog(page).getByRole("button", { name: "Aprovar para o Kids neste dispositivo" }).click();
+  await dialog(page).getByRole("button", { name: "Fechar", exact: true }).click();
+
+  const settings = async () => {
+    await nav(page, "Configurações").click();
+    await page.getByText("Perfis neste dispositivo", { exact: true }).click();
+  };
+  await settings();
+  await page.getByLabel("PIN para sair do Kids").fill("2580");
+  await page.getByRole("button", { name: "Criar perfil Kids" }).click();
+  await expect(page.getByText("Perfil Kids criado.")).toBeVisible();
+  await nav(page, "Kids").click();
+
+  const kids = page.getByRole("heading", { name: "Velyon Kids" });
+  await expect(kids).toBeVisible();
+  await expect(card(page, "Aventura de Teste")).toBeVisible();
+  await expect(card(page, "Musical de teste")).toHaveCount(0);
+  await expect(tv(page)).toHaveCount(0);
+  await expect(nav(page, "Configurações")).toHaveCount(0);
+  await card(page, "Histórias de teste").click();
+  await expect(dialog(page).getByRole("button", { name: /E1.*História da amizade/ })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: /E3.*História da paciência/ })).toBeVisible();
+  await expect(dialog(page).getByText("Episódio fora do Kids")).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Mais informações" }).click();
+  await expect(dialog(page).getByRole("link", { name: "Fonte original" })).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await expect(player(page)).toBeVisible();
+  await media(page).evaluate(video => video.dispatchEvent(new Event("ended")));
+  await expect(player(page).locator("header")).toContainText("História da amizade");
+  await player(page).getByRole("button", { name: "Voltar" }).click();
+  await nav(page, "Pesquisar").click();
+  await page.getByLabel("Pesquisar no catálogo").fill("episodio fora do kids");
+  await expect(page.getByRole("status")).toHaveText("0 resultados");
+
+  await page.reload();
+  await expect(kids).toBeVisible();
+  await nav(page, "Sair do Kids").click();
+  await page.getByLabel("PIN do responsável").fill("0000");
+  await page.getByRole("button", { name: "Confirmar saída" }).click();
+  await expect(page.getByRole("alert")).toHaveText("PIN incorreto.");
+  await page.getByLabel("PIN do responsável").fill("2580");
+  await page.getByRole("button", { name: "Confirmar saída" }).click();
+  await expect(nav(page, "Configurações")).toBeVisible();
+
+  await settings();
+  await page.getByLabel("Permitir vídeos aprovados do YouTube no Kids").check();
+  await nav(page, "Kids").click();
+  await card(page, "Musical de teste").click();
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  const frame = player(page).locator("iframe");
+  await expect(frame).toHaveAttribute("src", /[?&]rel=0/);
+  await expect(frame).toHaveAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
+});
+
+test.describe("Kids no celular", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("permite entrar no Kids pelo menu e acessar a saída na barra inferior", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Abrir menu" }).click();
+    await nav(page, "Configurações").click();
+    await page.getByText("Perfis neste dispositivo", { exact: true }).click();
+    await page.getByLabel("PIN para sair do Kids").fill("2468");
+    await page.getByRole("button", { name: "Criar perfil Kids" }).click();
+    await expect(page.getByText("Perfil Kids criado.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Abrir menu" }).click();
+    await nav(page, "Kids").click();
+    await expect(page.getByRole("heading", { name: "Velyon Kids" })).toBeVisible();
+    const bottom = page.getByRole("navigation", { name: "Navegação principal" });
+    await expect(bottom.getByRole("button", { name: "TV", exact: true })).toHaveCount(0);
+    await bottom.getByRole("button", { name: "Sair do Kids" }).click();
+    await page.getByLabel("PIN do responsável").fill("2468");
+    await page.getByRole("button", { name: "Confirmar saída" }).click();
+    await expect(bottom.getByRole("button", { name: "TV", exact: true })).toBeVisible();
+  });
 });
