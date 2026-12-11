@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MongoServerError } from "mongodb";
-import { createHandler } from "../../api/catalog-shared.ts";
+import defaultHandler, { createHandler } from "../../api/catalog-shared.ts";
 import { videoSource } from "../../src/sharedCatalog.ts";
 
 test("accepts individual YouTube links and rejects playlist-only links", () => {
@@ -65,4 +65,28 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   const revised = await request("POST", { ...draft, revision: 1, items: [] }, authorization);
   assert.equal(revised.status, 200);
   assert.deepEqual((await request("GET")).data.items, []);
+});
+
+test("explains malformed Atlas credentials without returning the URI", async t => {
+  t.mock.method(console, "warn", () => {});
+  const secret = "example-credential";
+  const key = process.env.VELYON_CATALOG_ADMIN_KEY = "fixture-admin-key-with-32-characters";
+  for (const uri of [
+    "mongodb+srv://fixture:<" + secret + ">@example.invalid/",
+    '"mongodb+srv://fixture:' + secret + '@example.invalid/"',
+    "mongodb+srv://fixture:" + secret + "@invalid@host.invalid/",
+  ]) {
+    process.env.VELYON_MONGODB_URI = uri;
+    let status;
+    let data;
+    await defaultHandler({ method: "GET", headers: { authorization: "Bearer " + key } }, {
+      setHeader() {},
+      status(code) { status = code; return this; },
+      json(value) { data = value; },
+    });
+    assert.equal(status, 503);
+    assert.match(data.error, /VELYON_MONGODB_URI inválida/);
+    assert.doesNotMatch(JSON.stringify(data), /example-credential/);
+  }
+  assert.doesNotMatch(JSON.stringify(console.warn.mock.calls), /example-credential/);
 });

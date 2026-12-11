@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { MongoClient, MongoServerError, MongoServerSelectionError, type Collection } from "mongodb";
+import { MongoAPIError, MongoClient, MongoError, MongoInvalidArgumentError, MongoNetworkError, MongoParseError, MongoServerError,
+  MongoServerSelectionError, type Collection } from "mongodb";
 import { parseSharedCatalog, type SharedCatalog } from "../src/sharedCatalog.ts";
 
 type CatalogCollection = Pick<Collection<SharedCatalog & { _id: string }>, "findOne" | "updateOne">;
@@ -13,6 +14,34 @@ type Response = ServerResponse & {
 let client: MongoClient | undefined;
 const empty: SharedCatalog = { version: 1, revision: 0, items: [] };
 const digest = (value: string) => createHash("sha256").update(value).digest();
+
+function connectionError(error: unknown): string {
+  // The URI parser ships its own MongoParseError class outside the driver hierarchy.
+  if ((error instanceof Error && error.name === "MongoParseError") ||
+      error instanceof MongoInvalidArgumentError || error instanceof URIError) {
+    return "VELYON_MONGODB_URI inválida. Use a URI de Connect → Drivers no Atlas, com a senha preenchida e os caracteres especiais codificados.";
+  }
+  if (error instanceof MongoServerError) {
+    if (error.code === 13 || error.codeName === "Unauthorized") {
+      return "O MongoDB recusou a operação. Confira se o usuário tem permissão readWrite na base velyon_play.";
+    }
+    if (error.code === 18 || error.code === 8000 || error.codeName === "AuthenticationFailed") {
+      return "O Atlas recusou as credenciais. Confira o usuário do banco, a senha e o cluster da URI.";
+    }
+  }
+  const cause = error instanceof Error && error.cause ? error.cause : error;
+  const code = cause instanceof Error && "code" in cause ? cause.code : undefined;
+  if (code === "ENOTFOUND" || code === "ENODATA" || code === "EAI_AGAIN" || code === "ESERVFAIL") {
+    return "O endereço do cluster não respondeu no DNS. Confira o endereço com Connect → Drivers no Atlas.";
+  }
+  if (error instanceof MongoServerSelectionError || error instanceof MongoNetworkError) {
+    return "O Velyon não conseguiu alcançar o cluster. Confira se ele está ativo e se a IP Access List do Atlas permite a saída da Vercel.";
+  }
+  if (error instanceof MongoAPIError) {
+    return "O driver rejeitou uma opção da conexão. Compare VELYON_MONGODB_URI com a URI de Connect → Drivers no Atlas.";
+  }
+  return "O MongoDB falhou durante a operação do catálogo. Confira os logs desta função na Vercel.";
+}
 
 export function createHandler(openCollection: (uri: string) => CatalogCollection) {
   return async function handler(req: Request, res: Response) {
@@ -54,6 +83,7 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
 
     const _id = "catalog-" + (process.env.VERCEL_ENV || "development");
     try {
+      if (/<[^>]+>/.test(uri)) throw new MongoParseError("Connection string contains a placeholder");
       const collection = openCollection(uri);
       if (!next) {
         const stored = await collection.findOne({ _id }, { projection: { _id: 0 } });
@@ -69,13 +99,11 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
       }
       return res.status(409).json({ error: "O catálogo mudou em outra sessão. Atualize a lista antes de salvar novamente." });
     } catch (error) {
-      if (error instanceof MongoServerError && (error.code === 13 || error.code === 18 || error.code === 8000)) {
-        return res.status(503).json({ error: "O Atlas recusou o acesso. Confira as credenciais e as permissões do usuário na base velyon_play." });
-      }
-      if (error instanceof MongoServerSelectionError) {
-        return res.status(503).json({ error: "O Velyon não conseguiu alcançar o cluster. Confira o endereço do cluster e o acesso de rede no Atlas." });
-      }
-      return res.status(503).json({ error: "O Velyon não conseguiu acessar o MongoDB." });
+      const diagnostic = connectionError(error);
+      const kind = error instanceof MongoError ? error.name : "UnexpectedError";
+      const code = error instanceof MongoError && typeof error.code === "number" ? error.code : undefined;
+      console.warn("[catalog-shared]", { kind, code, diagnostic });
+      return res.status(503).json({ error: auth ? diagnostic : "Catálogo compartilhado indisponível." });
     }
   };
 }
