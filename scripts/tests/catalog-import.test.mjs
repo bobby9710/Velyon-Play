@@ -146,4 +146,5 @@ test("leaves promotional descriptions blank and removes calls to action after pl
   const { cleanSynopsis } = await import("../../src/catalogSynopsis.ts");
   assert.equal(cleanSynopsis("🔔 Inscreva-se: https://example.com\nInstagram: @canal\n#Serie #HD\nwww.example.org"), "");
   assert.equal(cleanSynopsis("Uma detetive procura seu irmão. Inscreva-se no canal https://example.com"), "Uma detetive procura seu irmão.");
+  assert.equal(cleanSynopsis("Sinopse não disponível."), "Sinopse não disponível.");
 });

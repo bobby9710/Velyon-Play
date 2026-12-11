@@ -94,7 +94,8 @@ test("continues importing a playlist after publishing a page", async ({ page }) 
       nextPlaylistPage: playlistPage ? undefined : "CAoQAA", messages: [], drafts: [{
         url: episode === 1 ? "https://youtu.be/aaaaaaaaaaa" : "https://youtu.be/bbbbbbbbbbb",
         title: "Episódio " + episode, original: "Original " + episode, kind: "Série",
-        seriesTitle: "Série de playlist", season: 1, episode, genre: "Drama", description: "Ana escapa da cidade.",
+        seriesTitle: "Série de playlist", season: 1, episode, genre: "Drama",
+        description: "Ana escapa da cidade.\nInscreva-se no canal https://example.test",
         image: "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
       }],
     } });
@@ -116,4 +117,10 @@ test("continues importing a playlist after publishing a page", async ({ page }) 
   await expect(page.getByText("1 item publicado.")).toBeVisible();
   expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
   expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
+  await page.getByRole("combobox", { name: "Título cadastrado" }).selectOption(catalog.items[0].id);
+  await page.getByRole("button", { name: "Limpar divulgação da sinopse" }).click();
+  await expect(page.getByLabel("Sinopse", { exact: true })).toHaveValue("Ana escapa da cidade.");
+  await page.getByRole("button", { name: "Salvar e publicar", exact: true }).click();
+  await expect(page.getByText("Salvo e publicado no Velyon.")).toBeVisible();
+  expect(catalog.items[0].description).toBe("Ana escapa da cidade.");
 });
