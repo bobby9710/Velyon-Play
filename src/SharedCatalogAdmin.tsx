@@ -33,9 +33,12 @@ async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<Sha
     cache: "no-store",
     headers: { Authorization: "Bearer " + key, ...(catalog && { "Content-Type": "application/json" }) },
     ...(catalog && { method: "POST", body: JSON.stringify(catalog) }),
-  });
+  }).catch(() => { throw new Error("Não foi possível acessar o painel. Verifique a conexão e se a sessão da Vercel está ativa."); });
+  if (response.redirected) throw new Error("A Vercel redirecionou a solicitação. Reabra a prévia com sua sessão ativa.");
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new Error(data?.error || "O painel está disponível na versão web conectada ao MongoDB.");
+  if (!response.ok || !data) {
+    throw new Error(data?.error || "A API do catálogo retornou uma resposta inesperada (HTTP " + response.status + ").");
+  }
   return parseSharedCatalog(data);
 }
 

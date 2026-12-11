@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createHandler } from "../../api/catalog-shared.mjs";
+import { MongoServerError } from "mongodb";
+import { createHandler } from "../../api/catalog-shared.ts";
 import { videoSource } from "../../src/sharedCatalog.ts";
 
 test("accepts individual YouTube links and rejects playlist-only links", () => {
@@ -23,7 +24,7 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
         collection.set(_id, $set);
         return { matchedCount: 1 };
       }
-      if (upsert && previous) throw Object.assign(new Error(), { code: 11000 });
+      if (upsert && previous) throw new MongoServerError({ message: "Duplicate key", code: 11000 });
       if (!upsert) return { matchedCount: 0 };
       collection.set(_id, $set);
       return { upsertedCount: 1 };
@@ -49,6 +50,9 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   };
   const draft = { version: 1, revision: 0, items: [item] };
   const authorization = "Bearer " + key;
+  delete process.env.VELYON_MONGODB_URI;
+  assert.match((await request("GET", null, authorization)).data.error, /VELYON_MONGODB_URI/);
+  process.env.VELYON_MONGODB_URI = "mongodb://fixture";
   assert.equal((await request("GET")).data.items.length, 0);
   assert.equal((await request("POST", draft)).status, 401);
   assert.equal((await request("GET", null, "Bearer wrong")).status, 401);
