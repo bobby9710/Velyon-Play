@@ -119,7 +119,7 @@ test("continues importing a playlist after publishing a page", async ({ page }) 
   expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
   await page.getByRole("combobox", { name: "Título cadastrado" }).selectOption(catalog.items[0].id);
   await page.getByRole("button", { name: "Limpar divulgação da sinopse" }).click();
-  await expect(page.getByLabel("Sinopse", { exact: true })).toHaveValue("Ana escapa da cidade.");
+  await expect(page.getByRole("textbox", { name: "Sinopse", exact: true })).toHaveValue("Ana escapa da cidade.");
   await page.getByRole("button", { name: "Salvar e publicar", exact: true }).click();
   await expect(page.getByText("Salvo e publicado no Velyon.")).toBeVisible();
   expect(catalog.items[0].description).toBe("Ana escapa da cidade.");
