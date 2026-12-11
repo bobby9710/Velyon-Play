@@ -33,9 +33,12 @@ export default async function handler(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   const code = process.env.VELYON_DRIVE_ACCESS_CODE;
+  const publicAccess = process.env.VELYON_DRIVE_PUBLIC === "1";
   const issues = [];
-  if (!code?.trim()) issues.push("VELYON_DRIVE_ACCESS_CODE ausente");
-  else if (code.length < 32) issues.push("VELYON_DRIVE_ACCESS_CODE precisa ter pelo menos 32 caracteres");
+  if (!publicAccess) {
+    if (!code?.trim()) issues.push("VELYON_DRIVE_ACCESS_CODE ausente");
+    else if (code.length < 32) issues.push("VELYON_DRIVE_ACCESS_CODE precisa ter pelo menos 32 caracteres");
+  }
   const credentials = process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON;
   if (!credentials?.trim()) issues.push("VELYON_DRIVE_SERVICE_ACCOUNT_JSON ausente");
   else {
@@ -51,8 +54,9 @@ export default async function handler(req, res) {
   const configured = issues.length === 0;
   if (req.headers["sec-fetch-site"] === "cross-site") return res.status(403).end();
   const query = new URL(req.url, "https://localhost").searchParams;
-  if (req.method === "GET" && query.get("status") === "1") return res.json({ configured, issues });
+  if (req.method === "GET" && query.get("status") === "1") return res.json({ configured, issues, publicAccess });
   if (!configured) return res.status(404).end();
+  if (publicAccess && req.method !== "GET") return res.status(405).end();
 
   if (req.method === "POST" && query.get("lock") === "1") {
     res.setHeader("Set-Cookie", "__Host-velyon-drive=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict");
@@ -68,9 +72,11 @@ export default async function handler(req, res) {
     return res.status(204).end();
   }
   if (req.method !== "GET") return res.status(405).end();
-  const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-velyon-drive=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
-  if (!cookie || Number(cookie[1]) <= Date.now() ||
-    !matches(cookie[2], createHmac("sha256", code).update(cookie[1]).digest("hex"))) return res.status(401).end();
+  if (!publicAccess) {
+    const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-velyon-drive=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
+    if (!cookie || Number(cookie[1]) <= Date.now() ||
+      !matches(cookie[2], createHmac("sha256", code).update(cookie[1]).digest("hex"))) return res.status(401).end();
+  }
 
   const id = query.get("id");
   try {

@@ -8,6 +8,7 @@ const localDrive = location.protocol === "http:" && location.hostname === "127.0
 
 export function useDriveCatalog() {
   const [items, setItems] = useState<Item[]>([]);
+  const [cloudPublicAccess, setCloudPublicAccess] = useState(false);
   const [cloudUnlocked, setCloudUnlocked] = useState(false);
   const [status, setStatus] = useState<string>();
   const [cloudDriveEnabled, setCloudDriveEnabled] = useState(cloudDriveFlag);
@@ -22,6 +23,7 @@ export function useDriveCatalog() {
         const setup = await response.json();
         if (controller.signal.aborted || typeof setup.configured !== "boolean") return;
         setCloudDriveEnabled(setup.configured);
+        setCloudPublicAccess(setup.publicAccess === true);
         setCloudSetupMissing(!setup.configured);
         setCloudSetupIssues(Array.isArray(setup.issues)
           ? setup.issues.filter((issue: unknown): issue is string => typeof issue === "string") : []);
@@ -58,5 +60,5 @@ export function useDriveCatalog() {
     void refresh(false, controller.signal);
     return () => controller.abort();
   }, [refresh]);
-  return { items, status, refresh, cloudDriveEnabled, cloudSetupMissing, cloudSetupIssues, cloudUnlocked };
+  return { items, status, refresh, cloudDriveEnabled, cloudSetupMissing, cloudSetupIssues, cloudUnlocked, cloudPublicAccess };
 }

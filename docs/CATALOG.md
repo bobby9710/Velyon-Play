@@ -87,3 +87,7 @@ Com FFmpeg e FFprobe no PATH, execute `node scripts/package-hls.mjs video-local.
 ### Revisar e publicar um catálogo pelo Git
 
 Exporte o JSON do editor. Use `node scripts/apply-catalog.mjs arquivo.json` para validar e listar inclusões, mudanças e remoções. Repita com `--apply` para trocar o catálogo no checkout. Abra um pull request para revisar a diferença e validar a prévia antes de publicar. Para restaurar o catálogo compartilhado, reverta o commit de publicação e publique a revisão restaurada pelo mesmo fluxo.
+
+### Acesso direto ao acervo hospedado
+
+Defina `VELYON_DRIVE_PUBLIC=1` no ambiente desejado e faça um novo deploy para carregar o acervo sem pedir código no app. Esse modo permite listar e reproduzir os arquivos pelo site ou pela API a qualquer pessoa que consiga abrir a implantação. Use uma pasta dedicada ao conteúdo que quer distribuir. A configuração não altera permissões do Google Drive nem desativa a proteção da implantação na Vercel. Para voltar ao modo com código, remova a variável e faça outro deploy.

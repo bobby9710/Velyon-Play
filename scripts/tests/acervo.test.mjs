@@ -44,9 +44,9 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
   const url = "http://127.0.0.1:" + app.address().port + "/api/acervo";
   try {
     const status = await realFetch(url+"?status=1");
-    assert.deepEqual(await status.json(),{configured:true,issues:[]});
+    assert.deepEqual(await status.json(),{configured:true,issues:[],publicAccess:false});
     delete process.env.VELYON_DRIVE_ACCESS_CODE;
-    assert.deepEqual(await (await realFetch(url+"?status=1")).json(),{configured:false,issues:["VELYON_DRIVE_ACCESS_CODE ausente"]});
+    assert.deepEqual(await (await realFetch(url+"?status=1")).json(),{configured:false,issues:["VELYON_DRIVE_ACCESS_CODE ausente"],publicAccess:false});
     assert.equal((await realFetch(url)).status,404);
     process.env.VELYON_DRIVE_ACCESS_CODE = code;
     assert.equal((await realFetch(url)).status,401);
@@ -73,7 +73,17 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
     assert.equal(media.status,206);
     assert.equal(media.headers.get("content-range"),"bytes 2-4/10");
     assert.equal(await media.text(),"234");
+
+    process.env.VELYON_DRIVE_PUBLIC = "1";
+    delete process.env.VELYON_DRIVE_ACCESS_CODE;
+    assert.deepEqual(await (await realFetch(url+"?status=1")).json(),{configured:true,issues:[],publicAccess:true});
+    assert.equal((await realFetch(url)).status,200);
+    assert.equal((await realFetch(image)).status,200);
+    assert.equal((await realFetch(url+"?id="+fileId,{headers:{range:"bytes=2-4"}})).status,206);
+    assert.equal((await realFetch(url+"?id=external-shortcut")).status,404);
+    assert.equal((await realFetch(url,{method:"POST"})).status,405);
   } finally {
+    delete process.env.VELYON_DRIVE_PUBLIC;
     globalThis.fetch = realFetch;
     await new Promise(resolve => app.close(resolve));
   }
