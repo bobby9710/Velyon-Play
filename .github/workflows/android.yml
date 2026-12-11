@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'scripts/test-android-startup.py'
       - 'assets/android/**'
       - '.github/workflows/android.yml'
   pull_request:

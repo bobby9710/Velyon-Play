@@ -13,20 +13,24 @@ def adb(*args):
     return subprocess.check_output(["adb", *args], text=True, timeout=60)
 
 
-def find_label(label):
+def find_label(*labels):
     deadline = time.monotonic() + 45
+    visible = []
     while time.monotonic() < deadline:
         try:
             adb("shell", "rm", "-f", UI_DUMP)
             adb("shell", "uiautomator", "dump", UI_DUMP)
             root = ET.fromstring(adb("shell", "cat", UI_DUMP))
+            visible = []
             for node in root.iter("node"):
-                if label in (node.get("text", ""), node.get("content-desc", "")):
+                names = (node.get("text", ""), node.get("content-desc", ""))
+                if any(label in names for label in labels):
                     return node
+                visible.extend(name for name in names if name and name not in visible)
         except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             pass
         time.sleep(1)
-    raise RuntimeError(f"A tela do aplicativo não exibiu {label!r}")
+    raise RuntimeError(f"A tela do aplicativo não exibiu {labels!r}. Itens visíveis: {visible[:25]!r}")
 
 
 def tap(node):
@@ -46,7 +50,10 @@ def main(apk):
     launch = adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     if "Status: ok" not in launch:
         raise RuntimeError(launch)
-    find_label("Assistir agora")
+    first_screen = find_label("Usar perfil Principal", "Assistir agora")
+    if "Usar perfil Principal" in (first_screen.get("text"), first_screen.get("content-desc")):
+        tap(first_screen)
+        find_label("Assistir agora")
     tap(find_label("Abrir menu"))
     tap(find_label("TV ao Vivo"))
     find_label("Guia de programação (EPG)")
