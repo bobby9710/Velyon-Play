@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createImportHandler } from "../../api/catalog-import.ts";
-import { alignImportGroups, draftFromSource, importedEntries } from "../../src/catalogImport.ts";
+import { alignImportGroups, draftFromSource, importedEntries, inferPlaylistEpisodes } from "../../src/catalogImport.ts";
 
 const urls = ["https://youtu.be/aaaaaaaaaaa", "https://youtu.be/bbbbbbbbbbb", "https://youtu.be/ccccccccccc"];
 
@@ -102,19 +102,20 @@ test("imports a pasted YouTube playlist in pages and disables videos omitted by 
   t.after(() => { delete process.env.VELYON_YOUTUBE_API_KEY; });
   const handler = createImportHandler(async input => {
     const url = new URL(input);
+    if (url.pathname.endsWith("/playlists")) return Response.json({ items: [{ snippet: { title: "Resgate" } }] });
     if (url.pathname.endsWith("/playlistItems")) {
       assert.equal(url.searchParams.get("playlistId"), "PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk");
       assert.equal(url.searchParams.get("maxResults"), "20");
       return url.searchParams.get("pageToken") === "CAoQAA" ? Response.json({
-        items: [{ contentDetails: { videoId: "ccccccccccc" } }],
+        items: [{ contentDetails: { videoId: "ccccccccccc" }, snippet: { position: 20 } }],
       }) : Response.json({
-        items: ["aaaaaaaaaaa", "bbbbbbbbbbb"].map(videoId => ({contentDetails: { videoId }})), nextPageToken: "CAoQAA",
+        items: ["aaaaaaaaaaa", "bbbbbbbbbbb"].map((videoId, position) => ({contentDetails: { videoId }, snippet: { position }})), nextPageToken: "CAoQAA",
       });
     }
     assert.ok(url.pathname.endsWith("/videos"));
     return Response.json({
       items: url.searchParams.get("id").split(",").filter(id => id !== "bbbbbbbbbbb").map(id => ({
-        id, snippet: { title: "Série S01E02 HD",
+        id, snippet: { title: id === "aaaaaaaaaaa" ? "⚡ RESGATE ⚡ Retorna para Se Redimir" : "⚡ RESGATE ⚡ Dentro da Caixa do Ódio",
           description: "Sinopse: Ana investiga a fuga.\nA pista leva ao porto.\nInscreva-se no canal: https://example.test/inscreva\nInstagram: @exemplo" },
         status: { embeddable: true },
       })),
@@ -136,10 +137,31 @@ test("imports a pasted YouTube playlist in pages and disables videos omitted by 
   const first = (await request()).data;
   assert.equal(first.nextPlaylistPage, "CAoQAA");
   assert.equal(first.drafts[0].description, "Ana investiga a fuga.\n\nA pista leva ao porto.");
+  assert.equal(first.drafts[0].kind, "Série");
+  assert.equal(first.drafts[0].episode, 1);
   assert.equal(first.drafts[1].blocked, true);
   const second = (await request(first.nextPlaylistPage)).data;
   assert.equal(second.nextPlaylistPage, undefined);
   assert.match(second.drafts[0].url, /ccccccccccc$/);
+  assert.equal(second.drafts[0].episode, 21);
+  assert.equal(second.drafts[0].seriesTitle, first.drafts[0].seriesTitle);
+});
+
+test("infers a recurring series without numbering and preserves separately identified episodes", () => {
+  const drafts = [
+    draftFromSource(urls[0], { original: "⚡ RESGATE ⚡ Retorna para Se Redimir" }),
+    draftFromSource(urls[1], { original: "⚡ RESGATE ⚡ Dentro da Caixa do Ódio 🔥 Filmes Completos Dublados" }),
+    draftFromSource(urls[2], { original: "Outro Filme | 1080p" }),
+    draftFromSource("https://youtu.be/ddddddddddd", { original: "Resgate S02E09" }),
+  ];
+  const positions = new Map(drafts.map((draft, position) => [draft.url, position + 2]));
+  const inferred = inferPlaylistEpisodes(drafts, positions);
+  assert.deepEqual(inferred.map(draft => draft.kind), ["Série", "Série", "Filme", "Série"]);
+  assert.deepEqual(inferred.map(draft => draft.episode), [3, 4, 0, 9]);
+  assert.equal(inferred[1].title, "Dentro da Caixa do Ódio");
+  assert.equal(inferred[3].season, 2);
+  const mixed = drafts.slice(0, 2).map(draft => ({ ...draft, original: "Filme Completo: " + draft.title, title: "" }));
+  assert.deepEqual(inferPlaylistEpisodes(mixed, positions).map(draft => draft.kind), ["Filme", "Filme"]);
 });
 
 test("leaves promotional descriptions blank and removes calls to action after plot text", async () => {

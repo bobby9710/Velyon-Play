@@ -108,6 +108,63 @@ export function alignImportGroups(drafts: ImportDraft[]) {
   });
 }
 
+function episodePrefix(title: string) {
+  const label = title.trim().replace(/^[\p{P}\p{S}\s]+/u, "");
+  const match = /^([^:|⚡–—]+?)\s*(?:[:|⚡–—]|\s-\s)\s*(.+)$/u.exec(label);
+  if (!match) return;
+  const name = match[1].trim();
+  const subtitle = cleanTitle(match[2].replace(/\s*\p{Extended_Pictographic}+[\s\uFE0F]*filmes?\b.*$/iu, ""));
+  if (name.length < 3 || name.length > 80 || !subtitle ||
+      /^(?:(?:filmes?|series|animes?|doramas?|episodios?|temporada)\b|(?:hd|full hd|1080p|dublado|legendado|estreia|lancamento)\b)/i.test(seriesName(name))) return;
+  return { name, subtitle };
+}
+
+export function inferPlaylistEpisodes(drafts: ImportDraft[], positions: ReadonlyMap<string, number>, playlistTitle = "") {
+  const prefixByUrl = new Map<string, NonNullable<ReturnType<typeof episodePrefix>>>();
+  const counts = new Map<string, Set<string>>();
+  const nameOfPlaylist = playlistTitle.replace(/\s*[-–—:|]?\s*\b(?:temporada|season)\s*\d{1,3}\s*$/i, "");
+  const expected = seriesName(episodePrefix(nameOfPlaylist)?.name ?? nameOfPlaylist);
+  const playlistSeason = Number(/\b(?:temporada|season)\s*(\d{1,3})\b/i.exec(playlistTitle)?.[1] ?? 1) || 1;
+  for (const draft of drafts) {
+    if (draft.blocked) continue;
+    const prefix = episodePrefix(draft.original) ?? episodePrefix(draft.title);
+    if (!prefix) continue;
+    prefixByUrl.set(draft.url, prefix);
+    const key = seriesName(prefix.name);
+    const subtitles = counts.get(key) ?? new Set();
+    subtitles.add(seriesName(prefix.subtitle));
+    counts.set(key, subtitles);
+  }
+
+  const used = new Set<string>();
+  const episodeSlot = (name: string, season: number, episode: number) => JSON.stringify([seriesName(name), season, episode]);
+  for (const draft of drafts) {
+    if (draft.blocked || !draft.episode || !draft.seriesTitle) continue;
+    used.add(episodeSlot(draft.seriesTitle, draft.season, draft.episode));
+  }
+  return drafts.map(draft => {
+    if (draft.blocked || draft.episode) return draft;
+    const prefix = prefixByUrl.get(draft.url);
+    const prefixKey = prefix ? seriesName(prefix.name) : "";
+    const confirmed = prefix && (expected === prefixKey || (counts.get(prefixKey)?.size ?? 0) >= 2);
+    const name = confirmed ? prefix.name : draft.kind !== "Filme" ? draft.seriesTitle : "";
+    if (!name) return draft;
+    const position = positions.get(draft.url);
+    if (position === undefined) return draft;
+    const season = draft.season > 1 ? draft.season : expected === seriesName(name) ? playlistSeason : draft.season;
+    const episode = position + 1;
+    const slot = episodeSlot(name, season, episode);
+    const conflict = used.has(slot);
+    used.add(slot);
+    return {
+      ...draft, title: confirmed ? prefix.subtitle : draft.title, kind: draft.kind === "Filme" ? "Série" as const : draft.kind,
+      seriesTitle: name, season, episode: conflict ? 0 : episode,
+      notice: conflict ? "A posição na playlist coincide com outro episódio. Revise o número."
+        : [draft.notice, "Episódio sugerido pela ordem da playlist."].filter(Boolean).join(" "),
+    };
+  });
+}
+
 export function importedEntries(drafts: ImportDraft[], existing: Item[], license: string, newId: () => string) {
   if (!license.trim()) throw new Error("Informe a licença ou autorização deste lote.");
   const ids = new Map<string, string>();

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
 import { cleanSynopsis } from "../src/catalogSynopsis.ts";
-import { alignImportGroups, draftFromSource, importLimit, sourceKey, youtubePlaylistId,
+import { alignImportGroups, draftFromSource, importLimit, inferPlaylistEpisodes, sourceKey, youtubePlaylistId,
   type ImportDraft, type ImportResult } from "../src/catalogImport.ts";
 import { httpsUrl } from "../src/catalogValidation.ts";
 import { videoSource } from "../src/sharedCatalog.ts";
@@ -19,9 +19,16 @@ type YoutubeVideo = {
 async function youtubePlaylist(playlistId: string, pageToken: string | undefined, fetcher: typeof fetch, key: string) {
   const url = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
   url.search = new URLSearchParams({
-    part: "contentDetails", maxResults: String(importLimit), playlistId, key, ...(pageToken && { pageToken }),
+    part: "contentDetails,snippet", fields: "nextPageToken,items(contentDetails(videoId),snippet(position))",
+    maxResults: String(importLimit), playlistId, key, ...(pageToken && { pageToken }),
   }).toString();
-  const response = await fetcher(url, { signal: AbortSignal.timeout(4000), redirect: "error" });
+  const info = new URL("https://www.googleapis.com/youtube/v3/playlists");
+  info.search = new URLSearchParams({ part: "snippet", fields: "items(snippet(title))", id: playlistId, key }).toString();
+  const [response, title] = await Promise.all([
+    fetcher(url, { signal: AbortSignal.timeout(4000), redirect: "error" }),
+    fetcher(info, { signal: AbortSignal.timeout(3500), redirect: "error" })
+      .then(async result => result.ok ? (await result.json()).items?.[0]?.snippet?.title : undefined).catch(() => undefined),
+  ]);
   if (!response.ok) {
     if (response.status === 404) throw new Error("O YouTube não encontrou a playlist. Confira se ela é pública ou não listada.");
     if (response.status === 401 || response.status === 403) {
@@ -29,12 +36,22 @@ async function youtubePlaylist(playlistId: string, pageToken: string | undefined
     }
     throw new Error("A consulta à playlist falhou. Tente novamente.");
   }
-  const data = await response.json() as { items?: { contentDetails?: { videoId?: string } }[]; nextPageToken?: string };
-  const links = (data.items ?? []).slice(0, importLimit).flatMap(item => {
+  const data = await response.json() as {
+    items?: { contentDetails?: { videoId?: string }; snippet?: { position?: number } }[]; nextPageToken?: string;
+  };
+  const positions = new Map<string, number>();
+  const links: string[] = [];
+  for (const item of (data.items ?? []).slice(0, importLimit)) {
     const id = item.contentDetails?.videoId;
-    return id && /^[\w-]{11}$/.test(id) ? ["https://www.youtube.com/watch?v=" + id] : [];
-  });
-  return { links, next: data.nextPageToken };
+    if (!id || !/^[\w-]{11}$/.test(id)) continue;
+    const link = "https://www.youtube.com/watch?v=" + id;
+    links.push(link);
+    const position = item.snippet?.position;
+    if (position !== undefined && Number.isSafeInteger(position) && position >= 0 && !positions.has(link)) {
+      positions.set(link, position);
+    }
+  }
+  return { links, positions, title: typeof title === "string" ? title : "", next: data.nextPageToken };
 }
 
 function durationMinutes(value?: string) {
@@ -88,8 +105,9 @@ const text = (value: unknown, max: number) => typeof value === "string" ? value.
 const positive = (value: unknown): value is number => typeof value === "number" &&
   Number.isInteger(value) && value > 0 && value < 10000;
 
-async function improveDrafts(drafts: ImportDraft[], fetcher: typeof fetch, key: string) {
-  const inputs = drafts.flatMap((draft, index) => draft.original && !draft.blocked ? [{
+async function improveDrafts(drafts: ImportDraft[], fetcher: typeof fetch, key: string, inferred: ReadonlySet<string>) {
+  const inputs = drafts.flatMap((draft, index) => draft.original && !draft.blocked &&
+    !inferred.has(draft.url) ? [{
     index, original: draft.original, title: draft.title, seriesTitle: draft.seriesTitle, season: draft.season, episode: draft.episode,
   }] : []);
   if (!inputs.length) return false;
@@ -165,6 +183,7 @@ export function createImportHandler(fetcher = fetch) {
 
     let links: string[] = requested;
     const result: ImportResult = { drafts: [], messages: [] };
+    let playlistContext: Awaited<ReturnType<typeof youtubePlaylist>> | undefined;
     const playlist = links.length === 1 ? youtubePlaylistId(links[0]) : undefined;
     const page = body.playlistPage;
     if (page !== undefined && (!playlist || typeof page !== "string" || !/^[\w=\-+/]{1,512}$/.test(page))) {
@@ -177,6 +196,7 @@ export function createImportHandler(fetcher = fetch) {
       });
       try {
         const expanded = await youtubePlaylist(playlist, page, fetcher, youtubeKey);
+        playlistContext = expanded;
         links = expanded.links;
         result.nextPlaylistPage = expanded.next;
         if (!links.length) result.messages.push("O YouTube não retornou vídeos disponíveis nesta página da playlist.");
@@ -207,9 +227,17 @@ export function createImportHandler(fetcher = fetch) {
       result.drafts.push(draftFromSource(source.sourcePage!, data));
     }
 
+    const inferred = new Set<string>();
+    if (playlistContext) {
+      const before = result.drafts;
+      result.drafts = inferPlaylistEpisodes(before, playlistContext.positions, playlistContext.title);
+      result.drafts.forEach((draft, index) => {
+        if (draft !== before[index]) inferred.add(draft.url);
+      });
+    }
     const gemini = process.env.VELYON_GEMINI_API_KEY;
     if (gemini) {
-      try { await improveDrafts(result.drafts, fetcher, gemini); }
+      try { await improveDrafts(result.drafts, fetcher, gemini, inferred); }
       catch { result.messages.push("Gemini indisponível neste lote. As sugestões locais foram mantidas."); }
     }
     result.drafts = alignImportGroups(result.drafts);
