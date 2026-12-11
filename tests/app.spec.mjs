@@ -690,12 +690,15 @@ test("Kids restringe catálogo, busca e episódios aos vídeos aprovados e exige
 
   await page.reload();
   await expect(kids).toBeVisible();
-  await nav(page, "Sair do Kids").click();
+  await page.getByRole("button", { name: "Trocar perfil Kids" }).click();
+  await expect(page.getByRole("button", { name: "Usar perfil Principal" })).toHaveCount(0);
   await page.getByLabel("PIN do responsável").fill("0000");
   await page.getByRole("button", { name: "Confirmar saída" }).click();
   await expect(page.getByRole("alert")).toHaveText("PIN incorreto.");
   await page.getByLabel("PIN do responsável").fill("2580");
   await page.getByRole("button", { name: "Confirmar saída" }).click();
+  await expect(page.getByRole("heading", { name: "Quem vai assistir?" })).toBeVisible();
+  await page.getByRole("button", { name: "Usar perfil Principal" }).click();
   await expect(nav(page, "Configurações")).toBeVisible();
 
   await settings();
@@ -728,6 +731,7 @@ test.describe("Kids no celular", () => {
     await bottom.getByRole("button", { name: "Sair do Kids" }).click();
     await page.getByLabel("PIN do responsável").fill("2468");
     await page.getByRole("button", { name: "Confirmar saída" }).click();
+    await page.getByRole("button", { name: "Usar perfil Principal" }).click();
     await expect(bottom.getByRole("button", { name: "TV", exact: true })).toBeVisible();
   });
 });
@@ -817,4 +821,54 @@ test("configurações separam opções e guardam a velocidade do carrossel", asy
   await expect(page.getByLabel("Tempo por destaque")).toHaveValue("5");
   await page.getByLabel("Rotação dos destaques").selectOption("off");
   await expect(page.getByLabel("Tempo por destaque")).toBeDisabled();
+});
+
+test("seletor permite criar, trocar e personalizar perfis sem perder favoritos", async ({ page, context }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("velyon-favorites", JSON.stringify(["longa-teste"])));
+  await page.reload();
+  await page.getByRole("button", { name: "Trocar perfil", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Quem vai assistir?" })).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar perfil" }).click();
+  await page.getByLabel("Nome do perfil").fill("Sala");
+  await page.getByRole("button", { name: "Avatar oceano" }).click();
+  await page.getByRole("button", { name: "Salvar perfil" }).click();
+  await page.getByRole("button", { name: "Usar perfil Sala" }).click();
+  await nav(page, "Favoritos").click();
+  await expect(card(page, "Aventura de Teste")).toHaveCount(0);
+
+  const nextTab = await context.newPage();
+  try {
+    await nextTab.route("**/catalog.json", route => route.fulfill({ json: { version: 1, items: directFixtures } }));
+    await nextTab.goto("/");
+    await expect(nextTab.getByRole("heading", { name: "Quem vai assistir?" })).toBeVisible();
+    await nextTab.getByRole("button", { name: "Gerenciar perfis" }).click();
+    await nextTab.getByRole("button", { name: "Editar perfil Principal" }).click();
+    await nextTab.getByLabel("Nome do perfil").fill("Robert");
+    await nextTab.getByRole("button", { name: "Avatar coral" }).click();
+    await nextTab.getByRole("button", { name: "Salvar perfil" }).click();
+    await nextTab.getByRole("button", { name: "Concluir" }).click();
+    const renamed = nextTab.getByRole("button", { name: "Usar perfil Robert" });
+    await expect(renamed.locator(".profile-avatar")).toHaveAttribute("data-color", "coral");
+    await renamed.click();
+    await nav(nextTab, "Favoritos").click();
+    await expect(card(nextTab, "Aventura de Teste")).toBeVisible();
+  } finally { await nextTab.close(); }
+});
+
+test("abre o seletor em uma nova sessão de TV e aceita as setas do controle", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.tizen = {};
+    localStorage.setItem("velyon-profiles", JSON.stringify([
+      { id: "a0a00000-0000-4000-8000-000000000001", name: "Sala" },
+    ]));
+  });
+  await page.goto("/");
+  const principal = page.getByRole("button", { name: "Usar perfil Principal" });
+  const sala = page.getByRole("button", { name: "Usar perfil Sala" });
+  await expect(principal).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(sala).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Trocar perfil", exact: true })).toHaveAttribute("title", "Perfil ativo: Sala");
 });

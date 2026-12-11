@@ -23,11 +23,12 @@ type Props = {
   spotlight: SpotlightSettings;
   onSpotlight: (settings: SpotlightSettings) => void;
   onKidsCreated: () => void;
+  onManageProfiles: () => void;
   catalog: ReactNode;
 };
 
 export default function SettingsScreen({
-  section, onSection, autoAdvance, onAutoAdvance, spotlight, onSpotlight, onKidsCreated, catalog,
+  section, onSection, autoAdvance, onAutoAdvance, spotlight, onSpotlight, onKidsCreated, onManageProfiles, catalog,
 }: Props) {
   return <div className="settings-layout">
     <nav className="settings-nav" aria-label="Categorias das configurações">
@@ -73,7 +74,14 @@ export default function SettingsScreen({
               </label>
             </div>
           </>}
-          {id === "profiles" && <ProfileSettings/>}
+          {id === "profiles" && <>
+            <div className="settings-card">
+              <h3>Nomes e avatares</h3>
+              <p>Personalize os perfis deste dispositivo.</p>
+              <button className="secondary" data-focusable onClick={onManageProfiles}>Gerenciar perfis</button>
+            </div>
+            <ProfileSettings/>
+          </>}
           {id === "kids" && <KidsSettings onKidsCreated={onKidsCreated}/>}
           {id === "catalog" && catalog}
           {id === "diagnostics" && <>

@@ -20,6 +20,8 @@ import DrivePlayer from "./DrivePlayer";
 import { useDriveCatalog } from "./driveCatalog";
 import EmbeddedPlayer from "./EmbeddedPlayer";
 import HomeSpotlight from "./HomeSpotlight";
+import ProfileAvatar from "./ProfileAvatar";
+import { moveDirectionalFocus } from "./directionalFocus";
 import BrowseShelf from "./BrowseShelf";
 const NAV=[{id:"Início",icon:Home},{id:"TV ao Vivo",icon:Tv},{id:"Filmes",icon:Clapperboard},{id:"Séries",icon:Layers},{id:"Animes",icon:Sparkles},{id:"Pesquisar",icon:Search},{id:"Favoritos",icon:Heart},{id:"Histórico",icon:History},{id:"Configurações",icon:Settings}];
 function OfficialChannelLink({ item }: { item: Item }) {
@@ -127,7 +129,7 @@ function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean }) {
   if((props.item.youtubeId || props.item.spallaLiveId) && !sourcesFor(props.item).length) return <EmbeddedPlayer {...props}/>;
   return samsungAvailable() ? <SamsungPlayer {...props}/> : <Player {...props}/>;
 }
-export default function App(){
+export default function App({ onProfiles }: { onProfiles: (manage?: boolean) => void }){
 const [profile] = useState(activeProfile);
 const kids = profile.kids === true;
 useEffect(() => {
@@ -224,7 +226,22 @@ function openDetail(item: Item) {
 }
 const [channelScope,setChannelScope]=useState<ChannelScope>("tested");const [channelGenre,setChannelGenre]=useState("Todos");const [channelLimit,setChannelLimit]=useState(48);useEffect(()=>setChannelLimit(48),[channelScope,channelGenre,query,page]);const [genreFilter,setGenreFilter]=useState("Todos");const [yearFilter,setYearFilter]=useState("Todos");const [sortOrder,setSortOrder]=useState("default");const [contentLimit,setContentLimit]=useState(48);useEffect(()=>{setGenreFilter("Todos");setYearFilter("Todos");setSortOrder("default")},[page]);useEffect(()=>setContentLimit(48),[page,query,genreFilter,yearFilter,sortOrder]);const [animeFilter,setAnimeFilter]=useState("Todos");const [seasonFilter,setSeasonFilter]=useState(1);useEffect(()=>setSeasonFilter(detail?.season||1),[detail?.seriesId,detail?.season]);const [infoOpen,setInfoOpen]=useState(false);useEffect(()=>setInfoOpen(false),[detail?.id]);const routeStack=useRef<string[]>([]);function setPage(next:string){if(kids&&!nav.some(item=>item.id===next))return;if(next!==page){routeStack.current.push(page);setPageState(next);window.scrollTo(0,0)}}function goBack(){if(playing)setPlaying(null);else if(detail&&infoOpen)setInfoOpen(false);else if(detail)setDetail(null);else if(open)setOpen(false);else if(page!=="Início"){setPageState(routeStack.current.pop()||"Início");setQuery("");window.scrollTo(0,0)}else if(routeStack.current.length){routeStack.current=[]}}useEffect(()=>{if(!Capacitor.isNativePlatform())return;let disposed=false;const handle=NativeApp.addListener("backButton",()=>goBack());handle.then(h=>{if(disposed)void h.remove()});return()=>{disposed=true;void handle.then(h=>h.remove())}},[page,playing,detail,open,infoOpen]);const highlights = items.filter(item => !kids && item.kind === "Filme" && (item.durationMinutes || 0) >= 40).slice(0, 8);
 useEffect(()=>saveList(profileKey("velyon-favorites"),favorites),[favorites]);useEffect(()=>saveList(profileKey("velyon-history"),history),[history]);
-useEffect(()=>{const key=(e:KeyboardEvent)=>{const k=remoteKey(e);if(k==="Escape"||k==="GoBack"){e.preventDefault();goBack()}if(["ArrowDown","ArrowUp","ArrowLeft","ArrowRight"].includes(k)&&!["INPUT","SELECT"].includes(document.activeElement?.tagName||"")){const elements=Array.from(document.querySelectorAll<HTMLElement>(playing?".player-overlay button,.player-overlay a[data-focusable],.player-overlay select,.player-overlay input,.samsung-player button,.samsung-player select":detail?".detail [data-focusable]":open?".sidebar [data-focusable]":"[data-focusable]")).filter(x=>x.getClientRects().length>0&&x.getBoundingClientRect().width>0&&getComputedStyle(x).visibility!=="hidden"&&!x.hasAttribute("disabled"));const index=elements.indexOf(document.activeElement as HTMLElement);if(index<0){if(elements.length){e.preventDefault();elements[0].focus()}return}const r=elements[index].getBoundingClientRect();let target:HTMLElement|undefined,best=Infinity;for(const el of elements){if(el===document.activeElement)continue;const b=el.getBoundingClientRect(),dx=b.x+b.width/2-r.x-r.width/2,dy=b.y+b.height/2-r.y-r.height/2;const valid=k==="ArrowRight"?dx>3:k==="ArrowLeft"?dx< -3:k==="ArrowDown"?dy>3:dy< -3;if(!valid)continue;const score=(k==="ArrowRight"||k==="ArrowLeft"?Math.abs(dx)+Math.abs(dy)*2:Math.abs(dy)+Math.abs(dx)*2);if(score<best){best=score;target=el}}if(target){e.preventDefault();target.focus();target.scrollIntoView({block:"nearest",inline:"nearest"})}}};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key)},[playing,detail,page,open,infoOpen]);
+useEffect(() => {
+  const key = (event: KeyboardEvent) => {
+    const direction = remoteKey(event);
+    if (direction === "Escape" || direction === "GoBack") {
+      event.preventDefault();
+      goBack();
+      return;
+    }
+    const selector = playing
+      ? ".player-overlay button,.player-overlay a[data-focusable],.player-overlay select,.player-overlay input,.samsung-player button,.samsung-player select"
+      : detail ? ".detail [data-focusable]" : open ? ".sidebar [data-focusable]" : "[data-focusable]";
+    moveDirectionalFocus(event, selector);
+  };
+  window.addEventListener("keydown", key);
+  return () => window.removeEventListener("keydown", key);
+}, [playing, detail, page, open, infoOpen]);
 const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>!!i&&i.kind!=="Canal"&&progressOf(i.id)>0);const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;if(!playing&&!detail)focusOrigin.current=document.activeElement as HTMLElement;if(restart){try{localStorage.removeItem(profileKey("velyon-progress-" + item.id))}catch{}refreshProgress(n=>n+1)}nativeBusy.current=true;setDetail(null);setHistory(h=>[item.id,...h.filter(x=>x!==item.id)].slice(0,30));try{const desktop=(window as Window & {__TAURI__?:{core:{invoke:(cmd:string,args:Record<string,string|number|boolean>)=>Promise<number|null>}}}).__TAURI__;if(desktop&&item.stream&&item.kind!=="Anime"&&!isAnimeBroadcast(item)){setDesktopStatus("Reproduzindo em MPV. Feche a janela do player para retornar.");const sources=sourcesFor(item,"desktop");for(const url of sources){try{const position=await desktop.core.invoke("desktop_play",{url,title:item.title,position:item.kind==="Canal"?0:progressOf(item.id),live:item.kind==="Canal"&&!item.demo});try{const key=profileKey("velyon-progress-" + item.id);if(item.kind==="Canal"||position===0)localStorage.removeItem(key);else if(typeof position==="number"&&position>0)localStorage.setItem(key,String(position))}catch{}sourceWorked(item.id,"desktop",url);setDesktopStatus("");return}catch(e){if(String(e).includes("MPV indisponível"))break;sourceFailed(item.id,"desktop",url)}}setDesktopStatus("");setPlaying(item);return}let current=item;while(true){const result=await nativePlay(current.id,current.title,sourcesFor(current,"android"),current.kind==="Canal"&&!current.demo);if(result==="unavailable"||result==="failed"){setPlaying(current);break}if(result==="previous"||result==="next"){const channels=items.filter(i=>i.kind==="Canal"&&!i.demo);const index=channels.findIndex(i=>i.id===current.id);if(index<0||channels.length<2)break;current=channels[(index+(result==="next"?1:-1)+channels.length)%channels.length];const id=current.id;setHistory(h=>[id,...h.filter(x=>x!==id)].slice(0,30));continue}if(result!=="completed"||!autoAdvance||!current.seriesId)break;const list=episodesFor(items,current.seriesId);const idx=list.findIndex(i=>i.id===current.id);const next=idx>=0?list[idx+1]:undefined;if(!next||next.id===current.id)break;current=next;const nextId=current.id;setHistory(h=>[nextId,...h.filter(x=>x!==nextId)].slice(0,30))}}finally{nativeBusy.current=false;refreshProgress(n=>n+1)}}
 function toggle(item:Item){setFavorites(f=>f.includes(item.id)?f.filter(x=>x!==item.id):[...f,item.id])}
 const episodeList=playing?.seriesId?episodesFor(items,playing.seriesId):[];const episodeIndex=episodeList.findIndex(i=>i.id===playing?.id);const nextEpisode=episodeIndex>=0?episodeList[episodeIndex+1]:undefined;const filtered=items.filter(i=>page==="Início"||page==="Pesquisar"||page==="Favoritos"&&favorites.includes(i.id)||page==="Histórico"&&history.includes(i.id)||page==="TV ao Vivo"&&channelInScope(i,channelScope,fullIds)||page==="Filmes"&&i.kind==="Filme"||page==="Séries"&&i.kind==="Série"||page==="Animes"&&i.kind==="Anime");const channelGenres=["Todos",...Array.from(new Set(items.filter(i=>channelInScope(i,channelScope,fullIds)).map(i=>i.genre))).sort()];const entertainment=["Filmes","Séries","Animes"].includes(page);const genres=["Todos",...Array.from(new Set(filtered.map(i=>i.genre))).sort()];const years=Array.from(new Set(filtered.flatMap(i=>i.year?[i.year]:[]))).sort((a,b)=>b-a);const [shortOnly, setShortOnly] = useState(false);
@@ -300,7 +317,7 @@ const detailEpisodes=detail?.seriesId?episodesFor(items,detail.seriesId):[];cons
 })}</div>;
 const kidsFeatured = kids && page === "Início"
   ? groupTitles(items.filter(item => !kidsGenre || item.genre === kidsGenre)) : [];
-const profileName = kids ? "Kids" : profile.name;
+const profileName = profile.name;
 function navigate(destination: string) {
   setPage(destination);
   setQuery("");
@@ -328,9 +345,10 @@ return <div className={kids ? "app kids-mode" : "app"}>
       <button className="header-search" data-focusable aria-label="Abrir pesquisa" onClick={() => navigate("Pesquisar")}>
         <Search size={19}/><span>{kids ? "Buscar no Kids" : "Buscar no catálogo"}</span>
       </button>
-      <div className="profile-chip" aria-label={"Perfil ativo: " + profileName}>
-        <span aria-hidden="true">{profileName.slice(0, 1).toLocaleUpperCase("pt-BR")}</span><strong>{profileName}</strong>
-      </div>
+      <button className="profile-chip" data-focusable aria-label={kids ? "Trocar perfil Kids" : "Trocar perfil"}
+        title={"Perfil ativo: " + profileName} onClick={() => kids ? navigate("Sair do Kids") : onProfiles()}>
+        <ProfileAvatar profile={profile}/><strong>{profileName}</strong>
+      </button>
     </header>{draftPreview && <div className="catalog-preview-banner" role="status">Prévia do catálogo
   <button data-focusable onClick={()=>setDraftPreview(null)}>Encerrar prévia</button></div>}{kids && page==="Início"?<section className="kids-home listing">
   <div className="kids-welcome">
@@ -379,7 +397,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </section>}{page==="Pesquisar"&&<div className="channel-filters"><input aria-label="Pesquisar no catálogo" data-focusable autoFocus placeholder={kids ? "Buscar no Kids..." : "Buscar filmes, séries e canais..."} value={query} onChange={e=>setQuery(e.target.value)}/><select data-focusable aria-label="Tipo de conteúdo" value={searchKind} onChange={e=>{setSearchKind(e.target.value);setContentLimit(48)}}>
   {Object.entries({Todos:"Todos", Filme:"Filmes", Série:"Séries", Anime:"Animes", ...(!kids && {Canal:"Canais ao vivo"})}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
 </select><span role="status">{visibleMatching.length} resultados</span></div>}{kids&&page==="Sair do Kids"?<KidsExit/>:page==="Configurações"&&!kids?<SettingsScreen section={settingsSection} onSection={setSettingsSection}
-  autoAdvance={autoAdvance} onAutoAdvance={toggleAutoAdvance} spotlight={spotlightSettings} onSpotlight={updateSpotlight}
+  onManageProfiles={() => onProfiles(true)} autoAdvance={autoAdvance} onAutoAdvance={toggleAutoAdvance} spotlight={spotlightSettings} onSpotlight={updateSpotlight}
   onKidsCreated={() => setKidsProfile(profiles().find(profile => profile.kids === true))}
   catalog={<>
     <div className="settings-card">

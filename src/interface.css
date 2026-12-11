@@ -431,3 +431,75 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .settings-card, .settings-panel > .catalog-editor { padding: 14px; }
   .settings-row:has(select) { align-items: flex-start; flex-direction: column; gap: 7px; }
 }
+
+.profiles-screen {
+  min-height: 100vh;
+  padding: 27px clamp(16px, 5vw, 68px) 38px;
+  background: radial-gradient(ellipse at 66% 8%, #302044 0%, transparent 61%), var(--ink);
+}
+.profiles-brand { display: flex; align-items: center; gap: 6px; color: #f8f2ff; font-size: 21px; font-weight: 770; letter-spacing: -.04em; }
+.profiles-brand img { width: 33px; height: 33px; margin-right: 3px; }
+.profiles-brand b { color: var(--accent); }
+.profiles-content { max-width: 840px; margin: 8vh auto 0; text-align: center; }
+.profiles-content h1 { margin: 0 0 29px; font-size: 37px; font-size: clamp(30px, 5vw, 52px); letter-spacing: -.06em; outline: none; }
+.profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 148px)); justify-content: center; gap: 12px; }
+.profile-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px 6px 14px;
+  border: 1px solid #ffffff19;
+  border-radius: 15px;
+  color: #f5edff;
+  background: #201b2b;
+}
+.profile-tile:hover { border-color: var(--accent); background: #30243d; }
+.profile-tile strong { overflow-wrap: anywhere; line-height: 1.25; }
+.profile-tile small { color: #d2bfed; font-size: 12px; }
+.profile-avatar-wrap { position: relative; }
+.profile-avatar, .profile-chip .profile-avatar {
+  --avatar-top: #d8b9ff;
+  --avatar-bottom: #a77ce4;
+  display: grid;
+  place-items: center;
+  width: 63px;
+  height: 63px;
+  border: 1px solid #ffffff5a;
+  border-radius: 21px 21px 21px 9px;
+  color: #221630;
+  background: linear-gradient(145deg, var(--avatar-top), var(--avatar-bottom));
+  font-size: 29px;
+  font-weight: 820;
+}
+.profile-avatar svg { width: 27px; height: 27px; }
+.profile-avatar[data-color="oceano"] { --avatar-top: #b8e9ff; --avatar-bottom: #74a7e9; }
+.profile-avatar[data-color="menta"] { --avatar-top: #bbf8d5; --avatar-bottom: #7fc8aa; }
+.profile-avatar[data-color="coral"] { --avatar-top: #ffd0ba; --avatar-bottom: #f39585; }
+.profile-avatar[data-color="solar"] { --avatar-top: #fff2b7; --avatar-bottom: #e9bb69; }
+.profile-avatar[data-color="rosa"] { --avatar-top: #ffd6ec; --avatar-bottom: #ea96c8; }
+.profile-chip .profile-avatar { width: 30px; height: 30px; border-radius: 8px 8px 8px 4px; font-size: 15px; }
+.profile-chip .profile-avatar svg { width: 17px; height: 17px; }
+.profile-chip:hover { border-color: var(--accent); }
+.profile-add .profile-avatar { border-style: dashed; color: var(--accent); background: #292239; }
+.profile-edit-icon { position: absolute; right: -5px; bottom: -3px; padding: 5px; display: grid; place-items: center; border-radius: 6px; color: #fff; background: #372853; }
+.profile-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.profile-back { display: inline-flex; align-items: center; gap: 7px; padding: 10px 12px; border: 0; border-radius: 8px; color: var(--muted); background: transparent; }
+.profile-back:hover { color: #fff; }
+.profile-editor { max-width: 465px; margin: 0 auto; padding: 20px; text-align: left; border: 1px solid #ffffff25; border-radius: 16px; background: #1f1b2c; }
+.profile-editor label { display: grid; gap: 8px; }
+.profile-editor input { width: 100%; padding: 11px; border: 1px solid #6d5b87; border-radius: 9px; color: #fff; background: #15121f; }
+.profile-editor fieldset { min-width: 0; margin: 16px 0 0; padding: 9px; border: 1px solid #ffffff22; border-radius: 12px; }
+.profile-editor legend { padding: 0 7px; color: #ede0ff; }
+.avatar-options { display: flex; flex-wrap: wrap; gap: 5px; }
+.avatar-options button { padding: 3px; border: 2px solid transparent; border-radius: 11px; background: none; }
+.avatar-options button[aria-pressed=true] { border-color: #d1baff; }
+.avatar-options .profile-avatar { width: 44px; height: 44px; border-radius: 10px 10px 10px 4px; }
+.avatar-options .profile-avatar svg { width: 22px; height: 22px; }
+.profile-error { margin: 12px 0 0; color: #ffc0c5; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .profiles-content { margin-top: 6vh; }
+  .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
