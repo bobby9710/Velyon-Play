@@ -39,9 +39,9 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
   const url = "http://127.0.0.1:" + app.address().port + "/api/acervo";
   try {
     const status = await realFetch(url+"?status=1");
-    assert.deepEqual(await status.json(),{configured:true});
+    assert.deepEqual(await status.json(),{configured:true,issues:[]});
     delete process.env.VELYON_DRIVE_ACCESS_CODE;
-    assert.deepEqual(await (await realFetch(url+"?status=1")).json(),{configured:false});
+    assert.deepEqual(await (await realFetch(url+"?status=1")).json(),{configured:false,issues:["VELYON_DRIVE_ACCESS_CODE ausente"]});
     assert.equal((await realFetch(url)).status,404);
     process.env.VELYON_DRIVE_ACCESS_CODE = code;
     assert.equal((await realFetch(url)).status,401);

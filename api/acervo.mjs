@@ -33,11 +33,25 @@ export default async function handler(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   const code = process.env.VELYON_DRIVE_ACCESS_CODE;
-  const configured = Boolean(code && code.length >= 32 &&
-    process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON && process.env.VELYON_DRIVE_FOLDERS);
+  const issues = [];
+  if (!code?.trim()) issues.push("VELYON_DRIVE_ACCESS_CODE ausente");
+  else if (code.length < 32) issues.push("VELYON_DRIVE_ACCESS_CODE precisa ter pelo menos 32 caracteres");
+  const credentials = process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON;
+  if (!credentials?.trim()) issues.push("VELYON_DRIVE_SERVICE_ACCOUNT_JSON ausente");
+  else {
+    try {
+      const value = JSON.parse(credentials);
+      if (typeof value?.client_email !== "string" || !value.client_email.includes("@") ||
+        typeof value.private_key !== "string" || !value.private_key.includes("-----BEGIN PRIVATE KEY-----")) throw new Error();
+    } catch { issues.push("VELYON_DRIVE_SERVICE_ACCOUNT_JSON inválido"); }
+  }
+  try {
+    if (!parseFolders(process.env.VELYON_DRIVE_FOLDERS).length) issues.push("VELYON_DRIVE_FOLDERS ausente");
+  } catch { issues.push("VELYON_DRIVE_FOLDERS precisa conter links ou IDs de pasta válidos"); }
+  const configured = issues.length === 0;
   if (req.headers["sec-fetch-site"] === "cross-site") return res.status(403).end();
   const query = new URL(req.url, "https://localhost").searchParams;
-  if (req.method === "GET" && query.get("status") === "1") return res.json({ configured });
+  if (req.method === "GET" && query.get("status") === "1") return res.json({ configured, issues });
   if (!configured) return res.status(404).end();
 
   if (req.method === "POST") {

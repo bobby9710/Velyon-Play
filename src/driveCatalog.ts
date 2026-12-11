@@ -10,6 +10,7 @@ export function useDriveCatalog() {
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState<string>();
   const [cloudDriveEnabled, setCloudDriveEnabled] = useState(cloudDriveFlag);
+  const [cloudSetupIssues, setCloudSetupIssues] = useState<string[]>([]);
   const [cloudSetupMissing, setCloudSetupMissing] = useState(false);
   useEffect(() => {
     if (!vercelPreview && !cloudDriveFlag) return;
@@ -21,6 +22,8 @@ export function useDriveCatalog() {
         if (controller.signal.aborted || typeof setup.configured !== "boolean") return;
         setCloudDriveEnabled(setup.configured);
         setCloudSetupMissing(!setup.configured);
+        setCloudSetupIssues(Array.isArray(setup.issues)
+          ? setup.issues.filter((issue: unknown): issue is string => typeof issue === "string") : []);
       }).catch(() => {});
     return () => controller.abort();
   }, []);
@@ -51,5 +54,5 @@ export function useDriveCatalog() {
     void refresh(false, controller.signal);
     return () => controller.abort();
   }, [refresh]);
-  return { items, status, refresh, cloudDriveEnabled, cloudSetupMissing };
+  return { items, status, refresh, cloudDriveEnabled, cloudSetupMissing, cloudSetupIssues };
 }
