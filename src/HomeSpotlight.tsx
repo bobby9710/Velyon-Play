@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Info, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Item } from "./catalog";
 import type { SpotlightSettings } from "./spotlightSettings";
+import SpotlightArt from "./SpotlightArt";
 
 type Props = {
   items: Item[];
@@ -76,9 +77,7 @@ export default function HomeSpotlight({ items, suspended, settings, onRotation, 
         event.stopPropagation();
       }
     }}>
-    <div className="hero-art" aria-hidden="true">
-      <img key={featured.id} src={featured.image} alt="" onError={event => { event.currentTarget.hidden = true; }}/>
-    </div>
+    <SpotlightArt key={featured.id + ":" + featured.youtubeId + ":" + featured.image} item={featured}/>
     <div className="hero-content">
       <div className="eyebrow">Em destaque</div>
       <h1>{featured.title}</h1>

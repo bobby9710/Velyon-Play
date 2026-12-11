@@ -931,3 +931,42 @@ test("Kids oferece personagens infantis e desconsidera escolhas antigas de capas
   await page.getByRole("button", { name: "Usar perfil Kids" }).click();
   await expect(page.locator('.profile-chip [data-character="pica-pau"] img')).toBeVisible();
 });
+
+test("carrossel usa arte própria em Full HD e mantém a miniatura no catálogo", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://m.media-amazon.com/images/S/pv-target-images/**", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="100%" height="100%" fill="navy"/></svg>',
+  }));
+  await page.route("https://i.ytimg.com/vi/zj3f0uvaLEU/hqdefault.jpg", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>',
+  }));
+  await page.goto("/");
+  const spotlight = page.getByRole("region", { name: "Destaques" });
+  await spotlight.getByRole("button", { name: "Destacar Três Espiãs Demais: O Filme" }).click();
+  const image = spotlight.locator(".hero-art img");
+  await expect(image).toHaveAttribute("src", /media-amazon\.com/);
+  await expect(image).toBeVisible();
+  expect(await image.evaluate(element => [element.naturalWidth, element.naturalHeight])).toEqual([1920, 1080]);
+  await expect(card(page, "Três Espiãs Demais: O Filme").locator("img")).toHaveAttribute("src", /zj3f0uvaLEU\/hqdefault\.jpg$/);
+});
+
+test("carrossel volta à capa quando a arte falha e a versão maior é só um placeholder", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://m.media-amazon.com/images/S/pv-target-images/**", route => route.abort());
+  await page.route("https://i.ytimg.com/vi/zj3f0uvaLEU/maxresdefault.jpg", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"/>',
+  }));
+  await page.route("https://i.ytimg.com/vi/zj3f0uvaLEU/hqdefault.jpg", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>',
+  }));
+  await page.goto("/");
+  const spotlight = page.getByRole("region", { name: "Destaques" });
+  await spotlight.getByRole("button", { name: "Destacar Três Espiãs Demais: O Filme" }).click();
+  const image = spotlight.locator(".hero-art img");
+  await expect(image).toHaveAttribute("src", /zj3f0uvaLEU\/hqdefault\.jpg$/);
+  await expect(image).toBeVisible();
+});
