@@ -1,0 +1,42 @@
+import type { Item } from "./catalog";
+import { httpsUrl, parseCatalog } from "./catalogValidation.ts";
+
+export type SharedCatalog = { version: 1; revision: number; items: Item[] };
+export const sharedCatalogUrl = "/api/catalog-shared";
+
+const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com", "youtu.be"]);
+
+export function videoSource(input: string): Pick<Item, "youtubeId" | "stream" | "sourcePage"> {
+  const source = httpsUrl(input);
+  if (!source) throw new Error("Informe um link HTTPS para o vídeo.");
+  const url = new URL(source);
+  if (!youtubeHosts.has(url.hostname)) return { stream: source, sourcePage: source };
+  const [, path, id] = url.pathname.split("/");
+  const video = url.hostname === "youtu.be" ? path
+    : path === "watch" ? url.searchParams.get("v")
+    : ["embed", "shorts", "live"].includes(path) ? id : null;
+  if (!video || !/^[\w-]{11}$/.test(video)) throw new Error("Cole o link de um vídeo do YouTube. Para séries, cadastre os episódios pelos links individuais.");
+  return { youtubeId: video, sourcePage: "https://www.youtube.com/watch?v=" + video };
+}
+
+export function parseSharedCatalog(value: unknown): SharedCatalog {
+  const data = value as SharedCatalog | null;
+  if (!data || !Number.isSafeInteger(data.revision) || data.revision < 0) throw new Error("Revisão inválida.");
+  const items = parseCatalog(data, "https://localhost/");
+  return {
+    version: 1,
+    revision: data.revision,
+    items: items.map(item => {
+      const { id, title, kind, genre, description, image, stream, youtubeId, sourcePage, license,
+        durationMinutes, seriesId, seriesTitle, season, episode, audioLanguages, subtitleLanguages } = item;
+      if (!/^shared-[\w-]{1,128}$/.test(id) || kind === "Canal") throw new Error("Título inválido.");
+      if (kind !== "Filme" && (!seriesId?.startsWith("shared-series-") || !seriesTitle || !season || !episode)) {
+        throw new Error("Informe a série, a temporada e o número do episódio.");
+      }
+      if (!stream && !youtubeId) throw new Error("Informe uma fonte de vídeo.");
+      if (stream && videoSource(stream).youtubeId) throw new Error("Use o identificador do vídeo para fontes do YouTube.");
+      return { id, title, kind, genre, description, image, stream, youtubeId, sourcePage, license,
+        durationMinutes, seriesId, seriesTitle, season, episode, audioLanguages, subtitleLanguages };
+    }),
+  };
+}

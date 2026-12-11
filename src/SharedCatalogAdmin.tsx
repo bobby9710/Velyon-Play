@@ -1,0 +1,212 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import type { Item } from "./catalog";
+import { httpsUrl } from "./catalogValidation";
+import { parseSharedCatalog, sharedCatalogUrl, videoSource } from "./sharedCatalog";
+import type { SharedCatalog } from "./sharedCatalog";
+
+type Kind = Exclude<Item["kind"], "Canal">;
+type Draft = {
+  kind: Kind;
+  title: string;
+  video: string;
+  genre: string;
+  description: string;
+  image: string;
+  license: string;
+  duration: string;
+  series: string;
+  season: number;
+  episode: number;
+  audio: string;
+  subtitles: boolean;
+};
+
+const empty: Draft = {
+  kind: "Filme", title: "", video: "", genre: "", description: "", image: "", license: "",
+  duration: "", series: "", season: 1, episode: 1, audio: "", subtitles: false,
+};
+const seriesName = (value: string) => value.normalize("NFC").trim().toLocaleLowerCase("pt-BR");
+
+async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<SharedCatalog> {
+  const response = await fetch(sharedCatalogUrl, {
+    cache: "no-store",
+    headers: { Authorization: "Bearer " + key, ...(catalog && { "Content-Type": "application/json" }) },
+    ...(catalog && { method: "POST", body: JSON.stringify(catalog) }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error || "O painel está disponível na versão web conectada ao MongoDB.");
+  return parseSharedCatalog(data);
+}
+
+export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: SharedCatalog) => void }) {
+  const [key, setKey] = useState("");
+  const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
+  const [selected, select] = useState("");
+  const [draft, setDraft] = useState<Draft>(empty);
+  const [busy, setBusy] = useState(false);
+  const [message, report] = useState("");
+  const items = catalog?.items ?? [];
+  const episodic = draft.kind !== "Filme";
+  const series = Array.from(new Set(items.filter(item => item.kind === draft.kind).flatMap(item => item.seriesTitle || [])));
+
+  function choose(id: string) {
+    const item = items.find(entry => entry.id === id);
+    select(id);
+    report("");
+    setDraft(item && item.kind !== "Canal" ? {
+      kind: item.kind, title: item.title, video: item.stream || item.sourcePage || "",
+      genre: item.genre, description: item.description, image: item.image, license: item.license || "",
+      duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
+      season: item.season ?? 1, episode: item.episode ?? 1, audio: item.audioLanguages?.[0] || "",
+      subtitles: item.subtitleLanguages?.includes("pt-BR") ?? false,
+    } : empty);
+  }
+
+  async function refresh() {
+    setBusy(true);
+    try {
+      const updated = await catalogRequest(key.trim());
+      setCatalog(updated);
+      onUpdate(updated);
+      choose("");
+      report(updated.items.length + " títulos e episódios publicados.");
+    } catch (error) { report((error as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  async function publish(entries: Item[]) {
+    if (!catalog) return false;
+    const validated = parseSharedCatalog({ ...catalog, items: entries });
+    setBusy(true);
+    try {
+      const updated = await catalogRequest(key.trim(), validated);
+      setCatalog(updated);
+      onUpdate(updated);
+      return true;
+    } finally { setBusy(false); }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const addNext = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next";
+    try {
+      const source = videoSource(draft.video.trim());
+      const image = httpsUrl(draft.image.trim()) ||
+        (!draft.image.trim() && source.youtubeId && "https://i.ytimg.com/vi/" + source.youtubeId + "/hqdefault.jpg");
+      if (!image) throw new Error("Informe um link HTTPS para a capa.");
+      const title = draft.title.trim();
+      const seriesTitle = draft.series.trim();
+      const existingSeries = items.find(item => item.kind === draft.kind &&
+        seriesName(item.seriesTitle ?? "") === seriesName(seriesTitle));
+      const seriesId = existingSeries?.seriesId || "shared-series-" + crypto.randomUUID();
+      const entry: Item = {
+        id: selected || "shared-" + crypto.randomUUID(), title, kind: draft.kind,
+        genre: draft.genre.trim() || "Outros", description: draft.description.trim() || title,
+        image, ...source, license: draft.license.trim(),
+        durationMinutes: draft.duration ? Number(draft.duration) : undefined,
+        audioLanguages: draft.audio ? [draft.audio] : undefined,
+        subtitleLanguages: draft.subtitles ? ["pt-BR"] : undefined,
+        ...(episodic && { seriesId, seriesTitle, season: draft.season, episode: draft.episode }),
+      };
+      if (episodic && items.some(item => item.id !== selected && item.seriesId === seriesId &&
+          item.season === entry.season && item.episode === entry.episode)) {
+        throw new Error("Já existe um episódio com esse número na temporada.");
+      }
+      const updated = selected ? items.map(item => item.id === selected ? entry : item) : [...items, entry];
+      if (await publish(updated)) {
+        if (addNext && episodic) {
+          const last = Math.max(draft.episode, ...updated.filter(item => item.seriesId === seriesId &&
+            item.season === draft.season).map(item => item.episode ?? 0));
+          select("");
+          setDraft({ ...draft, title: "", video: "", image: "", description: "", duration: "", episode: last + 1 });
+        } else {
+          select(entry.id);
+        }
+        report("Salvo e publicado no Velyon.");
+      }
+    } catch (error) { report((error as Error).message); }
+  }
+
+  async function remove() {
+    if (!window.confirm("Remover este título do catálogo publicado?")) return;
+    try {
+      if (await publish(items.filter(item => item.id !== selected))) {
+        choose("");
+        report("Título removido do catálogo.");
+      }
+    } catch (error) { report((error as Error).message); }
+  }
+
+  function update<K extends keyof Draft>(name: K, value: Draft[K]) {
+    setDraft(previous => ({ ...previous, [name]: value }));
+  }
+
+  return <details className="catalog-editor">
+    <summary data-focusable>Painel administrativo do catálogo</summary>
+    {!catalog ? <form onSubmit={event => { event.preventDefault(); void refresh(); }}>
+      <label>Chave de administração<input data-focusable type="password" autoComplete="off" required
+        value={key} disabled={busy} onChange={event => setKey(event.target.value)}/></label>
+      <button data-focusable disabled={busy}>Abrir painel</button>
+    </form> : <>
+      <p>Os títulos publicados ficam disponíveis para quem acessa o Velyon.</p>
+      <div className="catalog-editor-actions">
+        <button data-focusable disabled={busy} onClick={() => {
+          if (window.confirm("Atualizar a lista e descartar alterações do formulário?")) void refresh();
+        }}>Atualizar lista</button>
+        <button data-focusable disabled={busy} onClick={() => {
+          setKey(""); setCatalog(null); choose("");
+        }}>Sair do painel</button>
+      </div>
+      <label>Título cadastrado<select data-focusable value={selected} disabled={busy} onChange={event => choose(event.target.value)}>
+        <option value="">Novo título</option>
+        {items.map(item => <option key={item.id} value={item.id}>
+          {item.seriesTitle ? item.seriesTitle + " · T" + item.season + " E" + item.episode + " · " : ""}{item.title}
+        </option>)}
+      </select></label>
+      <form onSubmit={save}>
+        <fieldset disabled={busy}>
+          <legend>{selected ? "Editar título" : "Cadastrar título"}</legend>
+          <label>Tipo<select data-focusable value={draft.kind} onChange={event => update("kind", event.target.value as Kind)}>
+            <option value="Filme">Filme ou curta</option><option>Série</option><option>Anime</option>
+          </select></label>
+          {episodic && <>
+            <label>Nome da série ou anime<input data-focusable required list="shared-series" value={draft.series}
+              onChange={event => update("series", event.target.value)}/></label>
+            <datalist id="shared-series">{series.map(name => <option key={name} value={name}/>)}</datalist>
+            <label>Temporada<input data-focusable required type="number" min="1" value={draft.season}
+              onChange={event => update("season", event.target.valueAsNumber || 0)}/></label>
+            <label>Número do episódio<input data-focusable required type="number" min="1" value={draft.episode}
+              onChange={event => update("episode", event.target.valueAsNumber || 0)}/></label>
+          </>}
+          <label>Título<input data-focusable required maxLength={250} value={draft.title}
+            onChange={event => update("title", event.target.value)}/></label>
+          <label>Link do vídeo<input data-focusable required type="url" value={draft.video} aria-describedby="shared-video-help"
+            onChange={event => update("video", event.target.value)}/></label>
+          <small id="shared-video-help">Use um vídeo do YouTube com incorporação permitida ou um link direto HTTPS, como MP4, WebM ou HLS.</small>
+          <label>Link da capa<input data-focusable type="url" value={draft.image}
+            placeholder="Opcional para vídeos do YouTube" onChange={event => update("image", event.target.value)}/></label>
+          <label>Gênero<input data-focusable value={draft.genre} onChange={event => update("genre", event.target.value)}/></label>
+          <label>Sinopse<textarea data-focusable value={draft.description} onChange={event => update("description", event.target.value)}/></label>
+          <label>Licença ou autorização<input data-focusable required value={draft.license}
+            onChange={event => update("license", event.target.value)}/></label>
+          <label>Duração em minutos<input data-focusable type="number" min="0.01" step="any" value={draft.duration}
+            onChange={event => update("duration", event.target.value)}/></label>
+          <label>Áudio<select data-focusable value={draft.audio} onChange={event => update("audio", event.target.value)}>
+            <option value="">Não informado</option><option value="pt-BR">Português do Brasil</option>
+            <option value="ja">Japonês</option><option value="en">Inglês</option>
+          </select></label>
+          <label><input data-focusable type="checkbox" checked={draft.subtitles}
+            onChange={event => update("subtitles", event.target.checked)}/> Legendas em português do Brasil</label>
+          <div className="catalog-editor-actions">
+            <button data-focusable type="submit">Salvar e publicar</button>
+            {episodic && <button data-focusable type="submit" value="next">Salvar e cadastrar próximo episódio</button>}
+            {selected && <button data-focusable type="button" onClick={() => void remove()}>Remover título</button>}
+            {selected && <button data-focusable type="button" onClick={() => choose("")}>Novo título</button>}
+          </div>
+        </fieldset>
+      </form>
+    </>}
+    <p role="status">{busy ? "Aguarde…" : message}</p>
+  </details>;
+}

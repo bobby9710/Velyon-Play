@@ -95,3 +95,16 @@ Defina `VELYON_DRIVE_PUBLIC=1` no ambiente desejado e faça um novo deploy para 
 No acervo do Drive, pastas chamadas **Animes**, **Séries**, **Filmes** e **Curtas** orientam a classificação dos vídeos que elas contêm. Para agrupar episódios, use uma subpasta com o nome da obra e nomes como `S02E01.mp4` ou `Episódio 01.mp4` dentro de `Temporada 2`. Um vídeo na pasta **Animes** aparece nessa aba, mesmo quando o nome não contém a numeração do episódio.
 
 Para informar os idiomas de um vídeo do Drive, coloque marcações como `[Áudio JA]` e `[Legenda PT-BR]` antes da extensão. Exemplo: `S01E01 [Áudio JA] [Legenda PT-BR].mp4`. Também é possível marcar a pasta da obra para aplicar os idiomas aos descendentes. A marcação no arquivo substitui a correspondente da pasta. Isso informa o catálogo e os filtros. O recurso não cria faixas de legenda nem separa texto gravado na imagem.
+
+## Painel administrativo na Vercel
+
+Em **Settings → Environment Variables**, adicione ao ambiente Preview:
+
+| Variável | Valor |
+| --- | --- |
+| `VELYON_MONGODB_URI` | URI do driver Node.js no MongoDB Atlas. Use um usuário com `readWrite` na base `velyon_play` e permita a conexão da implantação conforme a configuração de rede do Atlas. |
+| `VELYON_CATALOG_ADMIN_KEY` | Chave exclusiva do painel com pelo menos 32 caracteres. Gere uma com `openssl rand -hex 32`. |
+
+Faça um redeploy. Abra **Configurações → Painel administrativo do catálogo** e entre com a chave de administração. Em **Salvar e publicar**, os metadados ficam no MongoDB. Os espectadores veem os títulos ao abrir ou recarregar o site. Cada ambiente da Vercel tem seu próprio documento na coleção `shared_catalogs` da base `velyon_play`.
+
+Use links de vídeos individuais do YouTube com incorporação permitida ou endereços HTTPS que entreguem o vídeo diretamente, como MP4, WebM e HLS. O YouTube fornece a capa padrão. Para séries e animes, informe o nome, a temporada e o episódio. **Salvar e cadastrar próximo episódio** reaproveita os dados da série. O app usa os idiomas informados como metadados. As faixas disponíveis dependem da fonte.
