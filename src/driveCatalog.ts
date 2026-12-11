@@ -1,13 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Item } from "./catalog";
 
-export const cloudDriveEnabled = import.meta.env.VITE_CLOUD_DRIVE === "1";
+const cloudDriveFlag = import.meta.env.VITE_CLOUD_DRIVE === "1";
 
+const vercelPreview = location.hostname.endsWith(".vercel.app");
 const localDrive = location.protocol === "http:" && location.hostname === "127.0.0.1";
 
 export function useDriveCatalog() {
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState<string>();
+  const [cloudDriveEnabled, setCloudDriveEnabled] = useState(cloudDriveFlag);
+  const [cloudSetupMissing, setCloudSetupMissing] = useState(false);
+  useEffect(() => {
+    if (!vercelPreview && !cloudDriveFlag) return;
+    const controller = new AbortController();
+    void fetch("/api/acervo?status=1", { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
+        const setup = await response.json();
+        if (controller.signal.aborted || typeof setup.configured !== "boolean") return;
+        setCloudDriveEnabled(setup.configured);
+        setCloudSetupMissing(!setup.configured);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, []);
   const refresh = useCallback(async (force = false, signal?: AbortSignal) => {
     if (!localDrive && !cloudDriveEnabled) return;
     try {
@@ -28,12 +44,12 @@ export function useDriveCatalog() {
     } catch {
       if (force && !signal?.aborted) setStatus("Acervo indisponível.");
     }
-  }, []);
+  }, [cloudDriveEnabled]);
 
   useEffect(() => {
     const controller = new AbortController();
     void refresh(false, controller.signal);
     return () => controller.abort();
   }, [refresh]);
-  return { items, status, refresh };
+  return { items, status, refresh, cloudDriveEnabled, cloudSetupMissing };
 }

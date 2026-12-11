@@ -33,11 +33,13 @@ export default async function handler(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   const code = process.env.VELYON_DRIVE_ACCESS_CODE;
-  if (!code || code.length < 32 || !process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON || !process.env.VELYON_DRIVE_FOLDERS) {
-    return res.status(404).end();
-  }
-
+  const configured = Boolean(code && code.length >= 32 &&
+    process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON && process.env.VELYON_DRIVE_FOLDERS);
   if (req.headers["sec-fetch-site"] === "cross-site") return res.status(403).end();
+  const query = new URL(req.url, "https://localhost").searchParams;
+  if (req.method === "GET" && query.get("status") === "1") return res.json({ configured });
+  if (!configured) return res.status(404).end();
+
   if (req.method === "POST") {
     if (!matches(req.headers.authorization, "Bearer " + code)) return res.status(401).end();
     const expiry = String(Date.now() + 8 * 60 * 60 * 1000);
@@ -51,7 +53,7 @@ export default async function handler(req, res) {
   if (!cookie || Number(cookie[1]) <= Date.now() ||
     !matches(cookie[2], createHmac("sha256", code).update(cookie[1]).digest("hex"))) return res.status(401).end();
 
-  const id = new URL(req.url, "https://localhost").searchParams.get("id");
+  const id = query.get("id");
   try {
     const files = await getIndex();
     if (id === null) return res.json({ items: [...files.values()].map(({ entry }) => ({ ...entry, cloudDrive: true })) });
