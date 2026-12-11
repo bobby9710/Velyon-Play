@@ -54,12 +54,17 @@ export default async function handler(req, res) {
   if (req.method === "GET" && query.get("status") === "1") return res.json({ configured, issues });
   if (!configured) return res.status(404).end();
 
+  if (req.method === "POST" && query.get("lock") === "1") {
+    res.setHeader("Set-Cookie", "__Host-velyon-drive=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict");
+    return res.status(204).end();
+  }
   if (req.method === "POST") {
     if (!matches(req.headers.authorization, "Bearer " + code)) return res.status(401).end();
-    const expiry = String(Date.now() + 8 * 60 * 60 * 1000);
+    const seconds = query.get("remember") === "1" ? 30 * 24 * 60 * 60 : 8 * 60 * 60;
+    const expiry = String(Date.now() + seconds * 1000);
     const signature = createHmac("sha256", code).update(expiry).digest("hex");
     res.setHeader("Set-Cookie", "__Host-velyon-drive=" + expiry + "." + signature +
-      "; Path=/; Max-Age=28800; Secure; HttpOnly; SameSite=Strict");
+      "; Path=/; Max-Age=" + seconds + "; Secure; HttpOnly; SameSite=Strict");
     return res.status(204).end();
   }
   if (req.method !== "GET") return res.status(405).end();
@@ -70,9 +75,29 @@ export default async function handler(req, res) {
   const id = query.get("id");
   try {
     const files = await getIndex();
-    if (id === null) return res.json({ items: [...files.values()].map(({ entry }) => ({ ...entry, cloudDrive: true })) });
+    if (id === null) return res.json({ items: [...files.values()].map(({ file, entry }) => ({
+      ...entry, cloudDrive: true,
+      image: file.thumbnailLink ? "/api/acervo?thumbnail=1&id=" + encodeURIComponent(file.id) : entry.image,
+    })) });
     const file = files.get(id)?.file;
     if (!file) return res.status(404).end();
+    if (query.get("thumbnail") === "1") {
+      if (!file.thumbnailLink) return res.status(404).end();
+      const address = new URL(file.thumbnailLink);
+      const trusted = address.hostname === "drive.google.com" || address.hostname.endsWith(".googleusercontent.com");
+      if (address.protocol !== "https:" || !trusted || address.username || address.password || address.port) {
+        return res.status(404).end();
+      }
+      const thumbnail = await client.drive(address, { redirect:"error" });
+      const type = thumbnail.headers.get("content-type")?.split(";")[0];
+      if (!thumbnail.ok || !thumbnail.body || !/^image\/(jpeg|png|webp|gif)$/.test(type || "")) {
+        await thumbnail.body?.cancel();
+        return res.status(404).end();
+      }
+      res.setHeader("Content-Type", type);
+      await pipeline(Readable.fromWeb(thumbnail.body), res);
+      return;
+    }
     const range = req.headers.range;
     if (range && !/^bytes=(?:\d{1,16}-\d{0,16}|-\d{1,16})$/.test(range)) return res.status(416).end();
     const stop = new AbortController();

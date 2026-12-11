@@ -17,12 +17,17 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
   globalThis.fetch = async (target, options) => {
     const url = new URL(target);
     if (url.host === "oauth2.googleapis.com") return Response.json({access_token:"fixture",expires_in:3600});
+    if (url.host === "lh3.googleusercontent.com") {
+      assert.equal(options.headers.Authorization, "Bearer fixture");
+      assert.equal(options.redirect, "error");
+      return new Response("fixture-image",{headers:{"Content-Type":"image/jpeg"}});
+    }
     assert.equal(url.host, "www.googleapis.com");
     if (url.searchParams.has("q")) {
       assert.match(url.searchParams.get("q"), /fixture-folder/);
       return Response.json({files:[
         { id:fileId, name:"Curta.mp4", mimeType:"video/mp4", capabilities:{canDownload:true},
-          videoMediaMetadata:{durationMillis:"138000"} },
+          videoMediaMetadata:{durationMillis:"138000"},thumbnailLink:"https://lh3.googleusercontent.com/test" },
         { id:"external-shortcut", name:"Fora da pasta", mimeType:"application/vnd.google-apps.shortcut" },
       ]});
     }
@@ -53,6 +58,16 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
     const catalog = await (await realFetch(url,{headers})).json();
     assert.equal(catalog.items.length,1);
     assert.equal(catalog.items[0].durationMinutes,2.3);
+    const image = new URL(catalog.items[0].image,url);
+    assert.equal(image.origin,new URL(url).origin);
+    assert.equal((await realFetch(image)).status,401);
+    const thumbnail = await realFetch(image,{headers});
+    assert.equal(thumbnail.headers.get("content-type"),"image/jpeg");
+    assert.equal(await thumbnail.text(),"fixture-image");
+    const remembered = await realFetch(url+"?remember=1",{method:"POST",headers:{Authorization:"Bearer "+code}});
+    assert.match(remembered.headers.get("set-cookie"),/Max-Age=2592000/);
+    const lock = await realFetch(url+"?lock=1",{method:"POST",headers});
+    assert.match(lock.headers.get("set-cookie"),/Max-Age=0/);
     assert.equal((await realFetch(url+"?id=external-shortcut",{headers})).status,404);
     const media = await realFetch(url+"?id="+fileId,{headers:{...headers,range:"bytes=2-4"}});
     assert.equal(media.status,206);

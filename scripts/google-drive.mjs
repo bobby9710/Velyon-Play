@@ -17,7 +17,7 @@ export function parseFolders(value = "") {
 });
 }
 
-const fields = "id,name,mimeType,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
+const fields = "id,name,mimeType,thumbnailLink,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
 const episodePattern = /\bS(\d{1,3})[ ._-]*E(\d{1,4})\b/i;
 function titleOf(value) {
   return value.replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
@@ -69,12 +69,12 @@ export function createGoogleDrive(credentials, { allowShortcuts = true } = {}) {
     return tokenRequest;
   }
 
-  async function drive(url, { keys = [], range, signal } = {}) {
+  async function drive(url, { keys = [], range, signal, redirect } = {}) {
     const headers = { Authorization: "Bearer " + await token() };
     const resources = keys.filter(item => item.key && idPattern.test(item.key)).map(item => item.id + "/" + item.key);
     if (resources.length) headers["X-Goog-Drive-Resource-Keys"] = resources.join(",");
     if (range) headers.Range = range;
-    return fetch(url, { headers, signal: signal || AbortSignal.timeout(25000) });
+    return fetch(url, { headers, redirect, signal: signal || AbortSignal.timeout(25000) });
   }
 
   async function scan(root, visited, files) {
