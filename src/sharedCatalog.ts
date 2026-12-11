@@ -2,6 +2,9 @@ import type { Item } from "./catalog";
 import { httpsUrl, parseCatalog } from "./catalogValidation.ts";
 
 export type SharedCatalog = { version: 1; revision: number; items: Item[] };
+export function seriesName(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+}
 export const sharedCatalogUrl = "/api/catalog-shared";
 
 const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com", "youtu.be"]);

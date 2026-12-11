@@ -125,3 +125,7 @@
 .catalog-editor button { border:0; border-radius:8px; padding:10px; color:white; background:#602a9c; }
 .catalog-preview-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #281c3d; border: 1px solid #9d79de; border-radius: 8px; padding: 8px 14px; }
 .catalog-preview-banner button { border: 0; border-radius: 6px; padding: 8px 12px; background: #513483; color: white; }
+
+.catalog-import { margin: 1rem 0; }
+.catalog-import fieldset { margin-block: .75rem; max-width: 44rem; }
+.catalog-import-cover { display: block; max-width: min(12rem, 100%); border-radius: .5rem; }

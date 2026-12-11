@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MongoAPIError, MongoClient, MongoError, MongoInvalidArgumentError, MongoNetworkError, MongoParseError, MongoServerError,
   MongoServerSelectionError, type Collection } from "mongodb";
@@ -13,7 +13,6 @@ type Response = ServerResponse & {
 
 let client: MongoClient | undefined;
 const empty: SharedCatalog = { version: 1, revision: 0, items: [] };
-const digest = (value: string) => createHash("sha256").update(value).digest();
 
 function connectionError(error: unknown): string {
   // The URI parser ships its own MongoParseError class outside the driver hierarchy.
@@ -60,8 +59,7 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
       if (!key || key.length < 32) return res.status(503).json({
         error: "VELYON_CATALOG_ADMIN_KEY ausente ou com menos de 32 caracteres nesta implantação da Vercel.",
       });
-      if (typeof auth !== "string" || !auth.startsWith("Bearer ") ||
-          !timingSafeEqual(digest(auth.slice(7)), digest(key))) {
+      if (!catalogAdminAuthorized(auth, key)) {
         return res.status(401).json({ error: "Chave de administração inválida." });
       }
     }

@@ -1,8 +1,9 @@
 import { useState } from "react";
+import CatalogBatchImport from "./CatalogBatchImport";
 import type { FormEvent } from "react";
 import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation";
-import { parseSharedCatalog, sharedCatalogUrl, videoSource } from "./sharedCatalog";
+import { parseSharedCatalog, seriesName, sharedCatalogUrl, videoSource } from "./sharedCatalog";
 import type { SharedCatalog } from "./sharedCatalog";
 
 type Kind = Exclude<Item["kind"], "Canal">;
@@ -26,7 +27,6 @@ const empty: Draft = {
   kind: "Filme", title: "", video: "", genre: "", description: "", image: "", license: "",
   duration: "", series: "", season: 1, episode: 1, audio: "", subtitles: false,
 };
-const seriesName = (value: string) => value.normalize("NFC").trim().toLocaleLowerCase("pt-BR");
 
 async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<SharedCatalog> {
   const response = await fetch(sharedCatalogUrl, {
@@ -161,6 +161,7 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
           setKey(""); setCatalog(null); choose("");
         }}>Sair do painel</button>
       </div>
+      <CatalogBatchImport adminKey={key.trim()} items={items} busy={busy} publish={publish}/>
       <label>Título cadastrado<select data-focusable value={selected} disabled={busy} onChange={event => choose(event.target.value)}>
         <option value="">Novo título</option>
         {items.map(item => <option key={item.id} value={item.id}>

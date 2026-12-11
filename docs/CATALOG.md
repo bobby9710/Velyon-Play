@@ -108,3 +108,11 @@ Em **Settings → Environment Variables**, adicione ao ambiente Preview:
 Faça um redeploy. Abra **Configurações → Painel administrativo do catálogo** e entre com a chave de administração. Em **Salvar e publicar**, os metadados ficam no MongoDB. Os espectadores veem os títulos ao abrir ou recarregar o site. Cada ambiente da Vercel tem seu próprio documento na coleção `shared_catalogs` da base `velyon_play`.
 
 Use links de vídeos individuais do YouTube com incorporação permitida ou endereços HTTPS que entreguem o vídeo diretamente, como MP4, WebM e HLS. O YouTube fornece a capa padrão. Para séries e animes, informe o nome, a temporada e o episódio. **Salvar e cadastrar próximo episódio** reaproveita os dados da série. O app usa os idiomas informados como metadados. As faixas disponíveis dependem da fonte.
+
+### Importação em lote
+
+Em **Configurações → Painel administrativo do catálogo → Importar links em lote**, cole até 20 links de vídeos individuais. A análise sugere títulos limpos e grupos de episódios. Revise as sugestões e preencha a autorização do lote antes de publicar. Doramas aparecem em Séries com o gênero Dorama. Para links diretos MP4, WebM e HLS, o nome do arquivo serve como ponto de partida. Preencha a capa quando a fonte não fornecer uma.
+
+O YouTube fornece o título e a miniatura disponíveis sem configuração adicional. Para obter descrição, duração, resolução maior da miniatura e indicação de incorporação, adicione `VELYON_YOUTUBE_API_KEY` com uma chave da YouTube Data API v3 no ambiente da Vercel.
+
+Adicione opcionalmente `VELYON_GEMINI_API_KEY` com uma chave da Gemini API de um projeto sem faturamento ativo para usar o nível gratuito dentro da cota. O Gemini recebe os títulos de origem para sugerir nomes e categorizar os episódios. Se a API não responder, a análise usa as regras do aplicativo. Após incluir uma variável, faça um redeploy.

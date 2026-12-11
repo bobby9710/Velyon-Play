@@ -39,3 +39,38 @@ test("publishes a short episode and shows it in a separate viewer session", asyn
     await expect(viewer.locator(".media-card").filter({ hasText: "Série compartilhada de teste" })).toBeVisible();
   } finally { await viewer.close(); }
 });
+
+test("reviews and publishes several links as one series", async ({ page }) => {
+  let catalog = { version: 1, revision: 0, items: [] };
+  const videos = ["https://youtu.be/aaaaaaaaaaa", "https://youtu.be/bbbbbbbbbbb"];
+  await page.route("**/api/catalog-shared", async route => {
+    if (route.request().method() === "POST") {
+      const submitted = route.request().postDataJSON();
+      catalog = { ...submitted, revision: submitted.revision + 1 };
+    }
+    await route.fulfill({ json: catalog });
+  });
+  await page.route("**/api/catalog-import", async route => {
+    expect(route.request().postDataJSON().links).toEqual(videos);
+    await route.fulfill({ json: {
+      messages: [], drafts: videos.map((url, i) => ({
+        url, title: "Episódio " + (i + 1), original: "Dorama T1E" + (i + 1), kind: "Série", seriesTitle: "Dorama de Teste",
+        season: 1, episode: i + 1, genre: "Dorama", description: "", image: "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
+      })),
+    } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByLabel("Links dos vídeos").fill(videos.join("\n"));
+  await page.getByRole("button", { name: "Analisar links" }).click();
+  await expect(page.getByText("Itens selecionados · 2 | Obras agrupadas · 1")).toBeVisible();
+  await page.getByLabel("Licença ou autorização do lote").fill("Teste");
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("2 itens publicados.")).toBeVisible();
+  expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
+  expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
+});
