@@ -9,7 +9,6 @@ import { readRevisions, saveRevisions } from "./catalogRevisions";
 import CatalogEditor from "./CatalogEditor";
 import SharedCatalogAdmin from "./SharedCatalogAdmin";
 import { useSharedCatalog } from "./useSharedCatalog";
-import { resolveAvatarArtwork } from "./catalogAvatars";
 import NextEpisodePrompt from "./NextEpisodePrompt";
 import{useEffect,useRef,useState,useMemo}from"react";
 import{Home,Tv,Clapperboard,Layers,Search,Heart,History,Settings,Play,Info,ChevronRight,X,Menu,ArrowLeft,Sparkles}from"lucide-react";
@@ -305,9 +304,6 @@ const detailEpisodes=detail?.seriesId?episodesFor(items,detail.seriesId):[];cons
 const kidsFeatured = kids && page === "Início"
   ? groupTitles(items.filter(item => !kidsGenre || item.genre === kidsGenre)) : [];
 const profileName = profile.name;
-const published = sharedCatalog?.items ?? [];
-const profileArtwork = resolveAvatarArtwork(profile.avatar,
-  kids ? kidsItems(baseItems, published, new Set(kidsApprovals), true) : [...baseItems, ...published]);
 function navigate(destination: string) {
   setPage(destination);
   setQuery("");
@@ -337,7 +333,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
       </button>
       <button className="profile-chip" data-focusable aria-label={kids ? "Trocar perfil Kids" : "Trocar perfil"}
         title={"Perfil ativo: " + profileName} onClick={() => kids ? navigate("Sair do Kids") : onProfiles()}>
-        <ProfileAvatar profile={profile} artwork={profileArtwork}/><strong>{profileName}</strong>
+        <ProfileAvatar profile={profile}/><strong>{profileName}</strong>
       </button>
     </header>{draftPreview && <div className="catalog-preview-banner" role="status">Prévia do catálogo
   <button data-focusable onClick={()=>setDraftPreview(null)}>Encerrar prévia</button></div>}{kids && page==="Início"?<section className="kids-home listing">

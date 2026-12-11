@@ -1,18 +1,20 @@
 import { Clapperboard, Compass, Headphones, Moon, Sparkles, Zap } from "lucide-react";
 import { useState } from "react";
-import type { Item } from "./catalog";
+import { characterFor } from "./profileCharacters";
 import type { Profile } from "./profiles";
 
 const symbols = { violeta: Clapperboard, oceano: Compass, menta: Sparkles, coral: Zap, solar: Headphones, rosa: Moon };
 
-export default function ProfileAvatar({ profile, artwork }: { profile: Pick<Profile, "name" | "avatar" | "kids">; artwork?: Item }) {
+export default function ProfileAvatar({ profile }: { profile: Pick<Profile, "name" | "avatar" | "kids"> }) {
   const [failed, setFailed] = useState<string>();
   const symbol = typeof profile.avatar === "string" ? profile.avatar : undefined;
-  const image = artwork?.image !== failed ? artwork?.image : undefined;
+  const character = typeof profile.avatar === "object" && characterFor(profile.avatar.characterId, profile.kids);
   const color = symbol ?? (profile.kids ? "menta" : "violeta");
   const Symbol = profile.kids ? Sparkles : symbol && symbols[symbol];
-  return <span className="profile-avatar" data-color={color} aria-hidden="true">
-    {image ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(image)}/>
+  return <span className="profile-avatar" data-color={color} data-character={character ? character.id : undefined} aria-hidden="true">
+    {character && failed !== character.portrait ? <img className="avatar-portrait" src={character.portrait} alt=""
+      loading="lazy" referrerPolicy="no-referrer" style={{ objectPosition: character.position }}
+      onError={() => setFailed(character.portrait)}/>
       : Symbol ? <Symbol/> : Array.from(profile.name.trim())[0]?.toLocaleUpperCase("pt-BR") || "V"}
   </span>;
 }
