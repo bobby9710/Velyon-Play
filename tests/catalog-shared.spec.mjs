@@ -67,7 +67,7 @@ test("reviews and publishes several links as one series", async ({ page }) => {
   await page.getByText("Importar links em lote", { exact: true }).click();
   await page.getByLabel("Links dos vídeos").fill(videos.join("\n"));
   await page.getByRole("button", { name: "Analisar links" }).click();
-  await expect(page.getByText("Itens selecionados · 2 | Obras agrupadas · 1")).toBeVisible();
+  await expect(page.getByText("Itens selecionados · 2 de 2 | Obras agrupadas · 1")).toBeVisible();
   await page.getByLabel("Licença ou autorização do lote").fill("Teste");
   await page.getByRole("button", { name: "Publicar selecionados" }).click();
   await expect(page.getByText("2 itens publicados.")).toBeVisible();
@@ -163,4 +163,53 @@ test("moves a published movie into its series without changing its ID", async ({
     id: movie.id, kind: "Série", seriesId: "shared-series-resgate", episode: 10,
     description: movie.description, license: movie.license,
   });
+});
+
+test("imports all 195 videos from a playlist as one animated series", async ({ page }) => {
+  const link = "https://www.youtube.com/playlist?list=PL33eU3XPZuhIXWYhK-lKIr1iwfNwm9ah2";
+  let catalog = { version: 1, revision: 0, items: [] };
+  let requests = 0;
+  await page.route("**/api/catalog-shared", async route => {
+    if (route.request().method() === "POST") {
+      const submitted = route.request().postDataJSON();
+      catalog = { ...submitted, revision: submitted.revision + 1 };
+    }
+    await route.fulfill({ json: catalog });
+  });
+  await page.route("**/api/catalog-import", async route => {
+    const { links, playlistPage } = route.request().postDataJSON();
+    expect(links).toEqual([link]);
+    const start = Number(playlistPage ?? 0);
+    expect(start).toBe(requests++ * 20);
+    const count = Math.min(20, 195 - start);
+    const drafts = Array.from({ length: count }, (_, offset) => {
+      const position = start + offset;
+      const videoId = "picapau" + String(position).padStart(4, "0");
+      return { url: "https://youtu.be/" + videoId, original: "Vídeo " + position, title: "Hora do desenho " + position,
+        kind: "Filme", seriesTitle: "", season: 1, episode: 0, playlistPosition: position,
+        genre: "", description: "", image: "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg" };
+    });
+    await route.fulfill({ json: { messages: [], drafts, nextPlaylistPage: start + count < 195 ? String(start + count) : undefined } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByLabel("Links dos vídeos").fill(link);
+  await page.getByRole("button", { name: "Analisar playlist inteira" }).click();
+  await expect(page.getByText("Itens selecionados · 195 de 195 | Obras agrupadas · 0")).toBeVisible();
+  await page.getByLabel("Nome do desenho animado").fill("Pica-Pau");
+  await page.getByRole("button", { name: "Classificar selecionados como desenho animado" }).click();
+  await expect(page.getByText("Itens selecionados · 195 de 195 | Obras agrupadas · 1")).toBeVisible();
+  await page.getByRole("button", { name: "Próxima página da revisão" }).click();
+  await expect(page.getByLabel("Episódio", { exact: true }).first()).toHaveValue("21");
+  await page.getByLabel("Licença ou autorização do lote").fill("Teste");
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("195 itens publicados.")).toBeVisible();
+  expect(requests).toBe(10);
+  expect(catalog.items).toHaveLength(195);
+  expect(catalog.items[194]).toMatchObject({ kind: "Série", genre: "Animação", seriesTitle: "Pica-Pau", season: 1, episode: 195 });
+  expect(new Set(catalog.items.map(item => item.seriesId)).size).toBe(1);
 });

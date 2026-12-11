@@ -253,9 +253,10 @@ export function createImportHandler(fetcher = fetch) {
       const position = playlistContext?.positions.get(url);
       const notice = position === undefined ? data?.notice :
         ["Posição " + (position + 1) + " da playlist.", data?.notice].filter(Boolean).join(" ");
-      result.drafts.push(draftFromSource(url, {
-        ...data, original: data?.original ?? playlistContext?.labels.get(url), notice,
-      }));
+      result.drafts.push({
+        ...draftFromSource(url, { ...data, original: data?.original ?? playlistContext?.labels.get(url), notice }),
+        playlistPosition: position,
+      });
     }
 
     const inferred = new Set<string>();

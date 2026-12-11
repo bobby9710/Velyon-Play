@@ -145,6 +145,7 @@ test("imports a pasted YouTube playlist in pages and disables videos omitted by 
   assert.equal(second.nextPlaylistPage, undefined);
   assert.match(second.drafts[0].url, /ccccccccccc$/);
   assert.equal(second.drafts[0].episode, 21);
+  assert.equal(second.drafts[0].playlistPosition, 20);
   assert.equal(second.drafts[0].seriesTitle, first.drafts[0].seriesTitle);
 });
 

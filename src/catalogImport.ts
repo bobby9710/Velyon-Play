@@ -17,6 +17,7 @@ export type ImportDraft = {
   description: string;
   image: string;
   durationMinutes?: number;
+  playlistPosition?: number;
   notice?: string;
   blocked?: boolean;
 };
