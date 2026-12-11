@@ -872,3 +872,68 @@ test("abre o seletor em uma nova sessão de TV e aceita as setas do controle", a
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Trocar perfil", exact: true })).toHaveAttribute("title", "Perfil ativo: Sala");
 });
+
+test("escolhe capa por categoria, pesquisa e mantém o avatar após reabrir o perfil", async ({ page }) => {
+  const film = { ...directTitle, id: "shared-avatar-filme", kind: "Filme", title: "Viagem Espacial",
+    image: origin + "/avatar-filme.png" };
+  const series = { ...directTitle, id: "shared-avatar-s01e01", kind: "Série", title: "Episódio um", genre: "Mistério",
+    image: origin + "/avatar-serie.png", seriesTitle: "Mistérios da Estação", seriesId: "shared-series-avatars", season: 1, episode: 1 };
+  const cartoons = { ...series, id: "shared-avatar-cartoon", genre: "Animação", seriesTitle: "As Aventuras de Lia",
+    seriesId: "shared-series-lia", image: origin + "/avatar-cartoon.png" };
+  const anime = { ...series, id: "shared-avatar-anime", kind: "Anime", seriesTitle: "Nuvem Azul",
+    seriesId: "shared-series-nuvem", image: origin + "/avatar-anime.png" };
+  const pixel = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+  await page.route(origin + "/avatar-*.png", route => route.fulfill({ contentType: "image/gif", body: pixel }));
+  await page.route("**/api/catalog-shared", route => route.fulfill({ json: {
+    version: 1, revision: 1, items: [film, series, { ...series, id: "shared-avatar-s01e02", episode: 2 }, cartoons, anime],
+  } }));
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Trocar perfil", exact: true }).click();
+  await page.getByRole("button", { name: "Gerenciar perfis" }).click();
+  await page.getByRole("button", { name: "Editar perfil Principal" }).click();
+  const categories = page.getByRole("group", { name: "Categorias de avatar" });
+  await categories.getByRole("button", { name: "Séries" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de Mistérios da Estação" })).toHaveCount(1);
+  await categories.getByRole("button", { name: "Desenhos" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de As Aventuras de Lia" })).toBeVisible();
+  await categories.getByRole("button", { name: "Animes" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de Nuvem Azul" })).toBeVisible();
+  await categories.getByRole("button", { name: "Filmes" }).click();
+  await page.getByLabel("Buscar capa por título").fill("viagem");
+  await page.getByRole("button", { name: "Avatar de Viagem Espacial" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de Viagem Espacial" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Salvar perfil" }).click();
+  await page.getByRole("button", { name: "Voltar ao Velyon" }).click();
+  await page.reload();
+  await expect(page.locator(".profile-chip img")).toHaveAttribute("src", film.image);
+});
+
+test("galeria Kids usa somente as capas aprovadas e oculta a capa se a aprovação for retirada", async ({ page }) => {
+  const approved = { ...directTitle, id: "shared-avatar-kids", kind: "Filme", title: "Dia de Brincar",
+    image: origin + "/avatar-kids.png", kidsApproved: true };
+  const other = { ...approved, id: "shared-avatar-outro", title: "Obra adulta", kidsApproved: false };
+  const kidId = "12345678-1234-1234-1234-123456789abc";
+  await page.addInitScript(id => {
+    sessionStorage.setItem("velyon-profile-chosen", "1");
+    if (!localStorage.getItem("velyon-profiles")) localStorage.setItem("velyon-profiles", JSON.stringify([{ id, name: "Kids", kids: true }]));
+  }, kidId);
+  const pixel = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+  await page.route(origin + "/avatar-kids.png", route => route.fulfill({ contentType: "image/gif", body: pixel }));
+  await page.route("**/api/catalog-shared", route => route.fulfill({ json: { version: 1, revision: 1, items: [approved, other] } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Trocar perfil", exact: true }).click();
+  await page.getByRole("button", { name: "Gerenciar perfis" }).click();
+  await page.getByRole("button", { name: "Editar perfil Kids" }).click();
+  await page.getByRole("group", { name: "Categorias de avatar" }).getByRole("button", { name: "Filmes" }).click();
+  await page.getByRole("button", { name: "Avatar de Dia de Brincar" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de Obra adulta" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Salvar perfil" }).click();
+  await page.getByRole("button", { name: "Concluir" }).click();
+  await page.getByRole("button", { name: "Usar perfil Kids" }).click();
+  await expect(page.locator(".profile-chip img")).toHaveAttribute("src", approved.image);
+  approved.kidsApproved = false;
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Velyon Kids" })).toBeVisible();
+  await expect(page.locator(".profile-chip img")).toHaveCount(0);
+});

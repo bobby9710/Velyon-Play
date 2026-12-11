@@ -8,9 +8,10 @@ import KidsExit from "./KidsExit";
 import { readRevisions, saveRevisions } from "./catalogRevisions";
 import CatalogEditor from "./CatalogEditor";
 import SharedCatalogAdmin from "./SharedCatalogAdmin";
-import { parseSharedCatalog, sharedCatalogUrl, type SharedCatalog } from "./sharedCatalog";
+import { useSharedCatalog } from "./useSharedCatalog";
+import { resolveAvatarArtwork } from "./catalogAvatars";
 import NextEpisodePrompt from "./NextEpisodePrompt";
-import{useCallback,useEffect,useRef,useState,useMemo}from"react";
+import{useEffect,useRef,useState,useMemo}from"react";
 import{Home,Tv,Clapperboard,Layers,Search,Heart,History,Settings,Play,Info,ChevronRight,X,Menu,ArrowLeft,Sparkles}from"lucide-react";
 import type Hls from"hls.js";import {sourcesFor,episodesFor,sourceWorked,sourceFailed} from "./sources";import {mergeCatalogs} from "./mergeCatalogs";import {usePlaybackSource} from "./usePlaybackSource";import SamsungPlayer,{samsungAvailable} from "./SamsungPlayer";import {initTV,remoteKey,tvPlatform} from "./tvPlatform";import {Pause,RotateCcw,RotateCw,Maximize,Volume2,VolumeX} from "lucide-react";import {nativePlay} from "./nativePlayer";import {App as NativeApp} from "@capacitor/app";import {Capacitor} from "@capacitor/core";import{type Item}from"./catalog";import {useCatalog} from "./remoteCatalog";import {useLivePlaylists} from "./useLivePlaylists";import {useGuide,GuideSettings,programmesFor} from "./epg";
 import {channelInScope,liveCatalog,type ChannelScope} from "./liveCatalog";
@@ -163,21 +164,7 @@ function updateSpotlight(settings: SpotlightSettings) {
 }
 const [page,setPageState]=useState("Início");const {items:catalogItems,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists();
 const drive = useDriveCatalog();
-const [sharedCatalog, setSharedCatalog] = useState<SharedCatalog | null>(null);
-const updateSharedCatalog = useCallback((catalog: SharedCatalog) => {
-  setSharedCatalog(previous => previous && previous.revision > catalog.revision ? previous : catalog);
-}, []);
-useEffect(() => {
-  const controller = new AbortController();
-  async function loadSharedCatalog() {
-    try {
-      const response = await fetch(sharedCatalogUrl, { signal: controller.signal });
-      if (response.ok) updateSharedCatalog(parseSharedCatalog(await response.json()));
-    } catch {}
-  }
-  void loadSharedCatalog();
-  return () => controller.abort();
-}, [updateSharedCatalog]);
+const { catalog: sharedCatalog, update: updateSharedCatalog } = useSharedCatalog();
 const [revisions, setRevisions] = useState(readRevisions);
 const [editorDraft, setEditorDraft] = useState<Item[] | null>(null);
 const [draftPreview, setDraftPreview] = useState<Item[] | null>(null);
@@ -318,6 +305,9 @@ const detailEpisodes=detail?.seriesId?episodesFor(items,detail.seriesId):[];cons
 const kidsFeatured = kids && page === "Início"
   ? groupTitles(items.filter(item => !kidsGenre || item.genre === kidsGenre)) : [];
 const profileName = profile.name;
+const published = sharedCatalog?.items ?? [];
+const profileArtwork = resolveAvatarArtwork(profile.avatar,
+  kids ? kidsItems(baseItems, published, new Set(kidsApprovals), true) : [...baseItems, ...published]);
 function navigate(destination: string) {
   setPage(destination);
   setQuery("");
@@ -347,7 +337,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
       </button>
       <button className="profile-chip" data-focusable aria-label={kids ? "Trocar perfil Kids" : "Trocar perfil"}
         title={"Perfil ativo: " + profileName} onClick={() => kids ? navigate("Sair do Kids") : onProfiles()}>
-        <ProfileAvatar profile={profile}/><strong>{profileName}</strong>
+        <ProfileAvatar profile={profile} artwork={profileArtwork}/><strong>{profileName}</strong>
       </button>
     </header>{draftPreview && <div className="catalog-preview-banner" role="status">Prévia do catálogo
   <button data-focusable onClick={()=>setDraftPreview(null)}>Encerrar prévia</button></div>}{kids && page==="Início"?<section className="kids-home listing">

@@ -1,5 +1,12 @@
 export const avatarOptions = ["violeta", "oceano", "menta", "coral", "solar", "rosa"] as const;
-export type ProfileAvatar = (typeof avatarOptions)[number];
+export type AvatarSymbol = (typeof avatarOptions)[number];
+export type ProfileAvatar = AvatarSymbol | { mediaId: string };
+
+function readAvatar(value: unknown): ProfileAvatar | undefined {
+  if (typeof value === "object" && value && "mediaId" in value &&
+      typeof value.mediaId === "string" && value.mediaId.trim() && value.mediaId.length <= 250) return { mediaId: value.mediaId };
+  return avatarOptions.find(avatar => avatar === value);
+}
 export type Profile = { id: string; name: string; kids?: true; avatar?: ProfileAvatar };
 const rosterKey = "velyon-profiles";
 const basePreferencesKey = "velyon-main-profile";
@@ -15,13 +22,14 @@ export function profiles(): Profile[] {
   try {
     const saved = JSON.parse(localStorage.getItem(basePreferencesKey) || "null");
     if (typeof saved?.name === "string" && saved.name.trim()) {
-      main = { ...base, name: saved.name, avatar: avatarOptions.find(avatar => avatar === saved.avatar) };
+      main = { ...base, name: saved.name, avatar: readAvatar(saved.avatar) };
     }
   } catch {}
   try {
     const saved = JSON.parse(localStorage.getItem(rosterKey) || "[]");
     if (Array.isArray(saved)) return [main, ...saved.filter(p =>
-      typeof p?.name === "string" && typeof p.id === "string" && /^[a-f0-9-]{36}$/.test(p.id))];
+      typeof p?.name === "string" && typeof p.id === "string" && /^[a-f0-9-]{36}$/.test(p.id))
+      .map(p => ({ ...p, avatar: readAvatar(p.avatar) }))];
   } catch {}
   return [main];
 }
@@ -111,6 +119,7 @@ export function editProfile(id: string, name: string, avatar: ProfileAvatar) {
   const profile = existing.find(entry => entry.id === id);
   if (!profile) throw new Error("Perfil indisponível neste dispositivo.");
   const value = validateProfileName(name, id);
+  if (!readAvatar(avatar)) throw new Error("Avatar indisponível.");
   if (id === base.id) {
     localStorage.setItem(basePreferencesKey, JSON.stringify({ name: value, avatar }));
   } else {
@@ -129,6 +138,7 @@ export function createProfile(name: string, kids = false, options?: { avatar: Pr
   if (!kids && existing.filter(profile => profile.kids !== true).length >= 8) {
     throw new Error("O limite é de oito perfis adultos neste dispositivo.");
   }
+  if (options && !readAvatar(options.avatar)) throw new Error("Avatar indisponível.");
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
