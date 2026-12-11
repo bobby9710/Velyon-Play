@@ -1,5 +1,6 @@
 import { useState } from "react";
 import CatalogBatchImport from "./CatalogBatchImport";
+import { cleanSynopsis } from "./catalogSynopsis";
 import type { FormEvent } from "react";
 import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation";
@@ -105,7 +106,7 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
       const seriesId = existingSeries?.seriesId || "shared-series-" + crypto.randomUUID();
       const entry: Item = {
         id: selected || "shared-" + crypto.randomUUID(), title, kind: draft.kind,
-        genre: draft.genre.trim() || "Outros", description: draft.description.trim() || title,
+        genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
         image, ...source, license: draft.license.trim(),
         durationMinutes: draft.duration ? Number(draft.duration) : undefined,
         audioLanguages: draft.audio ? [draft.audio] : undefined,
@@ -192,6 +193,11 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
             placeholder="Opcional para vídeos do YouTube" onChange={event => update("image", event.target.value)}/></label>
           <label>Gênero<input data-focusable value={draft.genre} onChange={event => update("genre", event.target.value)}/></label>
           <label>Sinopse<textarea data-focusable value={draft.description} onChange={event => update("description", event.target.value)}/></label>
+          {selected && draft.description && <button data-focusable type="button" onClick={() => {
+            const cleaned = cleanSynopsis(draft.description);
+            update("description", cleaned);
+            report(cleaned === draft.description ? "Nenhum trecho de divulgação encontrado." : "Revise a sinopse e salve para publicar a alteração.");
+          }}>Limpar divulgação da sinopse</button>}
           <label>Licença ou autorização<input data-focusable required value={draft.license}
             onChange={event => update("license", event.target.value)}/></label>
           <label>Duração em minutos<input data-focusable type="number" min="0.01" step="any" value={draft.duration}

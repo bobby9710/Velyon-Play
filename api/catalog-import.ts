@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
-import { alignImportGroups, draftFromSource, importLimit, sourceKey, type ImportDraft, type ImportResult } from "../src/catalogImport.ts";
+import { cleanSynopsis } from "../src/catalogSynopsis.ts";
+import { alignImportGroups, draftFromSource, importLimit, sourceKey, youtubePlaylistId,
+  type ImportDraft, type ImportResult } from "../src/catalogImport.ts";
 import { httpsUrl } from "../src/catalogValidation.ts";
 import { videoSource } from "../src/sharedCatalog.ts";
 
@@ -13,6 +15,27 @@ type YoutubeVideo = {
   contentDetails?: { duration?: string };
   status?: { embeddable?: boolean };
 };
+
+async function youtubePlaylist(playlistId: string, pageToken: string | undefined, fetcher: typeof fetch, key: string) {
+  const url = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
+  url.search = new URLSearchParams({
+    part: "contentDetails", maxResults: String(importLimit), playlistId, key, ...(pageToken && { pageToken }),
+  }).toString();
+  const response = await fetcher(url, { signal: AbortSignal.timeout(4000), redirect: "error" });
+  if (!response.ok) {
+    if (response.status === 404) throw new Error("O YouTube não encontrou a playlist. Confira se ela é pública ou não listada.");
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("O YouTube recusou a consulta. Confira a visibilidade da playlist, a chave VELYON_YOUTUBE_API_KEY e a cota da API.");
+    }
+    throw new Error("A consulta à playlist falhou. Tente novamente.");
+  }
+  const data = await response.json() as { items?: { contentDetails?: { videoId?: string } }[]; nextPageToken?: string };
+  const links = (data.items ?? []).slice(0, importLimit).flatMap(item => {
+    const id = item.contentDetails?.videoId;
+    return id && /^[\w-]{11}$/.test(id) ? ["https://www.youtube.com/watch?v=" + id] : [];
+  });
+  return { links, next: data.nextPageToken };
+}
 
 function durationMinutes(value?: string) {
   const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(value ?? "");
@@ -35,11 +58,14 @@ async function youtubeMetadata(ids: string[], fetcher: typeof fetch, key?: strin
           const image = ["maxres", "standard", "high", "medium", "default"]
             .map(size => httpsUrl(snippet?.thumbnails?.[size]?.url)).find(Boolean);
           result.set(id, {
-            original: snippet?.title?.slice(0, 300), description: snippet?.description?.slice(0, 2500),
+            original: snippet?.title?.slice(0, 300), description: cleanSynopsis(snippet?.description ?? ""),
             image, durationMinutes: durationMinutes(contentDetails?.duration),
             blocked: status?.embeddable === false,
             notice: status?.embeddable === false ? "O YouTube informa que este vídeo não permite incorporação." : undefined,
           });
+        }
+        for (const id of ids) {
+          if (!result.has(id)) result.set(id, { blocked: true, notice: "O vídeo está privado, removido ou indisponível no YouTube." });
         }
         return result;
       }
@@ -128,19 +154,41 @@ export function createImportHandler(fetcher = fetch) {
     if (!key || key.length < 32 || !catalogAdminAuthorized(req.headers.authorization, key)) {
       return res.status(401).json({ error: "Abra o painel com a chave de administração." });
     }
-    let body: { links?: unknown };
+    let body: { links?: unknown; playlistPage?: unknown };
     try { body = (typeof req.body === "string" ? JSON.parse(req.body) : req.body) ?? {}; }
     catch { return res.status(400).json({ error: "Envie uma lista de links válida." }); }
-    const links = body.links;
-    if (!Array.isArray(links) || !links.length || links.length > importLimit ||
-        links.some(link => typeof link !== "string" || link.length > 2048)) {
+    const requested = body.links;
+    if (!Array.isArray(requested) || !requested.length || requested.length > importLimit ||
+        requested.some(link => typeof link !== "string" || link.length > 2048)) {
       return res.status(400).json({ error: "Envie de 1 a " + importLimit + " links por vez." });
     }
 
+    let links: string[] = requested;
     const result: ImportResult = { drafts: [], messages: [] };
-    const sources = new Map<string | undefined, ReturnType<typeof videoSource>>();
-    links.forEach((link: string, index) => {
+    const playlist = links.length === 1 ? youtubePlaylistId(links[0]) : undefined;
+    const page = body.playlistPage;
+    if (page !== undefined && (!playlist || typeof page !== "string" || !/^[\w=\-+/]{1,512}$/.test(page))) {
+      return res.status(400).json({ error: "Página de playlist inválida. Analise o link da playlist novamente." });
+    }
+    if (playlist) {
+      const youtubeKey = process.env.VELYON_YOUTUBE_API_KEY?.trim();
+      if (!youtubeKey) return res.status(503).json({
+        error: "Para importar playlists, configure VELYON_YOUTUBE_API_KEY na Vercel e faça um redeploy.",
+      });
       try {
+        const expanded = await youtubePlaylist(playlist, page, fetcher, youtubeKey);
+        links = expanded.links;
+        result.nextPlaylistPage = expanded.next;
+        if (!links.length) result.messages.push("O YouTube não retornou vídeos disponíveis nesta página da playlist.");
+      } catch (error) {
+        return res.status(502).json({ error: error instanceof Error && error.name === "Error" ?
+          error.message : "O YouTube não respondeu a tempo ao buscar a playlist. Tente novamente." });
+      }
+    }
+    const sources = new Map<string | undefined, ReturnType<typeof videoSource>>();
+    links.forEach((link, index) => {
+      try {
+        if (youtubePlaylistId(link)) throw new Error("Cole o link desta playlist sozinho para analisar suas páginas.");
         const source = videoSource(link);
         if (!source.youtubeId && !/\.(?:mp4|webm|m3u8)$/i.test(new URL(source.stream!).pathname)) {
           throw new Error("Use um vídeo do YouTube ou um link direto MP4, WebM ou HLS.");

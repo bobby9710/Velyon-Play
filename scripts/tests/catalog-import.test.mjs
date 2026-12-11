@@ -93,3 +93,57 @@ test("uses YouTube duration and preserves episode coordinates through successful
   assert.equal(item.durationMinutes, 24.5);
   assert.equal(item.image, "https://i.ytimg.com/high.jpg");
 });
+
+test("imports a pasted YouTube playlist in pages and disables videos omitted by YouTube", async t => {
+  const key = "import-fixture-admin-key-32-characters";
+  const playlist = "https://youtube.com/playlist?list=PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk\\&si=3UUVMAVNOcn0LCZE";
+  process.env.VELYON_CATALOG_ADMIN_KEY = key;
+  delete process.env.VELYON_GEMINI_API_KEY;
+  t.after(() => { delete process.env.VELYON_YOUTUBE_API_KEY; });
+  const handler = createImportHandler(async input => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/playlistItems")) {
+      assert.equal(url.searchParams.get("playlistId"), "PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk");
+      assert.equal(url.searchParams.get("maxResults"), "20");
+      return url.searchParams.get("pageToken") === "CAoQAA" ? Response.json({
+        items: [{ contentDetails: { videoId: "ccccccccccc" } }],
+      }) : Response.json({
+        items: ["aaaaaaaaaaa", "bbbbbbbbbbb"].map(videoId => ({contentDetails: { videoId }})), nextPageToken: "CAoQAA",
+      });
+    }
+    assert.ok(url.pathname.endsWith("/videos"));
+    return Response.json({
+      items: url.searchParams.get("id").split(",").filter(id => id !== "bbbbbbbbbbb").map(id => ({
+        id, snippet: { title: "Série S01E02 HD",
+          description: "Sinopse: Ana investiga a fuga.\nA pista leva ao porto.\nInscreva-se no canal: https://example.test/inscreva\nInstagram: @exemplo" },
+        status: { embeddable: true },
+      })),
+    });
+  });
+  async function request(playlistPage) {
+    let status = 200;
+    let data;
+    await handler({
+      method: "POST", body: { links: [playlist], playlistPage }, headers: { authorization: "Bearer " + key },
+    }, { setHeader() {}, status(code) { status = code; return this; }, json(value) { data = value; } });
+    return { status, data };
+  }
+  delete process.env.VELYON_YOUTUBE_API_KEY;
+  const missing = await request();
+  assert.equal(missing.status, 503);
+  assert.match(missing.data.error, /VELYON_YOUTUBE_API_KEY/);
+  process.env.VELYON_YOUTUBE_API_KEY = "fixture";
+  const first = (await request()).data;
+  assert.equal(first.nextPlaylistPage, "CAoQAA");
+  assert.equal(first.drafts[0].description, "Ana investiga a fuga.\n\nA pista leva ao porto.");
+  assert.equal(first.drafts[1].blocked, true);
+  const second = (await request(first.nextPlaylistPage)).data;
+  assert.equal(second.nextPlaylistPage, undefined);
+  assert.match(second.drafts[0].url, /ccccccccccc$/);
+});
+
+test("leaves promotional descriptions blank and removes calls to action after plot text", async () => {
+  const { cleanSynopsis } = await import("../../src/catalogSynopsis.ts");
+  assert.equal(cleanSynopsis("🔔 Inscreva-se: https://example.com\nInstagram: @canal\n#Serie #HD\nwww.example.org"), "");
+  assert.equal(cleanSynopsis("Uma detetive procura seu irmão. Inscreva-se no canal https://example.com"), "Uma detetive procura seu irmão.");
+});

@@ -74,3 +74,46 @@ test("reviews and publishes several links as one series", async ({ page }) => {
   expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
   expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
 });
+
+test("continues importing a playlist after publishing a page", async ({ page }) => {
+  let catalog = { version: 1, revision: 0, items: [] };
+  const link = "https://youtube.com/playlist?list=PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk";
+  await page.route("**/api/catalog-shared", async route => {
+    if (route.request().method() === "POST") {
+      const submitted = route.request().postDataJSON();
+      catalog = { ...submitted, revision: submitted.revision + 1 };
+    }
+    await route.fulfill({ json: catalog });
+  });
+  await page.route("**/api/catalog-import", async route => {
+    const { links, playlistPage } = route.request().postDataJSON();
+    expect(links).toEqual([link]);
+    const episode = playlistPage ? 2 : 1;
+    if (playlistPage) expect(playlistPage).toBe("CAoQAA");
+    await route.fulfill({ json: {
+      nextPlaylistPage: playlistPage ? undefined : "CAoQAA", messages: [], drafts: [{
+        url: episode === 1 ? "https://youtu.be/aaaaaaaaaaa" : "https://youtu.be/bbbbbbbbbbb",
+        title: "Episódio " + episode, original: "Original " + episode, kind: "Série",
+        seriesTitle: "Série de playlist", season: 1, episode, genre: "Drama", description: "Ana escapa da cidade.",
+        image: "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
+      }],
+    } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByLabel("Links dos vídeos").fill(link);
+  await page.getByRole("button", { name: "Analisar links", exact: true }).click();
+  await page.getByLabel("Licença ou autorização do lote").fill("Teste");
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("1 item publicado.")).toBeVisible();
+  await page.getByRole("button", { name: "Analisar próxima página da playlist" }).click();
+  await expect(page.getByText("Original · Original 2")).toBeVisible();
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("1 item publicado.")).toBeVisible();
+  expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
+  expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
+});

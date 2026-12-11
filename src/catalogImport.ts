@@ -20,7 +20,17 @@ export type ImportDraft = {
   notice?: string;
   blocked?: boolean;
 };
-export type ImportResult = { drafts: ImportDraft[]; messages: string[] };
+export type ImportResult = { drafts: ImportDraft[]; messages: string[]; nextPlaylistPage?: string };
+
+export function youtubePlaylistId(link: string) {
+  const url = httpsUrl(link.replace(/\\&/g, "&"));
+  if (!url) return;
+  const { hostname, pathname, searchParams } = new URL(url);
+  if (!["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"].includes(hostname) ||
+      !/^\/playlist\/?$/.test(pathname)) return;
+  const id = searchParams.get("list");
+  if (id && /^[A-Za-z0-9_-]{8,100}$/.test(id)) return id;
+}
 
 export function sourceKey(item: Pick<Item, "youtubeId" | "stream">) {
   return item.youtubeId ? "youtube:" + item.youtubeId : item.stream;
@@ -140,7 +150,7 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
     sources.add(key);
     entries.push({
       ...source, ...coordinates, id: "shared-" + newId(), title, kind: draft.kind, image,
-      genre: draft.genre.trim() || "Outros", description: draft.description.trim() || title,
+      genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
       durationMinutes: draft.durationMinutes, license: license.trim(),
     });
   }

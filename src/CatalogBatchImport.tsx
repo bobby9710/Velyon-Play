@@ -13,6 +13,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   const [authorization, authorize] = useState("");
   const [drafts, setDrafts] = useState<(ImportDraft & { selected: boolean })[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
+  const [next, setNext] = useState<{ link: string; page: string }>();
   const [working, setWorking] = useState(false);
   const disabled = working || busy;
   const selected = drafts.filter(draft => draft.selected);
@@ -23,8 +24,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
     setDrafts(current => current.map((draft, i) => i === index ? { ...draft, ...change } : draft));
   }
 
-  async function analyze() {
-    const links = input.trim().split(/\s+/).filter(Boolean);
+  async function analyze(continuation?: typeof next) {
+    const links = continuation ? [continuation.link] : input.trim().split(/\s+/).filter(Boolean);
     if (!links.length || links.length > importLimit) {
       setMessages(["Cole de 1 a " + importLimit + " links HTTPS."]);
       return;
@@ -35,7 +36,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       const response = await fetch(catalogImportUrl, {
         method: "POST", cache: "no-store",
         headers: { Authorization: "Bearer " + adminKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ links }),
+        body: JSON.stringify({ links, playlistPage: continuation?.page }),
       });
       if (response.redirected) throw new Error("Reabra a prévia com sua sessão da Vercel ativa.");
       const result = await response.json().catch(() => null) as (ImportResult & { error?: string }) | null;
@@ -45,6 +46,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
         const duplicate = known.has(sourceKey(videoSource(draft.url)));
         return { ...draft, selected: !duplicate && !draft.blocked, notice: duplicate ? "Este vídeo já está publicado." : draft.notice };
       }));
+      setNext(result.nextPlaylistPage ? { link: links[0], page: result.nextPlaylistPage } : undefined);
       setMessages([...result.messages, ...(result.drafts.length ? [] : ["Nenhum link reconhecido neste lote."])]);
     } catch (error) { setMessages([(error as Error).message]); }
     finally { setWorking(false); }
@@ -56,9 +58,9 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       const { entries, duplicates } = importedEntries(selected, items, authorization, () => crypto.randomUUID());
       if (!entries.length) throw new Error("Nenhum título novo selecionado para publicar.");
       if (await publish([...items, ...entries])) {
-        setMessages([entries.length + " itens publicados." + (duplicates ? " Duplicados ignorados: " + duplicates + "." : "")]);
+        setMessages([entries.length + (entries.length === 1 ? " item publicado." : " itens publicados.") + (duplicates ? " Duplicados ignorados: " + duplicates + "." : "")]);
         setDrafts([]);
-        setInput("");
+        if (!next) setInput("");
       }
     } catch (error) { setMessages([(error as Error).message]); }
   }
@@ -66,7 +68,10 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   return <details className="catalog-import">
     <summary data-focusable>Importar links em lote</summary>
     <label>Links dos vídeos<textarea data-focusable rows={4} value={input} disabled={disabled}
-      placeholder={"Cole até " + importLimit + " links, um por linha"} onChange={event => setInput(event.target.value)}/></label>
+      placeholder={"Cole uma playlist ou até " + importLimit + " links individuais"} onChange={event => {
+        setInput(event.target.value);
+        setNext(undefined);
+      }}/></label>
     <button data-focusable type="button" disabled={disabled || !input.trim()} onClick={() => void analyze()}>
       {working ? "Analisando…" : "Analisar links"}
     </button>
@@ -102,7 +107,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
           <label>Link da capa<input data-focusable type="url" value={draft.image}
             onChange={event => edit(index, { image: event.target.value })}/></label>
           <label>Gênero<input data-focusable value={draft.genre} onChange={event => edit(index, { genre: event.target.value })}/></label>
-          <label>Sinopse<textarea data-focusable value={draft.description}
+          <label>Sinopse<textarea data-focusable value={draft.description} placeholder="Preencha se a descrição do vídeo não trouxer uma sinopse"
             onChange={event => edit(index, { description: event.target.value })}/></label>
           <label>Duração em minutos<input data-focusable type="number" min="0.01" step="any" value={draft.durationMinutes ?? ""}
             onChange={event => edit(index, { durationMinutes: event.target.valueAsNumber || undefined })}/></label>
@@ -114,6 +119,10 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
         Publicar selecionados
       </button>
     </>}
+    {next && <div>
+      {drafts.length > 0 && <p>A playlist tem mais vídeos. Publique os selecionados desta página antes de avançar.</p>}
+      <button data-focusable type="button" disabled={disabled} onClick={() => void analyze(next)}>Analisar próxima página da playlist</button>
+    </div>}
     {!!messages.length && <ul role="status">{messages.map((message, index) => <li key={index}>{message}</li>)}</ul>}
   </details>;
 }

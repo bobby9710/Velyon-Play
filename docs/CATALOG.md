@@ -111,8 +111,10 @@ Use links de vídeos individuais do YouTube com incorporação permitida ou ende
 
 ### Importação em lote
 
-Em **Configurações → Painel administrativo do catálogo → Importar links em lote**, cole até 20 links de vídeos individuais. A análise sugere títulos limpos e grupos de episódios. Revise as sugestões e preencha a autorização do lote antes de publicar. Doramas aparecem em Séries com o gênero Dorama. Para links diretos MP4, WebM e HLS, o nome do arquivo serve como ponto de partida. Preencha a capa quando a fonte não fornecer uma.
+Em **Configurações → Painel administrativo do catálogo → Importar links em lote**, cole até 20 links de vídeos individuais, ou uma playlist pública ou não listada. Para playlists, configure a chave da YouTube Data API no servidor. O painel analisa até 20 vídeos por página e oferece um botão para continuar. A análise sugere títulos limpos e grupos de episódios. Revise as sugestões e preencha a autorização do lote antes de publicar. Doramas aparecem em Séries com o gênero Dorama. Para links diretos MP4, WebM e HLS, o nome do arquivo serve como ponto de partida. Preencha a capa quando a fonte não fornecer uma.
 
-O YouTube fornece o título e a miniatura disponíveis sem configuração adicional. Para obter descrição, duração, resolução maior da miniatura e indicação de incorporação, adicione `VELYON_YOUTUBE_API_KEY` com uma chave da YouTube Data API v3 no ambiente da Vercel.
+O YouTube fornece o título e a miniatura disponíveis sem configuração adicional. Para obter descrição, duração, resolução maior da miniatura e indicação de incorporação ou importar playlists, adicione `VELYON_YOUTUBE_API_KEY` com uma chave da YouTube Data API v3 no ambiente da Vercel.
 
 Adicione opcionalmente `VELYON_GEMINI_API_KEY` com uma chave da Gemini API de um projeto sem faturamento ativo para usar o nível gratuito dentro da cota. O Gemini recebe os títulos de origem para sugerir nomes e categorizar os episódios. Se a API não responder, a análise usa as regras do aplicativo. Após incluir uma variável, faça um redeploy.
+
+O importador remove links, chamadas para inscrição, redes sociais e outros trechos promocionais das sinopses sugeridas. Quando a fonte fornece apenas divulgação, o campo fica vazio para revisão antes da publicação.
