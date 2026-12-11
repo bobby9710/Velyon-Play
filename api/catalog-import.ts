@@ -19,7 +19,7 @@ type YoutubeVideo = {
 async function youtubePlaylist(playlistId: string, pageToken: string | undefined, fetcher: typeof fetch, key: string) {
   const url = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
   url.search = new URLSearchParams({
-    part: "contentDetails,snippet", fields: "nextPageToken,items(contentDetails(videoId),snippet(position))",
+    part: "contentDetails,snippet", fields: "nextPageToken,items(contentDetails(videoId),snippet(position,title))",
     maxResults: String(importLimit), playlistId, key, ...(pageToken && { pageToken }),
   }).toString();
   const info = new URL("https://www.googleapis.com/youtube/v3/playlists");
@@ -37,21 +37,33 @@ async function youtubePlaylist(playlistId: string, pageToken: string | undefined
     throw new Error("A consulta à playlist falhou. Tente novamente.");
   }
   const data = await response.json() as {
-    items?: { contentDetails?: { videoId?: string }; snippet?: { position?: number } }[]; nextPageToken?: string;
+    items?: { contentDetails?: { videoId?: string }; snippet?: { position?: number; title?: string } }[]; nextPageToken?: string;
   };
   const positions = new Map<string, number>();
+  const labels = new Map<string, string>();
+  const returnedPositions = new Set<number>();
+  const positionsWithoutId: number[] = [];
   const links: string[] = [];
   for (const item of (data.items ?? []).slice(0, importLimit)) {
+    const position = item.snippet?.position;
+    const validPosition = position !== undefined && Number.isSafeInteger(position) && position >= 0;
+    if (validPosition) returnedPositions.add(position);
     const id = item.contentDetails?.videoId;
-    if (!id || !/^[\w-]{11}$/.test(id)) continue;
+    if (!id || !/^[\w-]{11}$/.test(id)) {
+      if (validPosition) positionsWithoutId.push(position + 1);
+      continue;
+    }
     const link = "https://www.youtube.com/watch?v=" + id;
     links.push(link);
-    const position = item.snippet?.position;
-    if (position !== undefined && Number.isSafeInteger(position) && position >= 0 && !positions.has(link)) {
+    if (item.snippet?.title) labels.set(link, item.snippet.title.slice(0, 300));
+    if (validPosition && !positions.has(link)) {
       positions.set(link, position);
     }
   }
-  return { links, positions, title: typeof title === "string" ? title : "", next: data.nextPageToken };
+  const ordered = [...returnedPositions].sort((a, b) => a - b);
+  const gaps = ordered.slice(1).flatMap((position, index) =>
+    position - ordered[index] > 1 ? [ordered[index] + 2 === position ? String(position) : (ordered[index] + 2) + "–" + position] : []);
+  return { links, positions, labels, gaps, positionsWithoutId, title: typeof title === "string" ? title : "", next: data.nextPageToken };
 }
 
 function durationMinutes(value?: string) {
@@ -63,6 +75,7 @@ function durationMinutes(value?: string) {
 
 async function youtubeMetadata(ids: string[], fetcher: typeof fetch, key?: string) {
   const result = new Map<string, Metadata>();
+  let checkedDataApi = false;
   if (!ids.length) return result;
   if (key) {
     const url = new URL("https://www.googleapis.com/youtube/v3/videos");
@@ -81,23 +94,31 @@ async function youtubeMetadata(ids: string[], fetcher: typeof fetch, key?: strin
             notice: status?.embeddable === false ? "O YouTube informa que este vídeo não permite incorporação." : undefined,
           });
         }
-        for (const id of ids) {
-          if (!result.has(id)) result.set(id, { blocked: true, notice: "O vídeo está privado, removido ou indisponível no YouTube." });
-        }
-        return result;
+        checkedDataApi = Array.isArray(data.items);
       }
     } catch {}
   }
-  await Promise.all(ids.map(async id => {
+  await Promise.all(ids.filter(id => !result.has(id)).map(async id => {
     const url = new URL("https://www.youtube.com/oembed");
     url.search = new URLSearchParams({ url: "https://www.youtube.com/watch?v=" + id, format: "json" }).toString();
     try {
       const response = await fetcher(url, { signal: AbortSignal.timeout(4500), redirect: "error" });
+      if (response.status === 401 || response.status === 403 || response.status === 404) {
+        result.set(id, { blocked: true, notice: "O YouTube não disponibilizou este vídeo para incorporação." });
+        return;
+      }
       if (!response.ok) return;
       const data = await response.json() as { title?: string; thumbnail_url?: string };
-      result.set(id, { original: data.title?.slice(0, 300), image: httpsUrl(data.thumbnail_url) });
+      if (typeof data.title === "string" && data.title.trim()) {
+        result.set(id, { original: data.title.slice(0, 300), image: httpsUrl(data.thumbnail_url) });
+      }
     } catch {}
   }));
+  if (checkedDataApi) for (const id of ids) {
+    if (!result.has(id)) result.set(id, {
+      blocked: true, notice: "A API do YouTube não retornou o vídeo, e a verificação alternativa não confirmou a incorporação.",
+    });
+  }
   return result;
 }
 
@@ -199,6 +220,10 @@ export function createImportHandler(fetcher = fetch) {
         playlistContext = expanded;
         links = expanded.links;
         result.nextPlaylistPage = expanded.next;
+        if (expanded.gaps.length) result.messages.push("O YouTube pulou posições na playlist: " + expanded.gaps.join(", ") + ".");
+        if (expanded.positionsWithoutId.length) {
+          result.messages.push("O YouTube retornou posições sem link de vídeo: " + expanded.positionsWithoutId.join(", ") + ".");
+        }
         if (!links.length) result.messages.push("O YouTube não retornou vídeos disponíveis nesta página da playlist.");
       } catch (error) {
         return res.status(502).json({ error: error instanceof Error && error.name === "Error" ?
@@ -224,7 +249,13 @@ export function createImportHandler(fetcher = fetch) {
       const data = source.youtubeId ? metadata.get(source.youtubeId) ?? {
         notice: "O YouTube não forneceu os dados. Confira a disponibilidade e preencha o título.",
       } : undefined;
-      result.drafts.push(draftFromSource(source.sourcePage!, data));
+      const url = source.sourcePage!;
+      const position = playlistContext?.positions.get(url);
+      const notice = position === undefined ? data?.notice :
+        ["Posição " + (position + 1) + " da playlist.", data?.notice].filter(Boolean).join(" ");
+      result.drafts.push(draftFromSource(url, {
+        ...data, original: data?.original ?? playlistContext?.labels.get(url), notice,
+      }));
     }
 
     const inferred = new Set<string>();

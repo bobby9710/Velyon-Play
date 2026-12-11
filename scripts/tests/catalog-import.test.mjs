@@ -112,6 +112,7 @@ test("imports a pasted YouTube playlist in pages and disables videos omitted by 
         items: ["aaaaaaaaaaa", "bbbbbbbbbbb"].map((videoId, position) => ({contentDetails: { videoId }, snippet: { position }})), nextPageToken: "CAoQAA",
       });
     }
+    if (url.pathname.endsWith("/oembed")) return new Response(null, { status: 404 });
     assert.ok(url.pathname.endsWith("/videos"));
     return Response.json({
       items: url.searchParams.get("id").split(",").filter(id => id !== "bbbbbbbbbbb").map(id => ({
@@ -162,6 +163,45 @@ test("infers a recurring series without numbering and preserves separately ident
   assert.equal(inferred[3].season, 2);
   const mixed = drafts.slice(0, 2).map(draft => ({ ...draft, original: "Filme Completo: " + draft.title, title: "" }));
   assert.deepEqual(inferPlaylistEpisodes(mixed, positions).map(draft => draft.kind), ["Filme", "Filme"]);
+});
+
+test("recovers confirmed playlist videos and reports unavailable positions without renumbering", async t => {
+  const key = "import-fixture-admin-key-32-characters";
+  t.mock.method(console, "warn", () => {});
+  process.env.VELYON_CATALOG_ADMIN_KEY = key;
+  process.env.VELYON_YOUTUBE_API_KEY = "fixture";
+  t.after(() => { delete process.env.VELYON_YOUTUBE_API_KEY; });
+  const lookup = [];
+  const handler = createImportHandler(async input => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/playlists")) return Response.json({ items: [{ snippet: { title: "Resgate | Série de Ação" } }] });
+    if (url.pathname.endsWith("/playlistItems")) return Response.json({ items: [
+      { contentDetails: { videoId: "aaaaaaaaaaa" }, snippet: { position: 8 } },
+      { contentDetails: { videoId: "bbbbbbbbbbb" }, snippet: { position: 9, title: "Resgate: Ep. 10" } },
+      { contentDetails: { videoId: "ccccccccccc" }, snippet: { position: 11 } },
+    ] });
+    if (url.pathname.endsWith("/videos")) return Response.json({ items: [
+      { id: "ccccccccccc", snippet: { title: "Resgate: Piloto" }, status: { embeddable: false } },
+    ] });
+    const id = new URL(url.searchParams.get("url")).searchParams.get("v");
+    lookup.push(id);
+    return id === "aaaaaaaaaaa"
+      ? Response.json({ title: "🔥 RESGATE 🔥 Uma Fuga Difícil" })
+      : new Response(null, { status: 404 });
+  });
+  let data;
+  await handler({
+    method: "POST", body: { links: ["https://youtube.com/playlist?list=PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk"] },
+    headers: { authorization: "Bearer " + key },
+  }, { setHeader() {}, json(value) { data = value; } });
+  assert.deepEqual(lookup.sort(), ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
+  assert.equal(data.drafts[0].kind, "Série");
+  assert.equal(data.drafts[0].episode, 9);
+  assert.equal(data.drafts[1].blocked, true);
+  assert.match(data.drafts[1].notice, /Posição 10/);
+  assert.equal(data.drafts[2].blocked, true);
+  assert.match(data.drafts[2].notice, /Posição 12.*não permite incorporação/);
+  assert.match(data.messages.join("\n"), /pulou posições na playlist: 11/);
 });
 
 test("leaves promotional descriptions blank and removes calls to action after plot text", async () => {

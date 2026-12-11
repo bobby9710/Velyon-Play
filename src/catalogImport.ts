@@ -110,7 +110,7 @@ export function alignImportGroups(drafts: ImportDraft[]) {
 
 function episodePrefix(title: string) {
   const label = title.trim().replace(/^[\p{P}\p{S}\s]+/u, "");
-  const match = /^([^:|⚡–—]+?)\s*(?:[:|⚡–—]|\s-\s)\s*(.+)$/u.exec(label);
+  const match = /^([^:|–—]+?)\s*(?:[:|–—]|\p{Extended_Pictographic}\uFE0F?|\s-\s)\s*(.+)$/u.exec(label);
   if (!match) return;
   const name = match[1].trim();
   const subtitle = cleanTitle(match[2].replace(/\s*\p{Extended_Pictographic}+[\s\uFE0F]*filmes?\b.*$/iu, ""));

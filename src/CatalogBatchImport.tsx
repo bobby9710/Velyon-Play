@@ -44,7 +44,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       const known = new Set(items.map(sourceKey));
       setDrafts(result.drafts.map(draft => {
         const duplicate = known.has(sourceKey(videoSource(draft.url)));
-        return { ...draft, selected: !duplicate && !draft.blocked, notice: duplicate ? "Este vídeo já está publicado." : draft.notice };
+        return { ...draft, selected: !duplicate && !draft.blocked,
+          notice: [draft.notice, duplicate ? "Este vídeo já está publicado." : ""].filter(Boolean).join(" ") };
       }));
       setNext(result.nextPlaylistPage ? { link: links[0], page: result.nextPlaylistPage } : undefined);
       setMessages([...result.messages, ...(result.drafts.length ? [] : ["Nenhum link reconhecido neste lote."])]);
