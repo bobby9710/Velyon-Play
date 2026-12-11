@@ -29,13 +29,25 @@ function folderCategory(name) {
     case "filme": case "filmes": case "curta": case "curtas": return "Filme";
   }
 }
+function readLanguageTags(label, inherited = {}) {
+  const languages = { ...inherited };
+  const name = label.replace(/\[((?:[ÁA]udio|Legendas?)\s+(?:JA|JPN|Japon[eê]s|PT-BR))\]/gi, (_, tag) => {
+    const [type, value] = tag.trim().split(/\s+/);
+    languages[/^legenda/i.test(type) ? "subtitleLanguages" : "audioLanguages"] = [
+      value.toUpperCase() === "PT-BR" ? "pt-BR" : "ja",
+    ];
+    return "";
+  }).trim();
+  return { name, languages };
+}
+
 function titleOf(value) {
   return value.replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function catalogEntry(file, context) {
   const provider = file.provider || "Google Drive";
-  const name = file.name.replace(/\.[^.]+$/, "");
+  const { name, languages } = readLanguageTags(file.name.replace(/\.[^.]+$/, ""), context.languages);
   const duration = Number(file.videoMediaMetadata?.durationMillis) / 60000;
   const marked = name.match(seasonEpisodePattern);
   const numbered = !marked && (context.category === "Anime" || context.category === "Série")
@@ -53,6 +65,7 @@ export function catalogEntry(file, context) {
   return {
     id: "drive-" + file.id, title: title || (episode ? "Episódio " + episode : file.name),
     kind, genre: provider,
+    ...languages,
     description: "Arquivo da sua pasta no " + provider + ".", image: "/favicon.svg",
     driveId: file.id, durationMinutes: Number.isFinite(duration) ? duration : undefined,
     ...(episode && kind !== "Filme" && {
@@ -134,9 +147,10 @@ export function createGoogleDrive(credentials, { allowShortcuts = true } = {}) {
           }
           if (!idPattern.test(file.id)) continue;
           if (file.mimeType === folderType) {
-            const seasonFolder = file.name.match(seasonFolderPattern);
-            const category = current.category || folderCategory(file.name);
-            queue.push({ id: file.id, key: file.resourceKey, name: seasonFolder ? current.name : file.name,
+            const { name, languages } = readLanguageTags(file.name, current.languages);
+            const seasonFolder = name.match(seasonFolderPattern);
+            const category = current.category || folderCategory(name);
+            queue.push({ id: file.id, key: file.resourceKey, name: seasonFolder ? current.name : name, languages,
               seriesId: seasonFolder ? current.seriesId || current.id : file.id, category,
               season: seasonFolder ? Number(seasonFolder[1]) : current.season });
           } else if (file.capabilities?.canDownload && (/^video\//.test(file.mimeType) || /\.(mkv|mp4|webm|avi|mov|m4v)$/i.test(file.name))) {

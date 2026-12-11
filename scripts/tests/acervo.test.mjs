@@ -26,12 +26,12 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
     if (url.searchParams.has("q")) {
       const q = url.searchParams.get("q");
       const folder = (id,name) => ({id,name,mimeType:"application/vnd.google-apps.folder"});
-      if (q.includes("fixture-animes")) return Response.json({files:[folder("fixture-series","Tensei Akujo")]});
+      if (q.includes("fixture-animes")) return Response.json({files:[folder("fixture-series","Tensei Akujo [Áudio JA]")]});
       if (q.includes("fixture-series")) return Response.json({files:[folder("fixture-season","Temporada 2")]});
       if (q.includes("fixture-season")) return Response.json({files:[
-        {id:"fixture-episode",name:"Episódio 01.mp4",mimeType:"video/mp4",capabilities:{canDownload:true},
+        {id:"fixture-episode",name:"Episódio 01 [Legenda PT-BR].mp4",mimeType:"video/mp4",capabilities:{canDownload:true},
          videoMediaMetadata:{durationMillis:"1435000"}},
-        {id:"fixture-unmarked",name:"Especial.mp4",mimeType:"video/mp4",capabilities:{canDownload:true},
+        {id:"fixture-unmarked",name:"Especial [Áudio PT-BR].mp4",mimeType:"video/mp4",capabilities:{canDownload:true},
          videoMediaMetadata:{durationMillis:"600000"}},
       ]});
       assert.match(q, /fixture-folder/);
@@ -73,6 +73,13 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
     assert.equal(episode.seriesTitle,"Tensei Akujo");
     assert.equal(episode.season,2);
     assert.equal(episode.episode,1);
+    assert.equal(episode.title,"Episódio 1");
+    assert.deepEqual(episode.audioLanguages,["ja"]);
+    assert.deepEqual(episode.subtitleLanguages,["pt-BR"]);
+    const special = catalog.items.find(item => item.driveId === "fixture-unmarked");
+    assert.deepEqual(special.audioLanguages,["pt-BR"]);
+    assert.equal(special.subtitleLanguages,undefined);
+    assert.equal(catalog.items[0].audioLanguages,undefined);
     assert.equal(catalog.items.find(item => item.driveId === "fixture-unmarked").kind,"Anime");
     assert.equal(catalog.items[0].durationMinutes,2.3);
     const image = new URL(catalog.items[0].image,url);
