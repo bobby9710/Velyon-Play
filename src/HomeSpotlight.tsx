@@ -1,40 +1,56 @@
-import { ChevronLeft, ChevronRight, Info, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Item } from "./catalog";
+import type { SpotlightSettings } from "./spotlightSettings";
 
 type Props = {
   items: Item[];
   suspended: boolean;
+  settings: SpotlightSettings;
+  onRotation: (enabled: boolean) => void;
   onPlay: (item: Item) => void;
   onDetails: (item: Item) => void;
 };
 
-export default function HomeSpotlight({ items, suspended, onPlay, onDetails }: Props) {
+export default function HomeSpotlight({ items, suspended, settings, onRotation, onPlay, onDetails }: Props) {
   const [active, setActive] = useState(0);
   const [holding, setHolding] = useState(false);
   const [touching, setTouching] = useState(false);
-  const [hovered, setHovered] = useState(false);
+  const [visible, setVisible] = useState(() => !document.hidden);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const finger = useRef<{ x: number; y: number } | null>(null);
   const swipeAt = useRef(0);
   const index = items.length ? active % items.length : 0;
   const featured = items[index];
   const move = (offset: number) => setActive((index + offset + items.length) % items.length);
 
+  const rotate = settings.mode === "on" || (settings.mode === "system" && !reducedMotion);
+
   useEffect(() => {
-    if (suspended || holding || touching || hovered || items.length < 2) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const timer = window.setInterval(() => {
-      if (!document.hidden && !motion.matches) setActive((index + 1) % items.length);
-    }, 8500);
-    return () => window.clearInterval(timer);
-  }, [index, suspended, holding, touching, hovered, items.length]);
+    const syncMotion = () => setReducedMotion(motion.matches);
+    const syncVisibility = () => setVisible(!document.hidden);
+    if (motion.addEventListener) motion.addEventListener("change", syncMotion);
+    else motion.addListener(syncMotion);
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => {
+      if (motion.removeEventListener) motion.removeEventListener("change", syncMotion);
+      else motion.removeListener(syncMotion);
+      document.removeEventListener("visibilitychange", syncVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!rotate || suspended || holding || touching || !visible || items.length < 2) return;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) setActive(current => (current + 1) % items.length);
+    }, settings.seconds * 1000);
+    return () => window.clearTimeout(timer);
+  }, [active, settings.seconds, rotate, suspended, holding, touching, visible, items.length]);
 
   if (!featured) return null;
 
-  return <section className="hero" aria-label="Destaques" onFocus={() => setHolding(true)}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHolding(false); }}
-    onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
-    onPointerLeave={() => setHovered(false)}
+  return <section className="hero" aria-label="Destaques"
     onTouchStart={event => {
       const point = event.touches[0];
       finger.current = { x: point.clientX, y: point.clientY };
@@ -63,7 +79,7 @@ export default function HomeSpotlight({ items, suspended, onPlay, onDetails }: P
     <div className="hero-art" aria-hidden="true">
       <img key={featured.id} src={featured.image} alt="" onError={event => { event.currentTarget.hidden = true; }}/>
     </div>
-    <div key={featured.id} className="hero-content">
+    <div className="hero-content">
       <div className="eyebrow">Em destaque</div>
       <h1>{featured.title}</h1>
       <div className="hero-metadata">
@@ -73,12 +89,19 @@ export default function HomeSpotlight({ items, suspended, onPlay, onDetails }: P
         )}
       </div>
       <p>{featured.description}</p>
-      <div className="hero-actions">
+      <div className="hero-actions" onFocus={event => {
+        try { setHolding(event.target.matches(":focus-visible")); }
+        catch { setHolding(true); }
+      }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHolding(false); }}>
         <button data-focusable className="primary" onClick={() => onPlay(featured)}><Play size={19} fill="currentColor"/> Assistir agora</button>
         <button data-focusable className="secondary" onClick={() => onDetails(featured)}><Info size={18}/> Mais informações</button>
       </div>
     </div>
     {items.length > 1 && <div className="spotlight-controls">
+      <button data-focusable className="icon-button" aria-label={rotate ? "Pausar destaques" : "Iniciar rotação dos destaques"}
+        onClick={() => onRotation(!rotate)}>
+        {rotate ? <Pause size={17}/> : <Play size={17}/>}
+      </button>
       <button data-focusable className="icon-button" aria-label="Destaque anterior" onClick={() => move(-1)}><ChevronLeft size={18}/></button>
       <div className="dots">{items.map((item, position) =>
         <button key={item.id} data-focusable aria-label={"Destacar " + item.title} aria-pressed={position === index}

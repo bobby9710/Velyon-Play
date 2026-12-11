@@ -15,6 +15,8 @@ const m3u = [
 ].join("\n");
 const tv = page => page.getByRole("button", { name: "TV ao Vivo", exact: true }).first();
 const nav = (page, name) => page.getByRole("button", { name, exact: true }).first();
+const settingsCategory = (page, name) => page.getByRole("navigation", { name: "Categorias das configurações" })
+  .getByRole("button", { name, exact: true });
 const card = (page, title) => page.locator(".media-card").filter({ hasText: title }).first();
 async function openFilmCatalog(page) {
   await nav(page, "Filmes").click();
@@ -506,6 +508,7 @@ test("lembra a preferência de sequência, pula abertura e recomenda outra séri
 test("valida e exporta edições mantendo os outros itens", async ({page}) => {
   await page.goto("/");
   await nav(page,"Configurações").click();
+  await settingsCategory(page, "Catálogo e acervo").click();
   await page.getByText("Editor de catálogo",{exact:true}).click();
   await page.getByRole("button",{name:"Abrir catálogo"}).click();
   await page.getByLabel("Título",{exact:true}).fill("");
@@ -522,6 +525,7 @@ test("valida e exporta edições mantendo os outros itens", async ({page}) => {
 test("cadastra curta e episódio e impede temporada com episódio duplicado", async ({page}) => {
   await page.goto("/");
   await nav(page,"Configurações").click();
+  await settingsCategory(page, "Catálogo e acervo").click();
   await page.getByText("Editor de catálogo",{exact:true}).click();
   await page.getByRole("button",{name:"Abrir catálogo"}).click();
   const editor = page.locator(".catalog-editor").filter({has:page.getByText("Editor de catálogo",{exact:true})});
@@ -558,6 +562,7 @@ test("confere uma revisão na navegação, aplica e restaura o catálogo", async
   await page.goto("/");
   const editor = page.locator(".catalog-editor").filter({has:page.getByText("Editor de catálogo",{exact:true})});
   await nav(page,"Configurações").click();
+  await settingsCategory(page, "Catálogo e acervo").click();
   await editor.getByText("Editor de catálogo",{exact:true}).click();
   await editor.getByRole("button",{name:"Abrir catálogo"}).click();
   await editor.getByLabel("Título",{exact:true}).fill("Revisão de catálogo");
@@ -570,6 +575,7 @@ test("confere uma revisão na navegação, aplica e restaura o catálogo", async
   await nav(page,"Filmes").click();
   await expect(card(page,"Revisão de catálogo")).toBeVisible();
   await nav(page,"Configurações").click();
+  await settingsCategory(page, "Catálogo e acervo").click();
   await editor.getByText("Editor de catálogo",{exact:true}).click();
   await editor.getByRole("button",{name:"Restaurar catálogo anterior"}).click();
   await nav(page,"Pesquisar").click();
@@ -585,12 +591,14 @@ test("mantém favoritos separados e preserva o perfil principal", async ({ page 
   await page.evaluate(() => localStorage.setItem("velyon-favorites", JSON.stringify(["longa-teste"])));
   await page.reload();
   await nav(page, "Configurações").click();
+  await settingsCategory(page, "Perfis").click();
   await page.getByText("Perfis neste dispositivo", {exact:true}).click();
   await page.getByLabel("Nome do novo perfil").fill("Sala");
   await page.getByRole("button", {name:"Criar perfil",exact:true}).click();
   await nav(page, "Favoritos").click();
   await expect(card(page, "Aventura de Teste")).toHaveCount(0);
   await nav(page, "Configurações").click();
+  await settingsCategory(page, "Perfis").click();
   await page.getByText("Perfis neste dispositivo", {exact:true}).click();
   await expect(page.getByRole("combobox",{name:"Perfil ativo",exact:true}).locator("option:checked")).toHaveText("Sala");
   await page.getByRole("combobox",{name:"Perfil ativo",exact:true}).selectOption("default");
@@ -606,7 +614,8 @@ test("transfere favoritos e retomada para outro aparelho pelo arquivo de perfil"
   });
   await page.goto("/");
   await nav(page,"Configurações").click();
-  await page.getByText("Perfis neste dispositivo",{exact:true}).click();
+  await settingsCategory(page, "Perfis").click();
+  await page.getByText("Backup do perfil ativo",{exact:true}).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button",{name:"Exportar perfil ativo"}).click();
   const file = await download;
@@ -616,7 +625,8 @@ test("transfere favoritos e retomada para outro aparelho pelo arquivo de perfil"
     await other.route("**/catalog.json",route=>route.fulfill({json:{version:1,items:directFixtures}}));
     await other.goto("/");
     await nav(other,"Configurações").click();
-    await other.getByText("Perfis neste dispositivo",{exact:true}).click();
+    await settingsCategory(other, "Perfis").click();
+    await other.getByText("Backup do perfil ativo",{exact:true}).click();
     other.once("dialog",confirm=>confirm.accept());
     await other.getByLabel("Importar dados para o perfil ativo").setInputFiles({
       name:"perfil.json", mimeType:"application/json", buffer:payload,
@@ -649,7 +659,7 @@ test("Kids restringe catálogo, busca e episódios aos vídeos aprovados e exige
 
   const settings = async () => {
     await nav(page, "Configurações").click();
-    await page.getByText("Perfis neste dispositivo", { exact: true }).click();
+    await settingsCategory(page, "Velyon Kids").click();
   };
   await settings();
   await page.getByLabel("PIN para sair do Kids").fill("2580");
@@ -705,7 +715,7 @@ test.describe("Kids no celular", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Abrir menu" }).click();
     await nav(page, "Configurações").click();
-    await page.getByText("Perfis neste dispositivo", { exact: true }).click();
+    await settingsCategory(page, "Velyon Kids").click();
     await page.getByLabel("PIN para sair do Kids").fill("2468");
     await page.getByRole("button", { name: "Criar perfil Kids" }).click();
     await expect(page.getByText("Perfil Kids criado.")).toBeVisible();
@@ -759,4 +769,52 @@ test("Smart TV mantém o foco visível e navega pelo controle direcional", async
   await expect(live).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "TV ao Vivo" })).toBeVisible();
+});
+
+test("carrossel avança com o ponteiro sobre o destaque e permite pausar e retomar", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto("/");
+  const spotlight = page.getByRole("region", { name: "Destaques" });
+  const title = spotlight.getByRole("heading");
+  const initial = await title.textContent();
+  await spotlight.hover();
+  await page.clock.runFor(8100);
+  await expect(title).not.toHaveText(initial);
+  await spotlight.getByRole("button", { name: "Pausar destaques" }).click();
+  const paused = await title.textContent();
+  await page.clock.runFor(16_000);
+  await expect(title).toHaveText(paused);
+
+  await spotlight.getByRole("button", { name: "Iniciar rotação dos destaques" }).click();
+  await page.clock.runFor(8100);
+  await expect(title).not.toHaveText(paused);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("velyon-spotlight")))).toEqual({ mode: "on", seconds: 8 });
+});
+
+test("configurações separam opções e guardam a velocidade do carrossel", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.goto("/");
+  const title = page.getByRole("region", { name: "Destaques" }).getByRole("heading");
+  const initial = await title.textContent();
+  await page.clock.runFor(9000);
+  await expect(title).toHaveText(initial);
+  await nav(page, "Configurações").click();
+  await expect(settingsCategory(page, "Reprodução e início")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Painel administrativo do catálogo", { exact: true })).toBeHidden();
+  await page.getByLabel("Rotação dos destaques").selectOption("on");
+  await page.getByLabel("Tempo por destaque").selectOption("5");
+  await settingsCategory(page, "Catálogo e acervo").click();
+  await expect(page.getByText("Painel administrativo do catálogo", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Rotação dos destaques")).toBeHidden();
+
+  await page.reload();
+  const restored = await title.textContent();
+  await page.clock.runFor(5100);
+  await expect(title).not.toHaveText(restored);
+  await nav(page, "Configurações").click();
+  await expect(page.getByLabel("Tempo por destaque")).toHaveValue("5");
+  await page.getByLabel("Rotação dos destaques").selectOption("off");
+  await expect(page.getByLabel("Tempo por destaque")).toBeDisabled();
 });
