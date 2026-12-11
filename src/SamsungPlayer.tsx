@@ -1,3 +1,4 @@
+import { profileKey } from "./profiles";
 import {useEffect,useRef,useState} from "react";
 import type {Item} from "./catalog";
 import {usePlaybackSource} from "./usePlaybackSource";
@@ -5,14 +6,14 @@ import {remoteKey} from "./tvPlatform";
 type Track={index:number;type:string;extra_info:string};
 type AV={getTotalTrackInfo?():Track[];setSelectTrack?(type:string,index:number):void;setSilentSubtitle?(silent:boolean):void;open(url:string):void;close():void;stop():void;play():void;pause():void;prepareAsync(ok:()=>void,fail:(e:unknown)=>void):void;setDisplayRect(x:number,y:number,w:number,h:number):void;setListener(l:Record<string,(...args:any[])=>void>):void;getDuration():number;getCurrentTime():number;seekTo(ms:number,ok?:()=>void,fail?:(e:unknown)=>void):void};
 export function samsungAvailable(){return !!(window as Window & {webapis?:{avplay?:AV}}).webapis?.avplay}
-export default function SamsungPlayer({item,onClose,onNext,onChannel,refresh}:{item:Item;onClose:()=>void;onNext?:()=>void;onChannel?:(delta:number)=>void;refresh?:()=>Promise<void>}){
+export default function SamsungPlayer({item,onClose,onNext,onChannel,refresh,autoAdvance}:{item:Item;onClose:()=>void;autoAdvance:boolean;onNext?:()=>void;onChannel?:(delta:number)=>void;refresh?:()=>Promise<void>}){
  const av=(window as unknown as Window & {webapis:{avplay:AV}}).webapis.avplay;
  const [status,setStatus]=useState("Carregando…"),[paused,setPaused]=useState(true),[position,setPosition]=useState(0),[duration,setDuration]=useState(0);
  const [tracks,setTracks]=useState<Track[]>([]);const [subtitle,setSubtitle]=useState("");const subtitleTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);const [visible,setVisible]=useState(true);const {source,attempt,confirm,reject,retry,refreshing}=usePlaybackSource(item,"samsung",refresh);const hide=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);function reveal(){setVisible(true);clearTimeout(hide.current);if(!paused&&!status&&!document.activeElement?.matches(".samsung-player select"))hide.current=setTimeout(()=>setVisible(false),3000)}useEffect(()=>{reveal();return()=>clearTimeout(hide.current)},[paused,status]);const ready=useRef(false),last=useRef(0),total=useRef(0),ended=useRef(false);
- const key="velyon-progress-"+item.id;
+ const key=profileKey("velyon-progress-" + item.id);
  const live=item.kind==="Canal"&&!item.demo;
  const next=useRef(onNext);
- next.current=onNext;
+ next.current=autoAdvance ? onNext : undefined;
  function save(){if(item.kind==="Canal"||!total.current)return;try{if(ended.current||total.current-last.current<5000)localStorage.removeItem(key);else if(last.current>0)localStorage.setItem(key,String(last.current/1000))}catch{}}
  function label(t:Track){try{const x=JSON.parse(t.extra_info);return x.language||x.track_lang||"Faixa "+(t.index+1)}catch{return "Faixa "+(t.index+1)}}function choose(type:string,value:string){try{if(type==="TEXT"){av.setSilentSubtitle?.(value==="off");if(value==="off"){setSubtitle("");return}}if(value!=="auto")av.setSelectTrack?.(type,Number(value))}catch{setStatus("Faixa indisponível")}}function toggle(){if(!ready.current)return;try{if(paused)av.play();else av.pause();setPaused(!paused)}catch{setStatus("Falha no controle de reprodução.")}}
  function seek(delta:number){if(!ready.current||!total.current)return;try{av.seekTo(Math.max(0,Math.min(total.current,last.current+delta)),()=>{},()=>setStatus("Não foi possível avançar."))}catch{}}

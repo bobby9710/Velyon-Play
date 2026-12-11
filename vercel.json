@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/catalog-import.ts": {
+      "maxDuration": 25
+    }
+  },
   "headers": [
     {
       "source": "/catalog.json",

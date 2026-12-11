@@ -1,3 +1,4 @@
+import { profileKey } from "./profiles";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { sourceFailed, sourceWorked } from "./sources";
 
@@ -12,7 +13,7 @@ export async function nativePlay(id: string, title: string, urls: string[], live
   if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer") || !urls.length) {
     return "unavailable";
   }
-  const key = "velyon-progress-" + id;
+  const key = profileKey("velyon-progress-" + id);
   let position = 0;
   try { position = Math.max(0, Number(localStorage.getItem(key)) || 0) * 1000; } catch {}
   try {

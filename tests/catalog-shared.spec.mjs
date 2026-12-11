@@ -1,0 +1,230 @@
+import { expect, test } from "@playwright/test";
+
+test("publishes a short episode and shows it in a separate viewer session", async ({ browser, page }) => {
+  let catalog = { version: 1, revision: 0, items: [] };
+  const key = "fixture-admin-key-with-32-characters";
+  async function mockCatalog(target) {
+    await target.route("**/api/catalog-shared", async route => {
+      const request = route.request();
+      if (request.method() === "POST") {
+        expect(request.headers().authorization).toBe("Bearer " + key);
+        const submitted = request.postDataJSON();
+        catalog = { ...submitted, revision: submitted.revision + 1 };
+      }
+      await route.fulfill({ json: catalog });
+    });
+  }
+  await mockCatalog(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill(key);
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("Série");
+  await page.getByLabel("Nome da série ou anime").fill("Série compartilhada de teste");
+  await page.getByLabel("Título", { exact: true }).fill("Primeiro episódio");
+  await page.getByLabel("Link do vídeo").fill("https://youtu.be/aqz-KE-bpKQ");
+  await page.getByLabel("Licença ou autorização").fill("Teste");
+  await page.getByLabel("Duração em minutos").fill("7");
+  await page.getByLabel("Aprovar este vídeo para o Kids").check();
+  await page.getByRole("button", { name: "Salvar e cadastrar próximo episódio" }).click();
+  await expect(page.getByText("Salvo e publicado no Velyon.")).toBeVisible();
+  await expect(page.getByLabel("Número do episódio")).toHaveValue("2");
+  expect(catalog.items[0].kidsApproved).toBe(true);
+  await expect(page.getByLabel("Aprovar este vídeo para o Kids")).not.toBeChecked();
+  expect(catalog.items[0].image).toBe("https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg");
+
+  const viewer = await browser.newPage();
+  try {
+    await mockCatalog(viewer);
+    await viewer.goto("/");
+    await viewer.getByRole("button", { name: "Séries", exact: true }).first().click();
+    await expect(viewer.locator(".media-card").filter({ hasText: "Série compartilhada de teste" })).toBeVisible();
+  } finally { await viewer.close(); }
+});
+
+test("reviews and publishes several links as one series", async ({ page }) => {
+  let catalog = { version: 1, revision: 0, items: [] };
+  const videos = ["https://youtu.be/aaaaaaaaaaa", "https://youtu.be/bbbbbbbbbbb"];
+  await page.route("**/api/catalog-shared", async route => {
+    if (route.request().method() === "POST") {
+      const submitted = route.request().postDataJSON();
+      catalog = { ...submitted, revision: submitted.revision + 1 };
+    }
+    await route.fulfill({ json: catalog });
+  });
+  await page.route("**/api/catalog-import", async route => {
+    expect(route.request().postDataJSON().links).toEqual(videos);
+    await route.fulfill({ json: {
+      messages: [], drafts: videos.map((url, i) => ({
+        url, title: "Episódio " + (i + 1), original: "Dorama T1E" + (i + 1), kind: "Série", seriesTitle: "Dorama de Teste",
+        season: 1, episode: i + 1, genre: "Dorama", description: "", image: "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
+      })),
+    } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByLabel("Links dos vídeos").fill(videos.join("\n"));
+  await page.getByRole("button", { name: "Analisar links" }).click();
+  await expect(page.getByText("Itens selecionados · 2 de 2 | Obras agrupadas · 1")).toBeVisible();
+  await page.getByLabel("Licença ou autorização do lote").fill("Teste");
+  await page.getByLabel("Aprovar para o Kids os vídeos publicados neste lote").check();
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("2 itens publicados.")).toBeVisible();
+  expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
+  expect(catalog.items.every(item => item.kidsApproved)).toBe(true);
+  expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
+});
+
+test("continues importing a playlist after publishing a page", async ({ page }) => {
+  let catalog = { version: 1, revision: 0, items: [] };
+  const link = "https://youtube.com/playlist?list=PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk";
+  await page.route("**/api/catalog-shared", async route => {
+    if (route.request().method() === "POST") {
+      const submitted = route.request().postDataJSON();
+      catalog = { ...submitted, revision: submitted.revision + 1 };
+    }
+    await route.fulfill({ json: catalog });
+  });
+  await page.route("**/api/catalog-import", async route => {
+    const { links, playlistPage } = route.request().postDataJSON();
+    expect(links).toEqual([link]);
+    const episode = playlistPage ? 2 : 1;
+    if (playlistPage) expect(playlistPage).toBe("CAoQAA");
+    await route.fulfill({ json: {
+      nextPlaylistPage: playlistPage ? undefined : "CAoQAA", messages: [], drafts: [{
+        url: episode === 1 ? "https://youtu.be/aaaaaaaaaaa" : "https://youtu.be/bbbbbbbbbbb",
+        title: "Episódio " + episode, original: "Original " + episode, kind: "Série",
+        seriesTitle: "Série de playlist", season: 1, episode, genre: "Drama",
+        description: "Ana escapa da cidade.\nInscreva-se no canal https://example.test",
+        image: "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg",
+      }],
+    } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByLabel("Links dos vídeos").fill(link);
+  await page.getByRole("button", { name: "Analisar links", exact: true }).click();
+  await page.getByLabel("Licença ou autorização do lote").fill("Teste");
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("1 item publicado.")).toBeVisible();
+  await page.getByRole("button", { name: "Analisar próxima página da playlist" }).click();
+  await expect(page.getByText("Original · Original 2")).toBeVisible();
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("1 item publicado.")).toBeVisible();
+  expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
+  expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
+  await page.getByRole("combobox", { name: "Título cadastrado" }).selectOption(catalog.items[0].id);
+  await page.getByRole("button", { name: "Limpar divulgação da sinopse" }).click();
+  await expect(page.getByRole("textbox", { name: "Sinopse", exact: true })).toHaveValue("Ana escapa da cidade.");
+  await page.getByRole("button", { name: "Salvar e publicar", exact: true }).click();
+  await expect(page.getByText("Salvo e publicado no Velyon.")).toBeVisible();
+  expect(catalog.items[0].description).toBe("Ana escapa da cidade.");
+});
+
+test("moves a published movie into its series without changing its ID", async ({ page }) => {
+  const url = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+  const movie = {
+    id: "shared-resgate-film", title: "Cirurgia Ilegal", kind: "Filme", genre: "Ação", description: "Sinopse revisada",
+    sourcePage: url, youtubeId: "aaaaaaaaaaa", image: "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg", license: "Autorizado",
+  };
+  let catalog = { version: 1, revision: 1, items: [movie, {
+    ...movie, id: "shared-resgate-first", kind: "Série", youtubeId: "bbbbbbbbbbb",
+    seriesTitle: "Resgate", seriesId: "shared-series-resgate", season: 1, episode: 1,
+  }] };
+  await page.route("**/api/catalog-shared", async route => {
+    if (route.request().method() === "POST") {
+      const submitted = route.request().postDataJSON();
+      catalog = { ...submitted, revision: submitted.revision + 1 };
+    }
+    await route.fulfill({ json: catalog });
+  });
+  await page.route("**/api/catalog-import", route => route.fulfill({ json: { messages: [], drafts: [{
+    url, original: "Cirurgia Ilegal ⚡ RESGATE ⚡ Filmes Completos Dublados", title: "Cirurgia Ilegal",
+    kind: "Série", seriesTitle: "RESGATE", season: 1, episode: 10,
+    genre: "Ação", description: "", image: movie.image,
+  }] } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByLabel("Links dos vídeos").fill("https://www.youtube.com/playlist?list=PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk");
+  await page.getByRole("button", { name: "Analisar links", exact: true }).click();
+  await expect(page.getByText("Publicado como filme. Ao salvar, será movido para a série.")).toBeVisible();
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("1 item reclassificado.")).toBeVisible();
+  expect(catalog.items).toHaveLength(2);
+  expect(catalog.items[0]).toMatchObject({
+    id: movie.id, kind: "Série", seriesId: "shared-series-resgate", episode: 10,
+    description: movie.description, license: movie.license,
+  });
+});
+
+test("imports all 195 videos from a playlist as one animated series", async ({ page }) => {
+  const link = "https://www.youtube.com/playlist?list=PL33eU3XPZuhIXWYhK-lKIr1iwfNwm9ah2";
+  let catalog = { version: 1, revision: 0, items: [] };
+  let requests = 0;
+  await page.route("**/api/catalog-shared", async route => {
+    if (route.request().method() === "POST") {
+      const submitted = route.request().postDataJSON();
+      catalog = { ...submitted, revision: submitted.revision + 1 };
+    }
+    await route.fulfill({ json: catalog });
+  });
+  await page.route("**/api/catalog-import", async route => {
+    const { links, playlistPage } = route.request().postDataJSON();
+    expect(links).toEqual([link]);
+    const start = Number(playlistPage ?? 0);
+    expect(start).toBe(requests++ * 20);
+    const count = Math.min(20, 195 - start);
+    const drafts = Array.from({ length: count }, (_, offset) => {
+      const position = start + offset;
+      const videoId = "picapau" + String(position).padStart(4, "0");
+      return { url: "https://youtu.be/" + videoId, original: "Vídeo " + position, title: "Hora do desenho " + position,
+        kind: "Filme", seriesTitle: "", season: 1, episode: 0, playlistPosition: position,
+        genre: "", description: "", image: "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg" };
+    });
+    await route.fulfill({ json: { messages: [], drafts, nextPlaylistPage: start + count < 195 ? String(start + count) : undefined } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByLabel("Links dos vídeos").fill(link);
+  await page.getByRole("button", { name: "Analisar playlist inteira" }).click();
+  await expect(page.getByText("Itens selecionados · 195 de 195 | Obras agrupadas · 0")).toBeVisible();
+  await page.getByLabel("Nome do desenho animado").fill("Pica-Pau");
+  await page.getByRole("button", { name: "Classificar selecionados como desenho animado" }).click();
+  await expect(page.getByText("Itens selecionados · 195 de 195 | Obras agrupadas · 1")).toBeVisible();
+  await page.getByRole("button", { name: "Próxima página da revisão" }).click();
+  await expect(page.getByLabel("Episódio", { exact: true }).first()).toHaveValue("21");
+  await page.getByLabel("Licença ou autorização do lote").fill("Teste");
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("195 itens publicados.")).toBeVisible();
+  expect(requests).toBe(10);
+  expect(catalog.items).toHaveLength(195);
+  expect(catalog.items[194]).toMatchObject({ kind: "Série", genre: "Animação", seriesTitle: "Pica-Pau", season: 1, episode: 195 });
+  expect(new Set(catalog.items.map(item => item.seriesId)).size).toBe(1);
+});

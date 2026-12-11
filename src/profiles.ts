@@ -1,0 +1,152 @@
+import { characterFor } from "./profileCharacters";
+
+export const avatarOptions = ["violeta", "oceano", "menta", "coral", "solar", "rosa"] as const;
+export type AvatarSymbol = (typeof avatarOptions)[number];
+export type ProfileAvatar = AvatarSymbol | { characterId: string };
+
+function readAvatar(value: unknown, kids?: boolean): ProfileAvatar | undefined {
+  if (typeof value === "object" && value && "characterId" in value &&
+      typeof value.characterId === "string" && characterFor(value.characterId, kids)) return { characterId: value.characterId };
+  return avatarOptions.find(avatar => avatar === value);
+}
+export type Profile = { id: string; name: string; kids?: true; avatar?: ProfileAvatar };
+const rosterKey = "velyon-profiles";
+const basePreferencesKey = "velyon-main-profile";
+const chosenKey = "velyon-profile-chosen";
+const base = { id: "default", name: "Principal" };
+const activeKey = "velyon-active-profile";
+const parentKey = "velyon-kids-return-profile";
+const pinKey = "velyon-kids-pin";
+const youtubeKey = "velyon-kids-youtube";
+
+export function profiles(): Profile[] {
+  let main: Profile = base;
+  try {
+    const saved = JSON.parse(localStorage.getItem(basePreferencesKey) || "null");
+    if (typeof saved?.name === "string" && saved.name.trim()) {
+      main = { ...base, name: saved.name, avatar: readAvatar(saved.avatar) };
+    }
+  } catch {}
+  try {
+    const saved = JSON.parse(localStorage.getItem(rosterKey) || "[]");
+    if (Array.isArray(saved)) return [main, ...saved.filter(p =>
+      typeof p?.name === "string" && typeof p.id === "string" && /^[a-f0-9-]{36}$/.test(p.id))
+      .map(p => ({ ...p, avatar: readAvatar(p.avatar, p.kids === true) }))];
+  } catch {}
+  return [main];
+}
+
+export function activeProfile(): Profile {
+  try {
+    const available = profiles();
+    return available.find(profile => profile.id === localStorage.getItem(activeKey)) ?? available[0];
+  } catch { return base; }
+}
+
+export function profileKey(key: string) {
+  const id = activeProfile().id;
+  return id === base.id ? key : "velyon-profile:" + id + ":" + key;
+}
+
+export function shouldChooseProfile() {
+  if (activeProfile().kids === true || profiles().length < 2) return false;
+  try { return sessionStorage.getItem(chosenKey) !== "1"; } catch { return true; }
+}
+
+export function rememberProfileChoice() {
+  try { sessionStorage.setItem(chosenKey, "1"); } catch {}
+}
+
+export function switchProfile(id: string) {
+  const next = profiles().find(profile => profile.id === id);
+  if (!next || activeProfile().kids === true) return;
+  if (next.kids === true) localStorage.setItem(parentKey, activeProfile().id);
+  localStorage.setItem(activeKey, id);
+  rememberProfileChoice();
+  location.reload();
+}
+
+const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+
+async function pinHash(pin: string, salt: string) {
+  if (!crypto.subtle) throw new Error("O PIN Kids precisa de um navegador ou aplicativo compatível.");
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({
+    name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations: 100_000,
+  }, key, 256)));
+}
+
+export async function setKidsPin(pin: string) {
+  if (activeProfile().kids === true) throw new Error("Abra um perfil adulto para alterar o PIN.");
+  if (!/^\d{4,6}$/.test(pin)) throw new Error("Escolha um PIN de 4 a 6 números.");
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const hash = await pinHash(pin, salt);
+  if (activeProfile().kids === true) return;
+  localStorage.setItem(pinKey, salt + ":" + hash);
+}
+
+export async function exitKids(pin: string) {
+  if (activeProfile().kids !== true) return;
+  const [salt, hash] = (localStorage.getItem(pinKey) || "").split(":");
+  if (!salt || !hash || !/^\d{4,6}$/.test(pin) || await pinHash(pin, salt) !== hash) {
+    throw new Error("PIN incorreto.");
+  }
+  const parent = profiles().find(profile => profile.id === localStorage.getItem(parentKey) && profile.kids !== true);
+  localStorage.setItem(activeKey, parent?.id ?? base.id);
+  try { sessionStorage.removeItem(chosenKey); } catch {}
+  location.reload();
+}
+
+export function kidsYoutubeAllowed() {
+  try { return localStorage.getItem(youtubeKey) === "on"; } catch { return false; }
+}
+
+export function setKidsYoutubeAllowed(allowed: boolean) {
+  if (activeProfile().kids !== true) localStorage.setItem(youtubeKey, allowed ? "on" : "off");
+}
+
+function validateProfileName(name: string, except?: string) {
+  const value = name.trim();
+  if (!value || value.length > 32) throw new Error("Use um nome de 1 a 32 caracteres.");
+  if (profiles().some(profile => profile.id !== except && profile.name.toLocaleLowerCase() === value.toLocaleLowerCase())) {
+    throw new Error("Já existe um perfil com esse nome.");
+  }
+  return value;
+}
+
+export function editProfile(id: string, name: string, avatar: ProfileAvatar) {
+  if (activeProfile().kids === true) throw new Error("Abra um perfil adulto para editar perfis.");
+  const existing = profiles();
+  const profile = existing.find(entry => entry.id === id);
+  if (!profile) throw new Error("Perfil indisponível neste dispositivo.");
+  const value = validateProfileName(name, id);
+  if (!readAvatar(avatar, profile.kids)) throw new Error("Avatar indisponível.");
+  if (id === base.id) {
+    localStorage.setItem(basePreferencesKey, JSON.stringify({ name: value, avatar }));
+  } else {
+    localStorage.setItem(rosterKey, JSON.stringify(existing.slice(1).map(entry =>
+      entry.id === id ? { ...entry, name: value, avatar } : entry)));
+  }
+}
+
+export function createProfile(name: string, kids = false, options?: { avatar: ProfileAvatar; activate: boolean }) {
+  const existing = profiles();
+  if (activeProfile().kids === true) return;
+  const value = validateProfileName(name);
+  if (kids && (!localStorage.getItem(pinKey) || existing.some(profile => profile.kids === true))) {
+    throw new Error("Configure o PIN e use o perfil Kids existente, se já tiver criado um.");
+  }
+  if (!kids && existing.filter(profile => profile.kids !== true).length >= 8) {
+    throw new Error("O limite é de oito perfis adultos neste dispositivo.");
+  }
+  if (options && !readAvatar(options.avatar, kids)) throw new Error("Avatar indisponível.");
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const uuid = hex(bytes);
+  const id = uuid.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  const profile = { id, name: value, ...(kids && { kids: true }), avatar: options?.avatar };
+  localStorage.setItem(rosterKey, JSON.stringify([...existing.slice(1), profile]));
+  if (!kids && options?.activate !== false) switchProfile(id);
+}
