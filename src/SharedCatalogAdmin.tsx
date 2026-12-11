@@ -22,11 +22,12 @@ type Draft = {
   episode: number;
   audio: string;
   subtitles: boolean;
+  kidsApproved: boolean;
 };
 
 const empty: Draft = {
   kind: "Filme", title: "", video: "", genre: "", description: "", image: "", license: "",
-  duration: "", series: "", season: 1, episode: 1, audio: "", subtitles: false,
+  duration: "", series: "", season: 1, episode: 1, audio: "", subtitles: false, kidsApproved: false,
 };
 
 async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<SharedCatalog> {
@@ -64,6 +65,7 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
       duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
       season: item.season ?? 1, episode: item.episode ?? 1, audio: item.audioLanguages?.[0] || "",
       subtitles: item.subtitleLanguages?.includes("pt-BR") ?? false,
+      kidsApproved: item.kidsApproved === true,
     } : empty);
   }
 
@@ -111,6 +113,7 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
         durationMinutes: draft.duration ? Number(draft.duration) : undefined,
         audioLanguages: draft.audio ? [draft.audio] : undefined,
         subtitleLanguages: draft.subtitles ? ["pt-BR"] : undefined,
+        kidsApproved: draft.kidsApproved || undefined,
         ...(episodic && { seriesId, seriesTitle, season: draft.season, episode: draft.episode }),
       };
       if (episodic && items.some(item => item.id !== selected && item.seriesId === seriesId &&
@@ -123,7 +126,7 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
           const last = Math.max(draft.episode, ...updated.filter(item => item.seriesId === seriesId &&
             item.season === draft.season).map(item => item.episode ?? 0));
           select("");
-          setDraft({ ...draft, title: "", video: "", image: "", description: "", duration: "", episode: last + 1 });
+          setDraft({ ...draft, title: "", video: "", image: "", description: "", duration: "", episode: last + 1, kidsApproved: false });
         } else {
           select(entry.id);
         }
@@ -187,7 +190,7 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
           <label>Título<input data-focusable required maxLength={250} value={draft.title}
             onChange={event => update("title", event.target.value)}/></label>
           <label>Link do vídeo<input data-focusable required type="url" value={draft.video} aria-describedby="shared-video-help"
-            onChange={event => update("video", event.target.value)}/></label>
+            onChange={event => setDraft(previous => ({ ...previous, video: event.target.value, kidsApproved: false }))}/></label>
           <small id="shared-video-help">Use um vídeo do YouTube com incorporação permitida ou um link direto HTTPS, como MP4, WebM ou HLS.</small>
           <label>Link da capa<input data-focusable type="url" value={draft.image}
             placeholder="Opcional para vídeos do YouTube" onChange={event => update("image", event.target.value)}/></label>
@@ -198,6 +201,8 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
             update("description", cleaned);
             report(cleaned === draft.description ? "Nenhum trecho de divulgação encontrado." : "Revise a sinopse e salve para publicar a alteração.");
           }}>Limpar divulgação da sinopse</button>}
+          <label><input data-focusable type="checkbox" checked={draft.kidsApproved}
+            onChange={event => update("kidsApproved", event.target.checked)}/> Aprovar este vídeo para o Kids</label>
           <label>Licença ou autorização<input data-focusable required value={draft.license}
             onChange={event => update("license", event.target.value)}/></label>
           <label>Duração em minutos<input data-focusable type="number" min="0.01" step="any" value={draft.duration}

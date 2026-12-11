@@ -48,7 +48,7 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   const item = {
     id: "shared-one", kind: "Série", title: "Primeiro", genre: "Drama", description: "Teste",
     image: "https://example.org/capa.png", ...videoSource("https://youtu.be/aqz-KE-bpKQ"), license: "Teste",
-    durationMinutes: 7, season: 1, episode: 1, seriesId: "shared-series-test", seriesTitle: "Série curta",
+    durationMinutes: 7, season: 1, episode: 1, seriesId: "shared-series-test", seriesTitle: "Série curta", kidsApproved: true,
   };
   const draft = { version: 1, revision: 0, items: [item] };
   const authorization = "Bearer " + key;
@@ -59,6 +59,7 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   assert.equal((await request("POST", draft)).status, 401);
   assert.equal((await request("GET", null, "Bearer wrong")).status, 401);
   assert.equal((await request("POST", { ...draft, items: [{ ...item, episode: 0 }] }, authorization)).status, 400);
+  assert.equal((await request("POST", { ...draft, items: [{ ...item, kidsApproved: "true" }] }, authorization)).status, 400);
   const saved = await request("POST", draft, authorization);
   assert.equal(saved.status, 200);
   assert.equal(saved.data.revision, 1);
@@ -70,7 +71,7 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
       { ...saved.data.items[0], subtitleLanguages: ["pt-BR"] },
       { ...saved.data.items[0], id: "shared-film", kind: "Filme", stream: "https://example.org/filme.mp4",
         youtubeId: undefined, seriesId: undefined, seriesTitle: undefined, season: undefined, episode: undefined,
-        durationMinutes: undefined, audioLanguages: ["pt-BR"] },
+        durationMinutes: undefined, kidsApproved: undefined, audioLanguages: ["pt-BR"] },
     ],
   }, { ignoreUndefined: false }));
   assert.equal(legacy.items[0].audioLanguages, null);
@@ -81,6 +82,8 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   assert.equal(recovered.data.revision, 1);
   assert.equal(recovered.data.items[0].audioLanguages, undefined);
   assert.deepEqual(recovered.data.items[0].subtitleLanguages, ["pt-BR"]);
+  assert.equal(recovered.data.items[0].kidsApproved, true);
+  assert.equal(recovered.data.items[1].kidsApproved, undefined);
   assert.equal(recovered.data.items[1].youtubeId, undefined);
   assert.equal(recovered.data.items[1].stream, "https://example.org/filme.mp4");
   assert.deepEqual(recovered.data.items[1].audioLanguages, ["pt-BR"]);

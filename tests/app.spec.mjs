@@ -15,6 +15,8 @@ const m3u = [
 ].join("\n");
 const tv = page => page.getByRole("button", { name: "TV ao Vivo", exact: true }).first();
 const nav = (page, name) => page.getByRole("button", { name, exact: true }).first();
+const settingsCategory = (page, name) => page.getByRole("navigation", { name: "Categorias das configurações" })
+  .getByRole("button", { name, exact: true });
 const card = (page, title) => page.locator(".media-card").filter({ hasText: title }).first();
 async function openFilmCatalog(page) {
   await nav(page, "Filmes").click();
@@ -506,6 +508,7 @@ test("lembra a preferência de sequência, pula abertura e recomenda outra séri
 test("valida e exporta edições mantendo os outros itens", async ({page}) => {
   await page.goto("/");
   await nav(page,"Configurações").click();
+  await settingsCategory(page, "Catálogo e acervo").click();
   await page.getByText("Editor de catálogo",{exact:true}).click();
   await page.getByRole("button",{name:"Abrir catálogo"}).click();
   await page.getByLabel("Título",{exact:true}).fill("");
@@ -522,6 +525,7 @@ test("valida e exporta edições mantendo os outros itens", async ({page}) => {
 test("cadastra curta e episódio e impede temporada com episódio duplicado", async ({page}) => {
   await page.goto("/");
   await nav(page,"Configurações").click();
+  await settingsCategory(page, "Catálogo e acervo").click();
   await page.getByText("Editor de catálogo",{exact:true}).click();
   await page.getByRole("button",{name:"Abrir catálogo"}).click();
   const editor = page.locator(".catalog-editor").filter({has:page.getByText("Editor de catálogo",{exact:true})});
@@ -558,6 +562,7 @@ test("confere uma revisão na navegação, aplica e restaura o catálogo", async
   await page.goto("/");
   const editor = page.locator(".catalog-editor").filter({has:page.getByText("Editor de catálogo",{exact:true})});
   await nav(page,"Configurações").click();
+  await settingsCategory(page, "Catálogo e acervo").click();
   await editor.getByText("Editor de catálogo",{exact:true}).click();
   await editor.getByRole("button",{name:"Abrir catálogo"}).click();
   await editor.getByLabel("Título",{exact:true}).fill("Revisão de catálogo");
@@ -570,6 +575,7 @@ test("confere uma revisão na navegação, aplica e restaura o catálogo", async
   await nav(page,"Filmes").click();
   await expect(card(page,"Revisão de catálogo")).toBeVisible();
   await nav(page,"Configurações").click();
+  await settingsCategory(page, "Catálogo e acervo").click();
   await editor.getByText("Editor de catálogo",{exact:true}).click();
   await editor.getByRole("button",{name:"Restaurar catálogo anterior"}).click();
   await nav(page,"Pesquisar").click();
@@ -585,12 +591,14 @@ test("mantém favoritos separados e preserva o perfil principal", async ({ page 
   await page.evaluate(() => localStorage.setItem("velyon-favorites", JSON.stringify(["longa-teste"])));
   await page.reload();
   await nav(page, "Configurações").click();
+  await settingsCategory(page, "Perfis").click();
   await page.getByText("Perfis neste dispositivo", {exact:true}).click();
   await page.getByLabel("Nome do novo perfil").fill("Sala");
-  await page.getByRole("button", {name:"Criar perfil"}).click();
+  await page.getByRole("button", {name:"Criar perfil",exact:true}).click();
   await nav(page, "Favoritos").click();
   await expect(card(page, "Aventura de Teste")).toHaveCount(0);
   await nav(page, "Configurações").click();
+  await settingsCategory(page, "Perfis").click();
   await page.getByText("Perfis neste dispositivo", {exact:true}).click();
   await expect(page.getByRole("combobox",{name:"Perfil ativo",exact:true}).locator("option:checked")).toHaveText("Sala");
   await page.getByRole("combobox",{name:"Perfil ativo",exact:true}).selectOption("default");
@@ -606,7 +614,8 @@ test("transfere favoritos e retomada para outro aparelho pelo arquivo de perfil"
   });
   await page.goto("/");
   await nav(page,"Configurações").click();
-  await page.getByText("Perfis neste dispositivo",{exact:true}).click();
+  await settingsCategory(page, "Perfis").click();
+  await page.getByText("Backup do perfil ativo",{exact:true}).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button",{name:"Exportar perfil ativo"}).click();
   const file = await download;
@@ -616,7 +625,8 @@ test("transfere favoritos e retomada para outro aparelho pelo arquivo de perfil"
     await other.route("**/catalog.json",route=>route.fulfill({json:{version:1,items:directFixtures}}));
     await other.goto("/");
     await nav(other,"Configurações").click();
-    await other.getByText("Perfis neste dispositivo",{exact:true}).click();
+    await settingsCategory(other, "Perfis").click();
+    await other.getByText("Backup do perfil ativo",{exact:true}).click();
     other.once("dialog",confirm=>confirm.accept());
     await other.getByLabel("Importar dados para o perfil ativo").setInputFiles({
       name:"perfil.json", mimeType:"application/json", buffer:payload,
@@ -625,4 +635,338 @@ test("transfere favoritos e retomada para outro aparelho pelo arquivo de perfil"
     await nav(other,"Favoritos").click();
     await expect(card(other,"Aventura de Teste")).toBeVisible();
   } finally { await other.close(); }
+});
+
+test("Kids restringe catálogo, busca e episódios aos vídeos aprovados e exige PIN para sair", async ({ page }) => {
+  const episodes = ["História da amizade", "Episódio fora do Kids", "História da paciência"].map((title, index) => ({
+    ...directTitle, id: "shared-kids-" + index, kind: "Série", seriesId: "shared-series-kids-fixture",
+    seriesTitle: "Histórias de teste", title, genre: "Histórias", season: 1, episode: index + 1, kidsApproved: index !== 1,
+  }));
+  const youtube = {
+    ...directTitle, stream: undefined, id: "shared-kids-musical", kind: "Filme", title: "Musical de teste",
+    genre: "Músicas", youtubeId: "aqz-KE-bpKQ", kidsApproved: true,
+  };
+  await page.route("**/api/catalog-shared", route => route.fulfill({
+    json: { version: 1, revision: 1, items: [...episodes, youtube] },
+  }));
+
+  await page.goto("/");
+  await nav(page, "Pesquisar").click();
+  await page.getByLabel("Pesquisar no catálogo").fill("Aventura de Teste");
+  await card(page, "Aventura de Teste").click();
+  await dialog(page).getByRole("button", { name: "Aprovar para o Kids neste dispositivo" }).click();
+  await dialog(page).getByRole("button", { name: "Fechar", exact: true }).click();
+
+  const settings = async () => {
+    await nav(page, "Configurações").click();
+    await settingsCategory(page, "Velyon Kids").click();
+  };
+  await settings();
+  await page.getByLabel("PIN para sair do Kids").fill("2580");
+  await page.getByRole("button", { name: "Criar perfil Kids" }).click();
+  await expect(page.getByText("Perfil Kids criado.")).toBeVisible();
+  await nav(page, "Kids").click();
+
+  const kids = page.getByRole("heading", { name: "Velyon Kids" });
+  await expect(kids).toBeVisible();
+  await expect(card(page, "Aventura de Teste")).toBeVisible();
+  await expect(card(page, "Musical de teste")).toHaveCount(0);
+  await expect(tv(page)).toHaveCount(0);
+  await expect(nav(page, "Configurações")).toHaveCount(0);
+  await card(page, "Histórias de teste").click();
+  await expect(dialog(page).getByRole("button", { name: /E1.*História da amizade/ })).toBeVisible();
+  await expect(dialog(page).getByRole("button", { name: /E3.*História da paciência/ })).toBeVisible();
+  await expect(dialog(page).getByText("Episódio fora do Kids")).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Mais informações" }).click();
+  await expect(dialog(page).getByRole("link", { name: "Fonte original" })).toHaveCount(0);
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  await expect(player(page)).toBeVisible();
+  await media(page).evaluate(video => video.dispatchEvent(new Event("ended")));
+  await expect(player(page).locator("header")).toContainText("História da amizade");
+  await player(page).getByRole("button", { name: "Voltar" }).click();
+  await nav(page, "Pesquisar").click();
+  await page.getByLabel("Pesquisar no catálogo").fill("episodio fora do kids");
+  await expect(page.getByRole("status")).toHaveText("0 resultados");
+
+  await page.reload();
+  await expect(kids).toBeVisible();
+  await page.getByRole("button", { name: "Trocar perfil Kids" }).click();
+  await expect(page.getByRole("button", { name: "Usar perfil Principal" })).toHaveCount(0);
+  await page.getByLabel("PIN do responsável").fill("0000");
+  await page.getByRole("button", { name: "Confirmar saída" }).click();
+  await expect(page.getByRole("alert")).toHaveText("PIN incorreto.");
+  await page.getByLabel("PIN do responsável").fill("2580");
+  await page.getByRole("button", { name: "Confirmar saída" }).click();
+  await expect(page.getByRole("heading", { name: "Quem vai assistir?" })).toBeVisible();
+  await page.getByRole("button", { name: "Usar perfil Principal" }).click();
+  await expect(nav(page, "Configurações")).toBeVisible();
+
+  await settings();
+  await page.getByLabel("Permitir vídeos aprovados do YouTube no Kids").check();
+  await nav(page, "Kids").click();
+  await card(page, "Musical de teste").click();
+  await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
+  const frame = player(page).locator("iframe");
+  await expect(frame).toHaveAttribute("src", /[?&]rel=0/);
+  await expect(frame).toHaveAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
+});
+
+test.describe("Kids no celular", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("permite entrar no Kids pelo menu e acessar a saída na barra inferior", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Abrir menu" }).click();
+    await nav(page, "Configurações").click();
+    await settingsCategory(page, "Velyon Kids").click();
+    await page.getByLabel("PIN para sair do Kids").fill("2468");
+    await page.getByRole("button", { name: "Criar perfil Kids" }).click();
+    await expect(page.getByText("Perfil Kids criado.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Abrir menu" }).click();
+    await nav(page, "Kids").click();
+    await expect(page.getByRole("heading", { name: "Velyon Kids" })).toBeVisible();
+    const bottom = page.getByRole("navigation", { name: "Navegação principal" });
+    await expect(bottom.getByRole("button", { name: "TV", exact: true })).toHaveCount(0);
+    await bottom.getByRole("button", { name: "Sair do Kids" }).click();
+    await page.getByLabel("PIN do responsável").fill("2468");
+    await page.getByRole("button", { name: "Confirmar saída" }).click();
+    await page.getByRole("button", { name: "Usar perfil Principal" }).click();
+    await expect(bottom.getByRole("button", { name: "TV", exact: true })).toBeVisible();
+  });
+});
+
+test("explora o destaque e avança pelas fileiras da tela inicial", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const spotlight = page.getByRole("region", { name: "Destaques", exact: true });
+  const title = spotlight.getByRole("heading");
+  const initial = await title.textContent();
+  await spotlight.getByRole("button", { name: "Próximo destaque" }).click();
+  await expect(title).not.toHaveText(initial);
+  await expect(spotlight.getByRole("button", { pressed: true })).toHaveCount(1);
+  await spotlight.getByRole("button", { name: "Destaque anterior" }).click();
+  await expect(title).toHaveText(initial);
+
+  const regional = page.getByRole("region", { name: "Ao vivo no RS", exact: true });
+  const rail = regional.locator(".media-grid");
+  const previous = regional.getByRole("button", { name: "Voltar em Ao vivo no RS" });
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
+  await regional.getByRole("button", { name: "Avançar em Ao vivo no RS" }).click();
+  await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await previous.click();
+  await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBe(0);
+
+  await page.getByRole("button", { name: "Abrir pesquisa" }).click();
+  await expect(page.getByRole("heading", { name: "Pesquisar", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Pesquisar no catálogo")).toBeFocused();
+});
+
+test("Smart TV mantém o foco visível e navega pelo controle direcional", async ({ page }) => {
+  await page.addInitScript(() => { window.tizen = {}; });
+  await page.goto("/");
+  const sidebar = page.getByRole("navigation", { name: "Menu do Velyon" });
+  await expect(sidebar.getByRole("button", { name: "Início" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const live = sidebar.getByRole("button", { name: "TV ao Vivo" });
+  await expect(live).toBeFocused();
+  await expect(live).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "TV ao Vivo" })).toBeVisible();
+});
+
+test("carrossel avança com o ponteiro sobre o destaque e permite pausar e retomar", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto("/");
+  const spotlight = page.getByRole("region", { name: "Destaques" });
+  const title = spotlight.getByRole("heading");
+  const initial = await title.textContent();
+  await spotlight.hover();
+  await page.clock.runFor(8100);
+  await expect(title).not.toHaveText(initial);
+  await spotlight.getByRole("button", { name: "Pausar destaques" }).click();
+  const paused = await title.textContent();
+  await page.clock.runFor(16_000);
+  await expect(title).toHaveText(paused);
+
+  await spotlight.getByRole("button", { name: "Iniciar rotação dos destaques" }).click();
+  await page.clock.runFor(8100);
+  await expect(title).not.toHaveText(paused);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("velyon-spotlight")))).toEqual({ mode: "on", seconds: 8 });
+});
+
+test("configurações separam opções e guardam a velocidade do carrossel", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.goto("/");
+  const title = page.getByRole("region", { name: "Destaques" }).getByRole("heading");
+  const initial = await title.textContent();
+  await page.clock.runFor(9000);
+  await expect(title).toHaveText(initial);
+  await nav(page, "Configurações").click();
+  await expect(settingsCategory(page, "Reprodução e início")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Painel administrativo do catálogo", { exact: true })).toBeHidden();
+  await page.getByLabel("Rotação dos destaques").selectOption("on");
+  await page.getByLabel("Tempo por destaque").selectOption("5");
+  await settingsCategory(page, "Catálogo e acervo").click();
+  await expect(page.getByText("Painel administrativo do catálogo", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Rotação dos destaques")).toBeHidden();
+
+  await page.reload();
+  const restored = await title.textContent();
+  await page.clock.runFor(5100);
+  await expect(title).not.toHaveText(restored);
+  await nav(page, "Configurações").click();
+  await expect(page.getByLabel("Tempo por destaque")).toHaveValue("5");
+  await page.getByLabel("Rotação dos destaques").selectOption("off");
+  await expect(page.getByLabel("Tempo por destaque")).toBeDisabled();
+});
+
+test("seletor permite criar, trocar e personalizar perfis sem perder favoritos", async ({ page, context }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("velyon-favorites", JSON.stringify(["longa-teste"])));
+  await page.reload();
+  await page.getByRole("button", { name: "Trocar perfil", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Quem vai assistir?" })).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar perfil" }).click();
+  await page.getByLabel("Nome do perfil").fill("Sala");
+  await page.getByRole("group", { name: "Categorias de avatar" }).getByRole("button", { name: "Ícones" }).click();
+  await page.getByRole("button", { name: "Avatar oceano" }).click();
+  await page.getByRole("button", { name: "Salvar perfil" }).click();
+  await page.getByRole("button", { name: "Usar perfil Sala" }).click();
+  await nav(page, "Favoritos").click();
+  await expect(card(page, "Aventura de Teste")).toHaveCount(0);
+
+  const nextTab = await context.newPage();
+  try {
+    await nextTab.route("**/catalog.json", route => route.fulfill({ json: { version: 1, items: directFixtures } }));
+    await nextTab.goto("/");
+    await expect(nextTab.getByRole("heading", { name: "Quem vai assistir?" })).toBeVisible();
+    await nextTab.getByRole("button", { name: "Gerenciar perfis" }).click();
+    await nextTab.getByRole("button", { name: "Editar perfil Principal" }).click();
+    await nextTab.getByLabel("Nome do perfil").fill("Robert");
+    await nextTab.getByRole("group", { name: "Categorias de avatar" }).getByRole("button", { name: "Ícones" }).click();
+    await nextTab.getByRole("button", { name: "Avatar coral" }).click();
+    await nextTab.getByRole("button", { name: "Salvar perfil" }).click();
+    await nextTab.getByRole("button", { name: "Concluir" }).click();
+    const renamed = nextTab.getByRole("button", { name: "Usar perfil Robert" });
+    await expect(renamed.locator(".profile-avatar")).toHaveAttribute("data-color", "coral");
+    await renamed.click();
+    await nav(nextTab, "Favoritos").click();
+    await expect(card(nextTab, "Aventura de Teste")).toBeVisible();
+  } finally { await nextTab.close(); }
+});
+
+test("abre o seletor em uma nova sessão de TV e aceita as setas do controle", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.tizen = {};
+    localStorage.setItem("velyon-profiles", JSON.stringify([
+      { id: "a0a00000-0000-4000-8000-000000000001", name: "Sala" },
+    ]));
+  });
+  await page.goto("/");
+  const principal = page.getByRole("button", { name: "Usar perfil Principal" });
+  const sala = page.getByRole("button", { name: "Usar perfil Sala" });
+  await expect(principal).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(sala).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Trocar perfil", exact: true })).toHaveAttribute("title", "Perfil ativo: Sala");
+});
+
+const portraitPixel = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+test("escolhe um retrato por categoria e mantém o personagem após recarregar", async ({ page }) => {
+  await page.route("https://cdn.mos.cms.futurecdn.net/**", route => route.fulfill({ contentType: "image/gif", body: portraitPixel }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Trocar perfil", exact: true }).click();
+  await page.getByRole("button", { name: "Gerenciar perfis" }).click();
+  await page.getByRole("button", { name: "Editar perfil Principal" }).click();
+  const categories = page.getByRole("group", { name: "Categorias de avatar" });
+  await categories.getByRole("button", { name: "Filmes" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de Hermione Granger" })).toBeVisible();
+  await categories.getByRole("button", { name: "Séries" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de Eleven" })).toBeVisible();
+  await categories.getByRole("button", { name: "Doramas" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de Yoon Se-ri" })).toBeVisible();
+  await categories.getByRole("button", { name: "Desenhos" }).click();
+  await expect(page.getByRole("button", { name: "Avatar de Pica-Pau" })).toBeVisible();
+  await categories.getByRole("button", { name: "Animes" }).click();
+  await page.getByLabel("Buscar por personagem ou obra").fill("pokemon");
+  await expect(page.getByRole("button", { name: "Avatar de Naruto Uzumaki" })).toHaveCount(0);
+  const pikachu = page.getByRole("button", { name: "Avatar de Pikachu" });
+  await pikachu.click();
+  await expect(pikachu).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Salvar perfil" }).click();
+  await page.getByRole("button", { name: "Voltar ao Velyon" }).click();
+  await page.reload();
+  const portrait = page.locator('.profile-chip [data-character="pikachu"] img');
+  await expect(portrait).toHaveAttribute("src", /8Zjs76TVWDbfNVaWSCz3AV\.jpg$/);
+  await expect.poll(() => portrait.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+});
+
+test("Kids oferece personagens infantis e desconsidera escolhas antigas de capas", async ({ page }) => {
+  await page.route("https://img.icons8.com/**", route => route.fulfill({ contentType: "image/gif", body: portraitPixel }));
+  const kidId = "12345678-1234-1234-1234-123456789abc";
+  await page.addInitScript(id => {
+    sessionStorage.setItem("velyon-profile-chosen", "1");
+    if (!localStorage.getItem("velyon-profiles")) {
+      localStorage.setItem("velyon-main-profile", JSON.stringify({ name: "Principal", avatar: { mediaId: "old-cover" } }));
+      localStorage.setItem("velyon-profiles", JSON.stringify([{ id, name: "Kids", kids: true, avatar: { characterId: "eleven" } }]));
+    }
+  }, kidId);
+  await page.goto("/");
+  await expect(page.locator(".profile-chip img")).toHaveCount(0);
+  await page.getByRole("button", { name: "Trocar perfil", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Usar perfil Kids" }).locator("img")).toHaveCount(0);
+  await page.getByRole("button", { name: "Gerenciar perfis" }).click();
+  await page.getByRole("button", { name: "Editar perfil Kids" }).click();
+  const categories = page.getByRole("group", { name: "Categorias de avatar" });
+  await expect(categories.getByRole("button", { name: "Séries", exact: true })).toHaveCount(0);
+  await categories.getByRole("button", { name: "Desenhos" }).click();
+  await page.getByRole("button", { name: "Avatar de Pica-Pau" }).click();
+  await page.getByRole("button", { name: "Salvar perfil" }).click();
+  await page.getByRole("button", { name: "Concluir" }).click();
+  await page.getByRole("button", { name: "Usar perfil Kids" }).click();
+  await expect(page.locator('.profile-chip [data-character="pica-pau"] img')).toBeVisible();
+});
+
+test("carrossel usa arte própria em Full HD e mantém a miniatura no catálogo", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://m.media-amazon.com/images/S/pv-target-images/**", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="100%" height="100%" fill="navy"/></svg>',
+  }));
+  await page.route("https://i.ytimg.com/vi/zj3f0uvaLEU/hqdefault.jpg", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>',
+  }));
+  await page.goto("/");
+  const spotlight = page.getByRole("region", { name: "Destaques" });
+  await spotlight.getByRole("button", { name: "Destacar Três Espiãs Demais: O Filme" }).click();
+  const image = spotlight.locator(".hero-art img");
+  await expect(image).toHaveAttribute("src", /media-amazon\.com/);
+  await expect(image).toBeVisible();
+  expect(await image.evaluate(element => [element.naturalWidth, element.naturalHeight])).toEqual([1920, 1080]);
+  await expect(card(page, "Três Espiãs Demais: O Filme").locator("img")).toHaveAttribute("src", /zj3f0uvaLEU\/hqdefault\.jpg$/);
+});
+
+test("carrossel volta à capa quando a arte falha e a versão maior é só um placeholder", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://m.media-amazon.com/images/S/pv-target-images/**", route => route.abort());
+  await page.route("https://i.ytimg.com/vi/zj3f0uvaLEU/maxresdefault.jpg", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"/>',
+  }));
+  await page.route("https://i.ytimg.com/vi/zj3f0uvaLEU/hqdefault.jpg", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>',
+  }));
+  await page.goto("/");
+  const spotlight = page.getByRole("region", { name: "Destaques" });
+  await spotlight.getByRole("button", { name: "Destacar Três Espiãs Demais: O Filme" }).click();
+  const image = spotlight.locator(".hero-art img");
+  await expect(image).toHaveAttribute("src", /zj3f0uvaLEU\/hqdefault\.jpg$/);
+  await expect(image).toBeVisible();
 });

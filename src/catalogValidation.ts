@@ -58,7 +58,8 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
         [item.season, item.episode].some(n => n !== undefined && (!Number.isInteger(n) || n < 1)) ||
         [item.seriesId, item.seriesTitle, item.epgId, item.rating].some(value => value !== undefined && !text(value)) ||
         (item.demo !== undefined && typeof item.demo !== "boolean") ||
-        (item.silent !== undefined && typeof item.silent !== "boolean")) {
+        (item.silent !== undefined && typeof item.silent !== "boolean") ||
+        (item.kidsApproved !== undefined && typeof item.kidsApproved !== "boolean")) {
       throw new Error("Metadados inválidos em " + item.id);
     }
     if (item.intro !== undefined && (!item.seriesId || !item.intro || !Number.isFinite(item.intro.start) ||

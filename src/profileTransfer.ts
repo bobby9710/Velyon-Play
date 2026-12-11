@@ -1,6 +1,7 @@
 import { profileKey } from "./profiles";
+import { parseSpotlightSettings, spotlightKey } from "./spotlightSettings";
 
-const fixed = new Set(["velyon-favorites","velyon-history","velyon-auto-advance","velyon-track-audio","velyon-track-subtitle"]);
+const fixed = new Set(["velyon-favorites","velyon-history","velyon-auto-advance","velyon-track-audio","velyon-track-subtitle",spotlightKey]);
 const progressPrefix = "velyon-progress-";
 const keyAllowed = (key: string) => fixed.has(key) || key.startsWith(progressPrefix);
 
@@ -29,6 +30,7 @@ export function importProfile(raw: string) {
     if (!keyAllowed(key) || key.length > 400 || typeof value !== "string" || value.length > 20000) {
       throw new Error("Arquivo de perfil inválido.");
     }
+    if (key === spotlightKey) parseSpotlightSettings(value);
     if (key.startsWith(progressPrefix) && (!Number.isFinite(Number(value)) || Number(value) < 0)) {
       throw new Error("Posição de vídeo inválida.");
     }

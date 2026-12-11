@@ -50,7 +50,11 @@ def main(apk):
     tap(find_label("Abrir menu"))
     tap(find_label("TV ao Vivo"))
     find_label("Guia de programação (EPG)")
-    print("APK instalado, interface aberta e guia acessível. Launcher de TV confirmado.", flush=True)
+    tap(find_label("Abrir menu"))
+    tap(find_label("Configurações"))
+    tap(find_label("Diagnóstico"))
+    find_label("Buscar atualizações")
+    print("APK instalado, interface aberta, atualizador e guia acessíveis. Launcher de TV confirmado.", flush=True)
 
 
 if __name__ == "__main__":

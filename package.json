@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "drive": "npm run build && node --env-file-if-exists=.env.drive scripts/drive-server.mjs",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/android-update-manifest.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "android:init": "cap add android",
     "android:sync": "npm run build && python3 scripts/configure-android.py && cap sync android",

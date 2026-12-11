@@ -17,6 +17,8 @@ test("publishes a short episode and shows it in a separate viewer session", asyn
   await mockCatalog(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
   await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
   await page.getByLabel("Chave de administração").fill(key);
   await page.getByRole("button", { name: "Abrir painel" }).click();
@@ -26,9 +28,12 @@ test("publishes a short episode and shows it in a separate viewer session", asyn
   await page.getByLabel("Link do vídeo").fill("https://youtu.be/aqz-KE-bpKQ");
   await page.getByLabel("Licença ou autorização").fill("Teste");
   await page.getByLabel("Duração em minutos").fill("7");
+  await page.getByLabel("Aprovar este vídeo para o Kids").check();
   await page.getByRole("button", { name: "Salvar e cadastrar próximo episódio" }).click();
   await expect(page.getByText("Salvo e publicado no Velyon.")).toBeVisible();
   await expect(page.getByLabel("Número do episódio")).toHaveValue("2");
+  expect(catalog.items[0].kidsApproved).toBe(true);
+  await expect(page.getByLabel("Aprovar este vídeo para o Kids")).not.toBeChecked();
   expect(catalog.items[0].image).toBe("https://i.ytimg.com/vi/aqz-KE-bpKQ/hqdefault.jpg");
 
   const viewer = await browser.newPage();
@@ -61,6 +66,8 @@ test("reviews and publishes several links as one series", async ({ page }) => {
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
   await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
@@ -69,9 +76,11 @@ test("reviews and publishes several links as one series", async ({ page }) => {
   await page.getByRole("button", { name: "Analisar links" }).click();
   await expect(page.getByText("Itens selecionados · 2 de 2 | Obras agrupadas · 1")).toBeVisible();
   await page.getByLabel("Licença ou autorização do lote").fill("Teste");
+  await page.getByLabel("Aprovar para o Kids os vídeos publicados neste lote").check();
   await page.getByRole("button", { name: "Publicar selecionados" }).click();
   await expect(page.getByText("2 itens publicados.")).toBeVisible();
   expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
+  expect(catalog.items.every(item => item.kidsApproved)).toBe(true);
   expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
 });
 
@@ -102,6 +111,8 @@ test("continues importing a playlist after publishing a page", async ({ page }) 
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
   await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
@@ -149,6 +160,8 @@ test("moves a published movie into its series without changing its ID", async ({
   }] } }));
   await page.goto("/");
   await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
   await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
@@ -193,6 +206,8 @@ test("imports all 195 videos from a playlist as one animated series", async ({ p
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Categorias das configurações" })
+    .getByRole("button", { name: "Catálogo e acervo" }).click();
   await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();

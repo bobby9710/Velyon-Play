@@ -42,14 +42,19 @@ for folder in res.glob("drawable*"):
 # Native Media3 player and Capacitor bridge.
 java=Path("android/app/src/main/java/com/velyon/play")
 java.mkdir(parents=True,exist_ok=True)
-for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java"]:
+for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java","VelyonUpdatesPlugin.java"]:
     shutil.copy(Path("assets/android")/name,java/name)
 (java/"MainActivity.java").write_text("""package com.velyon.play;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.ServerPath;
+import java.io.File;
 public class MainActivity extends BridgeActivity {
  @Override public void onCreate(Bundle savedInstanceState){
   registerPlugin(VelyonPlayerPlugin.class);
+  registerPlugin(VelyonUpdatesPlugin.class);
+  File active = VelyonUpdatesPlugin.activeBundle(this);
+  if (active != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, active.getAbsolutePath()));
   super.onCreate(savedInstanceState);
  }
 }

@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { api, createGoogleDrive, parseFolders } from "../scripts/google-drive.mjs";
+import { api, catalogEntry, createGoogleDrive, parseFolders } from "../scripts/google-drive.mjs";
+import { openTerabox, scanTerabox, teraboxEnabled } from "../scripts/terabox.mjs";
 
 let client;
 let indexed;
@@ -13,16 +14,34 @@ function matches(value, expected) {
     timingSafeEqual(Buffer.from(value), Buffer.from(expected));
 }
 
-async function getIndex() {
-  if (indexed && Date.now() < expires) return indexed;
+async function getIndex(drive, force) {
+  if (!force && indexed && Date.now() < expires) return indexed;
   indexing ??= (async () => {
-    client ??= createGoogleDrive(JSON.parse(process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON), { allowShortcuts: false });
     const results = new Map();
-    const folders = parseFolders(process.env.VELYON_DRIVE_FOLDERS);
-    if (!folders.length) throw new Error("Acervo sem pastas");
-    for (const folder of folders) await client.scan(folder, new Set(), results);
-    indexed = new Map([...results].filter(([, {file}]) => /\.(mp4|webm)$/i.test(file.name)));
-    expires = Date.now() + 60_000;
+    const failures = [];
+    if (drive) {
+      const files = new Map();
+      try {
+        client ??= createGoogleDrive(JSON.parse(drive.credentials), { allowShortcuts: false });
+        for (const folder of drive.folders) await client.scan(folder, new Set(), files);
+        for (const [id, entry] of files) results.set(id, entry);
+      } catch {
+        failures.push("Google Drive");
+      }
+    }
+    if (teraboxEnabled) {
+      const files = new Map();
+      try {
+        await scanTerabox(files, catalogEntry);
+        for (const [id, entry] of files) results.set(id, entry);
+      } catch {
+        failures.push("TeraBox");
+      }
+    }
+    const warning = failures.length ? "Falha ao consultar " + failures.join(" e ") + ". Confira a autorização e a pasta." : undefined;
+    indexed = { files: new Map([...results].filter(([, {file}]) => /\.(mp4|webm)$/i.test(file.name))), warning,
+      unavailable: failures.length === Number(!!drive) + Number(teraboxEnabled) };
+    expires = Date.now() + (warning ? 5000 : 60_000);
     return indexed;
   })().finally(() => { indexing = undefined; });
   return indexing;
@@ -40,18 +59,28 @@ export default async function handler(req, res) {
     else if (code.length < 32) issues.push("VELYON_DRIVE_ACCESS_CODE precisa ter pelo menos 32 caracteres");
   }
   const credentials = process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON;
-  if (!credentials?.trim()) issues.push("VELYON_DRIVE_SERVICE_ACCOUNT_JSON ausente");
+  const driveIssues = [];
+  if (!credentials?.trim()) driveIssues.push("VELYON_DRIVE_SERVICE_ACCOUNT_JSON ausente");
   else {
     try {
       const value = JSON.parse(credentials);
       if (typeof value?.client_email !== "string" || !value.client_email.includes("@") ||
         typeof value.private_key !== "string" || !value.private_key.includes("-----BEGIN PRIVATE KEY-----")) throw new Error();
-    } catch { issues.push("VELYON_DRIVE_SERVICE_ACCOUNT_JSON inválido"); }
+    } catch { driveIssues.push("VELYON_DRIVE_SERVICE_ACCOUNT_JSON inválido"); }
   }
+  let folders;
   try {
-    if (!parseFolders(process.env.VELYON_DRIVE_FOLDERS).length) issues.push("VELYON_DRIVE_FOLDERS ausente");
-  } catch { issues.push("VELYON_DRIVE_FOLDERS precisa conter links ou IDs de pasta válidos"); }
-  const configured = issues.length === 0;
+    folders = parseFolders(process.env.VELYON_DRIVE_FOLDERS);
+    if (!folders.length) driveIssues.push("VELYON_DRIVE_FOLDERS ausente");
+  } catch { driveIssues.push("VELYON_DRIVE_FOLDERS precisa conter links ou IDs de pasta válidos"); }
+  const drive = driveIssues.length ? null : { credentials, folders };
+  const configured = issues.length === 0 && !!(drive || teraboxEnabled);
+  const teraboxIssues = [];
+  if (!teraboxEnabled && (process.env.VELYON_TERABOX_TOKEN || process.env.VELYON_TERABOX_FOLDER)) {
+    if (!process.env.VELYON_TERABOX_TOKEN?.trim()) teraboxIssues.push("VELYON_TERABOX_TOKEN ausente");
+    if (!process.env.VELYON_TERABOX_FOLDER?.trim().startsWith("/")) teraboxIssues.push("VELYON_TERABOX_FOLDER precisa começar com /");
+  }
+  if (!drive && !teraboxEnabled) issues.push(...(teraboxIssues.length ? teraboxIssues : driveIssues));
   if (req.headers["sec-fetch-site"] === "cross-site") return res.status(403).end();
   const query = new URL(req.url, "https://localhost").searchParams;
   if (req.method === "GET" && query.get("status") === "1") return res.json({ configured, issues, publicAccess });
@@ -80,11 +109,12 @@ export default async function handler(req, res) {
 
   const id = query.get("id");
   try {
-    const files = await getIndex();
+    const { files, warning, unavailable } = await getIndex(drive, id === null && query.has("refresh"));
+    if (unavailable) return res.status(502).json({ error: warning });
     if (id === null) return res.json({ items: [...files.values()].map(({ file, entry }) => ({
       ...entry, cloudDrive: true,
       image: file.thumbnailLink ? "/api/acervo?thumbnail=1&id=" + encodeURIComponent(file.id) : entry.image,
-    })) });
+    })), warning: [warning, ...teraboxIssues].filter(Boolean).join(" ") || undefined });
     const file = files.get(id)?.file;
     if (!file) return res.status(404).end();
     if (query.get("thumbnail") === "1") {
@@ -108,10 +138,13 @@ export default async function handler(req, res) {
     if (range && !/^bytes=(?:\d{1,16}-\d{0,16}|-\d{1,16})$/.test(range)) return res.status(416).end();
     const stop = new AbortController();
     res.once("close", () => stop.abort());
-    const upstream = await client.drive(api + "/" + file.id + "?alt=media&supportsAllDrives=true", {
+    const upstream = file.teraboxId ? await openTerabox(file, range, stop.signal) :
+      await client.drive(api + "/" + file.id + "?alt=media&supportsAllDrives=true", {
       range, keys: [{id:file.id, key:file.resourceKey}], signal: stop.signal,
     });
-    if ((!upstream.ok || !upstream.body) || (range && upstream.status !== 206)) {
+    const contentType = upstream.headers.get("content-type") ?? "";
+    if (!upstream.ok || !upstream.body || /(?:text\/html|application\/json)/i.test(contentType) ||
+        (range && upstream.status !== 206)) {
       await upstream.body?.cancel();
       return res.status(upstream.status === 416 ? 416 : 502).end();
     }

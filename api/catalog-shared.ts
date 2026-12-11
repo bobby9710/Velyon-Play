@@ -16,7 +16,7 @@ const empty: SharedCatalog = { version: 1, revision: 0, items: [] };
 
 const optionalStoredFields = new Set([
   "stream", "youtubeId", "durationMinutes", "seriesId", "seriesTitle",
-  "season", "episode", "audioLanguages", "subtitleLanguages",
+  "season", "episode", "audioLanguages", "subtitleLanguages", "kidsApproved",
 ]);
 
 function readStoredCatalog(stored: SharedCatalog): SharedCatalog {

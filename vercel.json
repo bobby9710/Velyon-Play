@@ -6,8 +6,16 @@
   },
   "headers": [
     {
+      "source": "/android-update.json",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    },
+    {
       "source": "/catalog.json",
       "headers": [
+    {
+      "source": "/android-update.json",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    },
         {
           "key": "Access-Control-Allow-Origin",
           "value": "*"
@@ -21,6 +29,10 @@
     {
       "source": "/catalog-mirrors.json",
       "headers": [
+    {
+      "source": "/android-update.json",
+      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+    },
         {
           "key": "Access-Control-Allow-Origin",
           "value": "*"
