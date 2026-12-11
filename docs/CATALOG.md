@@ -61,6 +61,8 @@ VELYON_TERABOX_FOLDER="/CAMINHO_DA_PASTA_DO_APLICATIVO"
 
 Quando o token expirar, renove-o na plataforma e substitua o valor local. É possível configurar os dois provedores no mesmo arquivo.
 
+Na prévia da Vercel, use as mesmas duas variáveis no ambiente **Preview** e faça um redeploy. Comece pela pasta de teste autorizada com um MP4. O acervo na Vercel lista MP4 e WebM e usa a autorização de acervo já configurada. Quando `VELYON_DRIVE_PUBLIC=1`, os vídeos do TeraBox também ficam acessíveis aos visitantes daquela implantação. O token fica no servidor. Use **Configurações → Atualizar acervo** para buscar novos arquivos.
+
 ### Abrir o acervo
 
 Na primeira execução, rode `npm ci`. Depois rode `npm run drive` e abra [http://127.0.0.1:4180](http://127.0.0.1:4180). Mantenha o terminal aberto enquanto usa o app. A integração funciona nesta instância local do Velyon no navegador. Novos uploads aparecem ao reabrir a página ou usar **Configurações → Atualizar acervo**. Organize séries em pastas e use nomes como `Minha Série S01E02 - Título.mkv`. A duração e o idioma podem depender dos metadados disponíveis.

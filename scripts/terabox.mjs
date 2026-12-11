@@ -1,5 +1,5 @@
-const accessToken = process.env.VELYON_TERABOX_TOKEN;
-const root = process.env.VELYON_TERABOX_FOLDER;
+const accessToken = process.env.VELYON_TERABOX_TOKEN?.trim();
+const root = process.env.VELYON_TERABOX_FOLDER?.trim();
 export const teraboxEnabled = !!(accessToken && root?.startsWith("/"));
 const official = url => url.protocol === "https:" && !url.username && !url.password && !url.port &&
   /^(?:[a-z0-9-]+\.)*terabox\.(?:com|app)$/.test(url.hostname);
