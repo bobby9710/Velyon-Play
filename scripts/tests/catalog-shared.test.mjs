@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MongoServerError } from "mongodb";
+import { BSON, MongoServerError } from "mongodb";
 import defaultHandler, { createHandler } from "../../api/catalog-shared.ts";
 import { videoSource } from "../../src/sharedCatalog.ts";
 
@@ -18,15 +18,17 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   const collection = new Map();
   const handler = createHandler(() => ({
     findOne: async ({ _id }) => collection.get(_id) ?? null,
-    updateOne: async ({ _id, revision }, { $set }, { upsert }) => {
+    updateOne: async ({ _id, revision }, { $set }, { upsert, ignoreUndefined }) => {
+      assert.equal(ignoreUndefined, true);
+      const persisted = BSON.deserialize(BSON.serialize($set, { ignoreUndefined }));
       const previous = collection.get(_id);
       if (previous?.revision === revision) {
-        collection.set(_id, $set);
+        collection.set(_id, persisted);
         return { matchedCount: 1 };
       }
       if (upsert && previous) throw new MongoServerError({ message: "Duplicate key", code: 11000 });
       if (!upsert) return { matchedCount: 0 };
-      collection.set(_id, $set);
+      collection.set(_id, persisted);
       return { upsertedCount: 1 };
     },
   }));
@@ -61,8 +63,35 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   assert.equal(saved.status, 200);
   assert.equal(saved.data.revision, 1);
   assert.equal((await request("GET")).data.items[0].seriesTitle, "Série curta");
+  const [storedId, stored] = collection.entries().next().value;
+  assert.equal(Object.hasOwn(stored.items[0], "audioLanguages"), false);
+  const legacy = BSON.deserialize(BSON.serialize({
+    ...stored, items: [
+      { ...saved.data.items[0], subtitleLanguages: ["pt-BR"] },
+      { ...saved.data.items[0], id: "shared-film", kind: "Filme", stream: "https://example.org/filme.mp4",
+        youtubeId: undefined, seriesId: undefined, seriesTitle: undefined, season: undefined, episode: undefined,
+        durationMinutes: undefined, audioLanguages: ["pt-BR"] },
+    ],
+  }, { ignoreUndefined: false }));
+  assert.equal(legacy.items[0].audioLanguages, null);
+  assert.equal(legacy.items[1].youtubeId, null);
+  collection.set(storedId, legacy);
+  const recovered = await request("GET", null, authorization);
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.data.revision, 1);
+  assert.equal(recovered.data.items[0].audioLanguages, undefined);
+  assert.deepEqual(recovered.data.items[0].subtitleLanguages, ["pt-BR"]);
+  assert.equal(recovered.data.items[1].youtubeId, undefined);
+  assert.equal(recovered.data.items[1].stream, "https://example.org/filme.mp4");
+  assert.deepEqual(recovered.data.items[1].audioLanguages, ["pt-BR"]);
+  assert.deepEqual((await request("GET")).data, recovered.data);
+  assert.equal(collection.get(storedId), legacy);
   assert.equal((await request("POST", draft, authorization)).status, 409);
-  const revised = await request("POST", { ...draft, revision: 1, items: [] }, authorization);
+  const republished = await request("POST", recovered.data, authorization);
+  assert.equal(republished.data.revision, 2);
+  assert.deepEqual((await request("GET")).data.items, recovered.data.items);
+  assert.equal(Object.hasOwn(collection.get(storedId).items[1], "youtubeId"), false);
+  const revised = await request("POST", { ...draft, revision: 2, items: [] }, authorization);
   assert.equal(revised.status, 200);
   assert.deepEqual((await request("GET")).data.items, []);
 });

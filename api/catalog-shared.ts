@@ -14,6 +14,18 @@ type Response = ServerResponse & {
 let client: MongoClient | undefined;
 const empty: SharedCatalog = { version: 1, revision: 0, items: [] };
 
+const optionalStoredFields = new Set([
+  "stream", "youtubeId", "durationMinutes", "seriesId", "seriesTitle",
+  "season", "episode", "audioLanguages", "subtitleLanguages",
+]);
+
+function readStoredCatalog(stored: SharedCatalog): SharedCatalog {
+  // Earlier saves serialized omitted optional fields as BSON null.
+  const items = stored.items.map(item => Object.fromEntries(Object.entries(item)
+    .filter(([field, value]) => value !== null || !optionalStoredFields.has(field))));
+  return parseSharedCatalog({ ...stored, items });
+}
+
 function connectionError(error: unknown): string {
   // The URI parser ships its own MongoParseError class outside the driver hierarchy.
   if ((error instanceof Error && error.name === "MongoParseError") ||
@@ -85,12 +97,14 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
       const collection = openCollection(uri);
       if (!next) {
         const stored = await collection.findOne({ _id }, { projection: { _id: 0 } });
-        return res.json(stored ?? empty);
+        return res.json(stored ? readStoredCatalog(stored) : empty);
       }
       const revision = next.revision;
       next.revision++;
       try {
-        const result = await collection.updateOne({ _id, revision }, { $set: next }, { upsert: revision === 0 });
+        const result = await collection.updateOne(
+          { _id, revision }, { $set: next }, { upsert: revision === 0, ignoreUndefined: true },
+        );
         if (result.matchedCount || result.upsertedCount) return res.json(next);
       } catch (error) {
         if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
