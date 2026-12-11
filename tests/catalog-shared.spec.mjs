@@ -124,3 +124,43 @@ test("continues importing a playlist after publishing a page", async ({ page }) 
   await expect(page.getByText("Salvo e publicado no Velyon.")).toBeVisible();
   expect(catalog.items[0].description).toBe("Ana escapa da cidade.");
 });
+
+test("moves a published movie into its series without changing its ID", async ({ page }) => {
+  const url = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+  const movie = {
+    id: "shared-resgate-film", title: "Cirurgia Ilegal", kind: "Filme", genre: "Ação", description: "Sinopse revisada",
+    sourcePage: url, youtubeId: "aaaaaaaaaaa", image: "https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg", license: "Autorizado",
+  };
+  let catalog = { version: 1, revision: 1, items: [movie, {
+    ...movie, id: "shared-resgate-first", kind: "Série", youtubeId: "bbbbbbbbbbb",
+    seriesTitle: "Resgate", seriesId: "shared-series-resgate", season: 1, episode: 1,
+  }] };
+  await page.route("**/api/catalog-shared", async route => {
+    if (route.request().method() === "POST") {
+      const submitted = route.request().postDataJSON();
+      catalog = { ...submitted, revision: submitted.revision + 1 };
+    }
+    await route.fulfill({ json: catalog });
+  });
+  await page.route("**/api/catalog-import", route => route.fulfill({ json: { messages: [], drafts: [{
+    url, original: "Cirurgia Ilegal ⚡ RESGATE ⚡ Filmes Completos Dublados", title: "Cirurgia Ilegal",
+    kind: "Série", seriesTitle: "RESGATE", season: 1, episode: 10,
+    genre: "Ação", description: "", image: movie.image,
+  }] } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
+  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByLabel("Links dos vídeos").fill("https://www.youtube.com/playlist?list=PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk");
+  await page.getByRole("button", { name: "Analisar links", exact: true }).click();
+  await expect(page.getByText("Publicado como filme. Ao salvar, será movido para a série.")).toBeVisible();
+  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  await expect(page.getByText("1 item reclassificado.")).toBeVisible();
+  expect(catalog.items).toHaveLength(2);
+  expect(catalog.items[0]).toMatchObject({
+    id: movie.id, kind: "Série", seriesId: "shared-series-resgate", episode: 10,
+    description: movie.description, license: movie.license,
+  });
+});

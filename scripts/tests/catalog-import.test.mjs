@@ -210,3 +210,33 @@ test("leaves promotional descriptions blank and removes calls to action after pl
   assert.equal(cleanSynopsis("Uma detetive procura seu irmão. Inscreva-se no canal https://example.com"), "Uma detetive procura seu irmão.");
   assert.equal(cleanSynopsis("Sinopse não disponível."), "Sinopse não disponível.");
 });
+
+test("reclassifies Resgate movies with a trailing series tag using the existing series ID", () => {
+  const raw = [
+    "Alto Risco: Sua Única Saída ⚡ RESGATE ⚡ Filmes Completos Dublados",
+    "Cirurgia Ilegal | Obrigada a Cooperar com a Máfia ⚡ RESGATE ⚡ Filmes Completos Dublados",
+    "Só um Assassino em Série Pode Capturar seu Imitador ⚡ RESGATE ⚡ Filmes Completos Dublados",
+  ];
+  const drafts = raw.map((original, index) => draftFromSource(urls[index], { original }));
+  const positions = new Map(drafts.map((draft, index) => [draft.url, index + 8]));
+  const inferred = inferPlaylistEpisodes(drafts, positions, "Resgate | Série de Ação | Filmes Completos Dublados");
+  assert.deepEqual(inferred.map(item => item.episode), [9, 10, 11]);
+  assert.equal(inferred[1].title, "Cirurgia Ilegal");
+  const films = inferred.map((draft, index) => ({
+    id: "shared-film-" + index, title: draft.title, kind: "Filme", genre: "Ação", description: "Sinopse revisada",
+    license: "Licença já informada", image: draft.image, sourcePage: draft.url, youtubeId: new URL(urls[index]).pathname.slice(1),
+  }));
+  const existing = [{
+    ...films[0], id: "shared-one", kind: "Série", youtubeId: "zzzzzzzzzzz",
+    seriesId: "shared-series-resgate", seriesTitle: "Resgate", season: 1, episode: 1,
+  }, ...films];
+  const { entries, updates, duplicates } = importedEntries([...inferred, inferred[1]], existing, "", () => "new");
+  assert.equal(entries.length, 0);
+  assert.equal(duplicates, 1);
+  assert.deepEqual(updates.map(item => item.id), films.map(item => item.id));
+  assert.deepEqual(updates.map(item => item.episode), [9, 10, 11]);
+  assert.ok(updates.every(item => item.kind === "Série" && item.seriesId === "shared-series-resgate"));
+  assert.equal(updates[1].description, films[1].description);
+  assert.equal(updates[1].license, films[1].license);
+  assert.throws(() => importedEntries(inferred, [...existing, { ...existing[0], episode: 9 }], "", () => "new"), /já tem um episódio/);
+});

@@ -119,6 +119,17 @@ function episodePrefix(title: string) {
   return { name, subtitle };
 }
 
+function playlistSeriesTag(title: string, expected: string) {
+  if (!expected) return;
+  const tags = /\p{Extended_Pictographic}\uFE0F?\s*([^|:–—\p{Extended_Pictographic}]{3,80})\s*\p{Extended_Pictographic}\uFE0F?/gu;
+  for (const match of title.matchAll(tags)) {
+    const name = match[1].trim();
+    if (seriesName(name) !== expected) continue;
+    const subtitle = cleanTitle(title.slice(0, match.index).split("|")[0]);
+    if (subtitle) return { name, subtitle };
+  }
+}
+
 export function inferPlaylistEpisodes(drafts: ImportDraft[], positions: ReadonlyMap<string, number>, playlistTitle = "") {
   const prefixByUrl = new Map<string, NonNullable<ReturnType<typeof episodePrefix>>>();
   const counts = new Map<string, Set<string>>();
@@ -127,7 +138,8 @@ export function inferPlaylistEpisodes(drafts: ImportDraft[], positions: Readonly
   const playlistSeason = Number(/\b(?:temporada|season)\s*(\d{1,3})\b/i.exec(playlistTitle)?.[1] ?? 1) || 1;
   for (const draft of drafts) {
     if (draft.blocked) continue;
-    const prefix = episodePrefix(draft.original) ?? episodePrefix(draft.title);
+    const prefix = playlistSeriesTag(draft.original, expected) ??
+      episodePrefix(draft.original) ?? episodePrefix(draft.title);
     if (!prefix) continue;
     prefixByUrl.set(draft.url, prefix);
     const key = seriesName(prefix.name);
@@ -165,10 +177,16 @@ export function inferPlaylistEpisodes(drafts: ImportDraft[], positions: Readonly
   });
 }
 
+export function canReclassifyImport(draft: ImportDraft, existing?: Item) {
+  return !draft.blocked && existing?.kind === "Filme" && !existing.seriesId &&
+    draft.kind !== "Filme" && !!draft.seriesTitle.trim() && Number.isInteger(draft.episode) && draft.episode > 0 &&
+    Number.isInteger(draft.season) && draft.season > 0;
+}
+
 export function importedEntries(drafts: ImportDraft[], existing: Item[], license: string, newId: () => string) {
-  if (!license.trim()) throw new Error("Informe a licença ou autorização deste lote.");
   const ids = new Map<string, string>();
-  const sources = new Set(existing.map(sourceKey).filter(Boolean));
+  const published = new Map(existing.map(item => [sourceKey(item), item]));
+  const sources = new Set<string | undefined>();
   const episodeKey = (seriesId: string, season: number, episode: number) => JSON.stringify([seriesId, season, episode]);
   const episodes = new Set<string>();
   const groupKey = (kind: ImportKind, title: string) => JSON.stringify([kind, seriesName(title)]);
@@ -179,16 +197,19 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
     episodes.add(episodeKey(item.seriesId, item.season ?? 1, item.episode ?? 1));
   }
   const entries: Item[] = [];
+  const updates: Item[] = [];
   let duplicates = 0;
   for (const draft of drafts) {
     if (draft.blocked) throw new Error("Desmarque os vídeos indisponíveis para incorporar.");
     const source = videoSource(draft.url);
     const key = sourceKey(source);
-    if (sources.has(key)) { duplicates++; continue; }
+    const current = published.get(key);
+    if (sources.has(key) || (current && !canReclassifyImport(draft, current))) { duplicates++; continue; }
     const title = draft.title.trim();
     const seriesTitle = draft.seriesTitle.trim();
     const image = httpsUrl(draft.image);
-    if (!title || !image) throw new Error("Revise o título e a capa HTTPS de cada item selecionado.");
+    if (!current && (!title || !image)) throw new Error("Revise o título e a capa HTTPS de cada item selecionado.");
+    if (!current && !license.trim()) throw new Error("Informe a licença ou autorização para os novos títulos.");
     const episodic = draft.kind !== "Filme";
     if (episodic && (!seriesTitle || !Number.isInteger(draft.season) || draft.season < 1 ||
       !Number.isInteger(draft.episode) || draft.episode < 1)) {
@@ -205,11 +226,15 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
       coordinates = { seriesId, seriesTitle, season: draft.season, episode: draft.episode };
     }
     sources.add(key);
+    if (current) {
+      updates.push({ ...current, ...coordinates, kind: draft.kind });
+      continue;
+    }
     entries.push({
-      ...source, ...coordinates, id: "shared-" + newId(), title, kind: draft.kind, image,
+      ...source, ...coordinates, id: "shared-" + newId(), title, kind: draft.kind, image: image!,
       genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
       durationMinutes: draft.durationMinutes, license: license.trim(),
     });
   }
-  return { entries, duplicates };
+  return { entries, updates, duplicates };
 }

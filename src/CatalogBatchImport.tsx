@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Item } from "./catalog";
-import { catalogImportUrl, importedEntries, importLimit, sourceKey, type ImportDraft, type ImportResult } from "./catalogImport";
+import { canReclassifyImport, catalogImportUrl, importedEntries, importLimit, sourceKey,
+  type ImportDraft, type ImportResult } from "./catalogImport";
 import { seriesName, videoSource } from "./sharedCatalog";
 
 export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
@@ -17,6 +18,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   const [working, setWorking] = useState(false);
   const disabled = working || busy;
   const selected = drafts.filter(draft => draft.selected);
+  const published = new Map(items.map(item => [sourceKey(item), item]));
+  const needsLicense = selected.some(draft => !published.has(sourceKey(videoSource(draft.url))));
   const groups = new Set(selected.filter(draft => draft.kind !== "Filme" && draft.seriesTitle.trim())
     .map(draft => JSON.stringify([draft.kind, seriesName(draft.seriesTitle)])));
 
@@ -41,11 +44,12 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       if (response.redirected) throw new Error("Reabra a prévia com sua sessão da Vercel ativa.");
       const result = await response.json().catch(() => null) as (ImportResult & { error?: string }) | null;
       if (!response.ok || !result?.drafts) throw new Error(result?.error || "A análise dos links está indisponível.");
-      const known = new Set(items.map(sourceKey));
       setDrafts(result.drafts.map(draft => {
-        const duplicate = known.has(sourceKey(videoSource(draft.url)));
-        return { ...draft, selected: !duplicate && !draft.blocked,
-          notice: [draft.notice, duplicate ? "Este vídeo já está publicado." : ""].filter(Boolean).join(" ") };
+        const current = published.get(sourceKey(videoSource(draft.url)));
+        const reclassify = canReclassifyImport(draft, current);
+        return { ...draft, selected: !draft.blocked && (!current || reclassify),
+          notice: [draft.notice, reclassify ? "Publicado como filme. Ao salvar, será movido para a série."
+            : current ? "Este vídeo já está publicado." : ""].filter(Boolean).join(" ") };
       }));
       setNext(result.nextPlaylistPage ? { link: links[0], page: result.nextPlaylistPage } : undefined);
       setMessages([...result.messages, ...(result.drafts.length ? [] : ["Nenhum link reconhecido neste lote."])]);
@@ -56,10 +60,15 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   async function save() {
     setMessages([]);
     try {
-      const { entries, duplicates } = importedEntries(selected, items, authorization, () => crypto.randomUUID());
-      if (!entries.length) throw new Error("Nenhum título novo selecionado para publicar.");
-      if (await publish([...items, ...entries])) {
-        setMessages([entries.length + (entries.length === 1 ? " item publicado." : " itens publicados.") + (duplicates ? " Duplicados ignorados: " + duplicates + "." : "")]);
+      const { entries, updates, duplicates } = importedEntries(selected, items, authorization, () => crypto.randomUUID());
+      if (!entries.length && !updates.length) throw new Error("Nenhum item novo ou correção selecionado para publicar.");
+      const updatedById = new Map(updates.map(item => [item.id, item]));
+      if (await publish([...items.map(item => updatedById.get(item.id) ?? item), ...entries])) {
+        setMessages([
+          entries.length ? entries.length + (entries.length === 1 ? " item publicado." : " itens publicados.") : "",
+          updates.length ? updates.length + (updates.length === 1 ? " item reclassificado." : " itens reclassificados.") : "",
+          duplicates ? "Duplicados ignorados: " + duplicates + "." : "",
+        ].filter(Boolean));
         setDrafts([]);
         if (!next) setInput("");
       }
@@ -114,9 +123,9 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
             onChange={event => edit(index, { durationMinutes: event.target.valueAsNumber || undefined })}/></label>
         </details>
       </fieldset>)}
-      <label>Licença ou autorização do lote<input data-focusable value={authorization} disabled={disabled}
-        onChange={event => authorize(event.target.value)}/></label>
-      <button data-focusable type="button" disabled={disabled || !selected.length || !authorization.trim()} onClick={() => void save()}>
+      {needsLicense && <label>Licença ou autorização do lote<input data-focusable value={authorization} disabled={disabled}
+        onChange={event => authorize(event.target.value)}/></label>}
+      <button data-focusable type="button" disabled={disabled || !selected.length || needsLicense && !authorization.trim()} onClick={() => void save()}>
         Publicar selecionados
       </button>
     </>}
