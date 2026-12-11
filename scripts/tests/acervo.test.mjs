@@ -24,8 +24,19 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
     }
     assert.equal(url.host, "www.googleapis.com");
     if (url.searchParams.has("q")) {
-      assert.match(url.searchParams.get("q"), /fixture-folder/);
+      const q = url.searchParams.get("q");
+      const folder = (id,name) => ({id,name,mimeType:"application/vnd.google-apps.folder"});
+      if (q.includes("fixture-animes")) return Response.json({files:[folder("fixture-series","Tensei Akujo")]});
+      if (q.includes("fixture-series")) return Response.json({files:[folder("fixture-season","Temporada 2")]});
+      if (q.includes("fixture-season")) return Response.json({files:[
+        {id:"fixture-episode",name:"Episódio 01.mp4",mimeType:"video/mp4",capabilities:{canDownload:true},
+         videoMediaMetadata:{durationMillis:"1435000"}},
+        {id:"fixture-unmarked",name:"Especial.mp4",mimeType:"video/mp4",capabilities:{canDownload:true},
+         videoMediaMetadata:{durationMillis:"600000"}},
+      ]});
+      assert.match(q, /fixture-folder/);
       return Response.json({files:[
+        folder("fixture-animes","Animes"),
         { id:fileId, name:"Curta.mp4", mimeType:"video/mp4", capabilities:{canDownload:true},
           videoMediaMetadata:{durationMillis:"138000"},thumbnailLink:"https://lh3.googleusercontent.com/test" },
         { id:"external-shortcut", name:"Fora da pasta", mimeType:"application/vnd.google-apps.shortcut" },
@@ -56,7 +67,13 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
     assert.match(session,/Secure; HttpOnly; SameSite=Strict/);
     const headers = {cookie:session.split(";")[0]};
     const catalog = await (await realFetch(url,{headers})).json();
-    assert.equal(catalog.items.length,1);
+    assert.equal(catalog.items.length,3);
+    const episode = catalog.items.find(item => item.driveId === "fixture-episode");
+    assert.equal(episode.kind,"Anime");
+    assert.equal(episode.seriesTitle,"Tensei Akujo");
+    assert.equal(episode.season,2);
+    assert.equal(episode.episode,1);
+    assert.equal(catalog.items.find(item => item.driveId === "fixture-unmarked").kind,"Anime");
     assert.equal(catalog.items[0].durationMinutes,2.3);
     const image = new URL(catalog.items[0].image,url);
     assert.equal(image.origin,new URL(url).origin);

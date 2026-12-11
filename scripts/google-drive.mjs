@@ -18,27 +18,46 @@ export function parseFolders(value = "") {
 }
 
 const fields = "id,name,mimeType,thumbnailLink,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
-const episodePattern = /\bS(\d{1,3})[ ._-]*E(\d{1,4})\b/i;
+const seasonEpisodePattern = /(?:^|[^a-z0-9])(S(\d{1,3})[ ._-]*E(\d{1,4}))(?![a-z0-9])/i;
+const numberedEpisodePattern = /(?:^|[^a-z0-9])((?:EP(?:IS[ÓO]DIO)?|E)[ ._-]*(\d{1,4}))(?![a-z0-9])/i;
+const seasonFolderPattern = /^(?:season|temporada|s)[ ._-]*(\d+)$/i;
+
+function folderCategory(name) {
+  switch (name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim()) {
+    case "anime": case "animes": return "Anime";
+    case "serie": case "series": return "Série";
+    case "filme": case "filmes": case "curta": case "curtas": return "Filme";
+  }
+}
 function titleOf(value) {
   return value.replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function catalogEntry(file, context) {
-  const episode = file.name.match(episodePattern);
   const provider = file.provider || "Google Drive";
   const name = file.name.replace(/\.[^.]+$/, "");
   const duration = Number(file.videoMediaMetadata?.durationMillis) / 60000;
-  if (episode && Number.isFinite(duration) && duration < 18) return;
-  const title = titleOf(episode ? name.slice(episode.index + episode[0].length).replace(/^[ ._-]+/, "") : name);
-  const seriesTitle = episode && titleOf(name.slice(0, episode.index).replace(/[ ._-]+$/, "")) || titleOf(context.name || "Série do Drive");
+  const marked = name.match(seasonEpisodePattern);
+  const numbered = !marked && (context.category === "Anime" || context.category === "Série")
+    ? name.match(numberedEpisodePattern) : null;
+  const marker = marked || numbered;
+  const episode = Number(marked?.[3] || numbered?.[2] || 0);
+  const season = Number(marked?.[2] || context.season || 1);
+  const kind = context.category || (episode ? "Série" : "Filme");
+  if (episode && kind === "Série" && Number.isFinite(duration) && duration < 18) return;
+  const cutoff = marker ? marker.index + marker[0].length : name.length;
+  const title = titleOf(episode ? name.slice(cutoff).replace(/^[ ._-]+/, "") : name);
+  const prefix = marker ? titleOf(name.slice(0, marker.index).replace(/[ ._-]+$/, "")) : "";
+  const seriesTitle = context.category && context.name && !folderCategory(context.name)
+    ? titleOf(context.name) : prefix || titleOf(context.name || "Série do Drive");
   return {
-    id: "drive-" + file.id, title: title || (episode ? "Episódio " + Number(episode[2]) : file.name),
-    kind: episode ? "Série" : "Filme", genre: provider,
+    id: "drive-" + file.id, title: title || (episode ? "Episódio " + episode : file.name),
+    kind, genre: provider,
     description: "Arquivo da sua pasta no " + provider + ".", image: "/favicon.svg",
     driveId: file.id, durationMinutes: Number.isFinite(duration) ? duration : undefined,
-    ...(episode && {
+    ...(episode && kind !== "Filme" && {
       seriesId: "cloud-series-" + provider + ":" + (context.seriesId || context.id) + ":" + seriesTitle, seriesTitle,
-      season: Number(episode[1]), episode: Number(episode[2]),
+      season, episode,
     }),
   };
 }
@@ -115,9 +134,11 @@ export function createGoogleDrive(credentials, { allowShortcuts = true } = {}) {
           }
           if (!idPattern.test(file.id)) continue;
           if (file.mimeType === folderType) {
-            const seasonFolder = /^(?:season|temporada|s)\s*\d+$/i.test(file.name);
+            const seasonFolder = file.name.match(seasonFolderPattern);
+            const category = current.category || folderCategory(file.name);
             queue.push({ id: file.id, key: file.resourceKey, name: seasonFolder ? current.name : file.name,
-              seriesId: seasonFolder ? current.id : file.id });
+              seriesId: seasonFolder ? current.seriesId || current.id : file.id, category,
+              season: seasonFolder ? Number(seasonFolder[1]) : current.season });
           } else if (file.capabilities?.canDownload && (/^video\//.test(file.mimeType) || /\.(mkv|mp4|webm|avi|mov|m4v)$/i.test(file.name))) {
             const entry = catalogEntry(file, current);
             if (entry) files.set(file.id, { file, entry });

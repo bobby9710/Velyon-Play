@@ -11,7 +11,7 @@ export default function EmbeddedPlayer({ item, onClose, onNext }: {
   const live = item.kind === "Canal";
   const source = item.spallaLiveId
     ? new URL("https://beyond.spalla.io/player/?live=" + item.spallaLiveId)
-    : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=1&playsinline=1");
+    : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=1&playsinline=1&cc_lang_pref=pt-BR&hl=pt-BR");
 
   return <div className="player-overlay premium-player embedded-player">
     <header>

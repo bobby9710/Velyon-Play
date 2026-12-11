@@ -91,3 +91,5 @@ Exporte o JSON do editor. Use `node scripts/apply-catalog.mjs arquivo.json` para
 ### Acesso direto ao acervo hospedado
 
 Defina `VELYON_DRIVE_PUBLIC=1` no ambiente desejado e faça um novo deploy para carregar o acervo sem pedir código no app. Esse modo permite listar e reproduzir os arquivos pelo site ou pela API a qualquer pessoa que consiga abrir a implantação. Use uma pasta dedicada ao conteúdo que quer distribuir. A configuração não altera permissões do Google Drive nem desativa a proteção da implantação na Vercel. Para voltar ao modo com código, remova a variável e faça outro deploy.
+
+No acervo do Drive, pastas chamadas **Animes**, **Séries**, **Filmes** e **Curtas** orientam a classificação dos vídeos que elas contêm. Para agrupar episódios, use uma subpasta com o nome da obra e nomes como `S02E01.mp4` ou `Episódio 01.mp4` dentro de `Temporada 2`. Um vídeo na pasta **Animes** aparece nessa aba, mesmo quando o nome não contém a numeração do episódio.
