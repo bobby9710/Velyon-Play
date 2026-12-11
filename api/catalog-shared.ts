@@ -26,6 +26,25 @@ function readStoredCatalog(stored: SharedCatalog): SharedCatalog {
   return parseSharedCatalog({ ...stored, items });
 }
 
+async function initializeProductionCatalog(collection: CatalogCollection) {
+  const production = { _id: "catalog-production" };
+  const projection = { projection: { _id: 0 } };
+  const stored = await collection.findOne(production, projection);
+  if (stored) return stored;
+
+  const preview = await collection.findOne({ _id: "catalog-preview" }, projection);
+  if (!preview?.items.length) return null;
+  const snapshot = readStoredCatalog(preview);
+  // Seed the production catalog once without overwriting an existing publication.
+  try {
+    await collection.updateOne(production, { $setOnInsert: { ...snapshot, revision: 1 } },
+      { upsert: true, ignoreUndefined: true });
+  } catch (error) {
+    if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
+  }
+  return collection.findOne(production, projection);
+}
+
 function connectionError(error: unknown): string {
   // The URI parser ships its own MongoParseError class outside the driver hierarchy.
   if ((error instanceof Error && error.name === "MongoParseError") ||
@@ -95,8 +114,9 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
     try {
       if (/<[^>]+>/.test(uri)) throw new MongoParseError("Connection string contains a placeholder");
       const collection = openCollection(uri);
+      const production = _id === "catalog-production" ? await initializeProductionCatalog(collection) : null;
       if (!next) {
-        const stored = await collection.findOne({ _id }, { projection: { _id: 0 } });
+        const stored = _id === "catalog-production" ? production : await collection.findOne({ _id }, { projection: { _id: 0 } });
         return res.json(stored ? readStoredCatalog(stored) : empty);
       }
       const revision = next.revision;
