@@ -1,0 +1,83 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { api, createGoogleDrive, parseFolders } from "../scripts/google-drive.mjs";
+
+let client;
+let indexed;
+let expires = 0;
+let indexing;
+
+function matches(value, expected) {
+  return typeof value === "string" && Buffer.byteLength(value) === Buffer.byteLength(expected) &&
+    timingSafeEqual(Buffer.from(value), Buffer.from(expected));
+}
+
+async function getIndex() {
+  if (indexed && Date.now() < expires) return indexed;
+  indexing ??= (async () => {
+    client ??= createGoogleDrive(JSON.parse(process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON), { allowShortcuts: false });
+    const results = new Map();
+    const folders = parseFolders(process.env.VELYON_DRIVE_FOLDERS);
+    if (!folders.length) throw new Error("Acervo sem pastas");
+    for (const folder of folders) await client.scan(folder, new Set(), results);
+    indexed = new Map([...results].filter(([, {file}]) => /\.(mp4|webm)$/i.test(file.name)));
+    expires = Date.now() + 60_000;
+    return indexed;
+  })().finally(() => { indexing = undefined; });
+  return indexing;
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  const code = process.env.VELYON_DRIVE_ACCESS_CODE;
+  if (!code || code.length < 32 || !process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON || !process.env.VELYON_DRIVE_FOLDERS) {
+    return res.status(404).end();
+  }
+
+  if (req.headers["sec-fetch-site"] === "cross-site") return res.status(403).end();
+  if (req.method === "POST") {
+    if (!matches(req.headers.authorization, "Bearer " + code)) return res.status(401).end();
+    const expiry = String(Date.now() + 8 * 60 * 60 * 1000);
+    const signature = createHmac("sha256", code).update(expiry).digest("hex");
+    res.setHeader("Set-Cookie", "__Host-velyon-drive=" + expiry + "." + signature +
+      "; Path=/; Max-Age=28800; Secure; HttpOnly; SameSite=Strict");
+    return res.status(204).end();
+  }
+  if (req.method !== "GET") return res.status(405).end();
+  const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-velyon-drive=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
+  if (!cookie || Number(cookie[1]) <= Date.now() ||
+    !matches(cookie[2], createHmac("sha256", code).update(cookie[1]).digest("hex"))) return res.status(401).end();
+
+  const id = new URL(req.url, "https://localhost").searchParams.get("id");
+  try {
+    const files = await getIndex();
+    if (id === null) return res.json({ items: [...files.values()].map(({ entry }) => ({ ...entry, cloudDrive: true })) });
+    const file = files.get(id)?.file;
+    if (!file) return res.status(404).end();
+    const range = req.headers.range;
+    if (range && !/^bytes=(?:\d{1,16}-\d{0,16}|-\d{1,16})$/.test(range)) return res.status(416).end();
+    const stop = new AbortController();
+    res.once("close", () => stop.abort());
+    const upstream = await client.drive(api + "/" + file.id + "?alt=media&supportsAllDrives=true", {
+      range, keys: [{id:file.id, key:file.resourceKey}], signal: stop.signal,
+    });
+    if ((!upstream.ok || !upstream.body) || (range && upstream.status !== 206)) {
+      await upstream.body?.cancel();
+      return res.status(upstream.status === 416 ? 416 : 502).end();
+    }
+    res.statusCode = upstream.status;
+    res.setHeader("Content-Type", /\.webm$/i.test(file.name) ? "video/webm" : "video/mp4");
+    res.setHeader("Accept-Ranges", "bytes");
+    for (const key of ["content-range", "content-length"]) {
+      const value = upstream.headers.get(key);
+      if (value) res.setHeader(key, value);
+    }
+    await pipeline(Readable.fromWeb(upstream.body), res);
+  } catch {
+    if (!res.destroyed && !res.headersSent) res.status(502).end();
+    else res.destroy();
+  }
+}

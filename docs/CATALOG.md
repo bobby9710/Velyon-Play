@@ -2,7 +2,7 @@
 
 O manifesto `public/catalog.json` é incluído nas versões empacotadas e servido na Web. `VITE_CATALOG_URL` permite atualizar o catálogo a partir de um endereço HTTPS com CORS habilitado para a origem do aplicativo. O cache guarda metadados. A reprodução depende da conexão com a fonte de vídeo.
 
-Cada item precisa de ID, título, tipo, gênero, descrição, capa, fonte de reprodução, atribuição e página de origem. Use `stream` para mídia HTTPS direta e `youtubeId` para vídeos de canais oficiais que permitem incorporação. Use os campos `seriesId`, `season` e `episode` para agrupar episódios. Marque `pt-BR` em áudio e legendas somente após verificar a faixa correspondente. A vitrine oferece filmes com pelo menos 40 minutos e áudio PT-BR. Séries precisam ter episódios identificados com pelo menos 18 minutos e áudio PT-BR. Animes podem ter episódios completos identificados ou longa-metragem. Clipes, demos e registros sem duração adequada ficam fora das listas.
+Cada item precisa de ID, título, tipo, gênero, descrição, capa, fonte de reprodução, atribuição e página de origem. Use `stream` para mídia HTTPS direta e `youtubeId` para vídeos de canais oficiais que permitem incorporação. Use os campos `seriesId`, `season` e `episode` para agrupar episódios. Marque `pt-BR` em áudio e legendas somente após verificar a faixa correspondente. Filmes e curtas com áudio PT-BR podem entrar no catálogo, sem duração mínima. Séries precisam ter episódios identificados com pelo menos 18 minutos e áudio PT-BR. Animes podem ter episódios completos identificados ou longa-metragem. Clipes, demos e registros sem fonte adequada ficam fora das listas.
 
 Na TV ao vivo, o aplicativo importa as listas da IPTV-org e Brasil Full (IPTV-com) por HTTPS. Cada lista tem seu próprio cache e atualização. IDs iguais de emissora unem suas fontes no mesmo cartão, mesmo quando o nome exibido varia. O EPG aceita um XMLTV via HTTPS, configurado na tela de TV ao Vivo ou via `VITE_EPG_URL` no build. IDs como `TVBrasil.br@HD` também aceitam `TVBrasil.br` no guia. O provedor do guia precisa permitir CORS, e a grade deve estar atualizada.
 
@@ -66,3 +66,24 @@ Quando o token expirar, renove-o na plataforma e substitua o valor local. É pos
 Na primeira execução, rode `npm ci`. Depois rode `npm run drive` e abra [http://127.0.0.1:4180](http://127.0.0.1:4180). Mantenha o terminal aberto enquanto usa o app. A integração funciona nesta instância local do Velyon no navegador. Novos uploads aparecem ao reabrir a página ou usar **Configurações → Atualizar acervo**. Organize séries em pastas e use nomes como `Minha Série S01E02 - Título.mkv`. A duração e o idioma podem depender dos metadados disponíveis.
 
 O navegador recebe os dados conforme a reprodução. Para formatos como MKV, o FFmpeg converte para MP4 durante a transmissão. Nesse modo, o vídeo começa do início e a navegação pela linha do tempo é limitada. A conversão usa a primeira faixa de áudio. Legendas externas ainda precisam de integração.
+
+Para habilitar **Pular abertura** no player web de mídia direta, informe no episódio o campo opcional `intro`, com `start` e `end` em segundos. Exemplo: `"intro": {"start": 8, "end": 68}`. Confira os tempos na edição cadastrada.
+
+### Prévia protegida do Google Drive na Vercel
+
+Configure as variáveis no ambiente de prévia do projeto. A conta de serviço precisa ter acesso de leitura apenas às pastas que devem integrar o acervo.
+
+- `VITE_CLOUD_DRIVE=1` habilita a interface de desbloqueio durante a compilação.
+- `VELYON_DRIVE_FOLDERS` recebe os links ou IDs autorizados.
+- `VELYON_DRIVE_SERVICE_ACCOUNT_JSON` recebe o JSON da conta de serviço. Mantenha-o exclusivamente no servidor.
+- `VELYON_DRIVE_ACCESS_CODE` recebe um segredo aleatório de alta entropia com pelo menos 32 caracteres. Insira-o em Configurações no app para iniciar a sessão de oito horas.
+
+A rota lista e transmite arquivos MP4 e WebM encontrados nas pastas autorizadas e exclui atalhos. A prévia não converte MKV. Confirme a reprodução e o avanço na linha do tempo no ambiente publicado antes de liberar o acervo. Para distribuição em escala, meça tráfego e duração das funções com o piloto e considere distribuir mídia própria em HLS por armazenamento e CDN.
+
+### Preparar mídia própria para o piloto HLS
+
+Com FFmpeg e FFprobe no PATH, execute `node scripts/package-hls.mjs video-local.mp4 diretorio-novo`. O comando gera a playlist mestre e variantes de 360p e 720p conforme a resolução disponível. Hospede os arquivos juntos, configure CORS para a origem do aplicativo e use a URL HTTPS da playlist mestre no catálogo. Valide a troca de qualidade em um piloto antes de ampliar a distribuição.
+
+### Revisar e publicar um catálogo pelo Git
+
+Exporte o JSON do editor. Use `node scripts/apply-catalog.mjs arquivo.json` para validar e listar inclusões, mudanças e remoções. Repita com `--apply` para trocar o catálogo no checkout. Abra um pull request para revisar a diferença e validar a prévia antes de publicar. Para restaurar o catálogo compartilhado, reverta o commit de publicação e publique a revisão restaurada pelo mesmo fluxo.

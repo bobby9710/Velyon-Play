@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { generateKeyPairSync } from "node:crypto";
+import { createServer } from "node:http";
+import handler from "../../api/acervo.mjs";
+
+test("acervo protegido lista somente a pasta e respeita Range", async () => {
+  const code = "local-test-code-with-more-than-32-characters";
+  const {privateKey} = generateKeyPairSync("rsa", {modulusLength:2048});
+  process.env.VELYON_DRIVE_ACCESS_CODE = code;
+  process.env.VELYON_DRIVE_FOLDERS = "fixture-folder";
+  process.env.VELYON_DRIVE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+    client_email: "test@example.invalid", private_key: privateKey.export({type:"pkcs8",format:"pem"}),
+  });
+  const fileId = "fixture-mp4";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (target, options) => {
+    const url = new URL(target);
+    if (url.host === "oauth2.googleapis.com") return Response.json({access_token:"fixture",expires_in:3600});
+    assert.equal(url.host, "www.googleapis.com");
+    if (url.searchParams.has("q")) {
+      assert.match(url.searchParams.get("q"), /fixture-folder/);
+      return Response.json({files:[
+        { id:fileId, name:"Curta.mp4", mimeType:"video/mp4", capabilities:{canDownload:true},
+          videoMediaMetadata:{durationMillis:"138000"} },
+        { id:"external-shortcut", name:"Fora da pasta", mimeType:"application/vnd.google-apps.shortcut" },
+      ]});
+    }
+    assert.equal(url.pathname, "/drive/v3/files/" + fileId);
+    assert.equal(options.headers.Range, "bytes=2-4");
+    return new Response("234",{status:206,headers:{"Content-Range":"bytes 2-4/10","Content-Length":"3"}});
+  };
+  const app = createServer((req,res) => {
+    res.status = code => {res.statusCode=code;return res;};
+    res.json = value => {res.setHeader("Content-Type","application/json");res.end(JSON.stringify(value));};
+    void handler(req,res);
+  });
+  await new Promise(resolve => app.listen(0,"127.0.0.1",resolve));
+  const url = "http://127.0.0.1:" + app.address().port + "/api/acervo";
+  try {
+    assert.equal((await realFetch(url)).status,401);
+    const login = await realFetch(url,{method:"POST",headers:{Authorization:"Bearer "+code}});
+    assert.equal(login.status,204);
+    const session = login.headers.get("set-cookie");
+    assert.match(session,/Secure; HttpOnly; SameSite=Strict/);
+    const headers = {cookie:session.split(";")[0]};
+    const catalog = await (await realFetch(url,{headers})).json();
+    assert.equal(catalog.items.length,1);
+    assert.equal(catalog.items[0].durationMinutes,2.3);
+    assert.equal((await realFetch(url+"?id=external-shortcut",{headers})).status,404);
+    const media = await realFetch(url+"?id="+fileId,{headers:{...headers,range:"bytes=2-4"}});
+    assert.equal(media.status,206);
+    assert.equal(media.headers.get("content-range"),"bytes 2-4/10");
+    assert.equal(await media.text(),"234");
+  } finally {
+    globalThis.fetch = realFetch;
+    await new Promise(resolve => app.close(resolve));
+  }
+});

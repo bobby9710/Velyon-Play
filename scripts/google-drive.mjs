@@ -1,0 +1,131 @@
+import { sign } from "node:crypto";
+
+export const idPattern = /^[A-Za-z0-9_-]{10,150}$/;
+const folderType = "application/vnd.google-apps.folder";
+const shortcutType = "application/vnd.google-apps.shortcut";
+export const api = "https://www.googleapis.com/drive/v3/files";
+const tokenEndpoint = "https://oauth2.googleapis.com/token";
+export function parseFolders(value = "") {
+  return value.split(",").map(value => value.trim()).filter(Boolean).map(value => {
+  if (idPattern.test(value)) return { id: value };
+  const url = new URL(value);
+  const id = url.pathname.match(/\/folders\/([A-Za-z0-9_-]+)\/?$/)?.[1];
+  const key = url.searchParams.get("resourcekey");
+  if (url.origin !== "https://drive.google.com" || !idPattern.test(id || "") ||
+    (key && !idPattern.test(key))) throw new Error("Link de pasta inválido.");
+  return { id, key };
+});
+}
+
+const fields = "id,name,mimeType,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
+const episodePattern = /\bS(\d{1,3})[ ._-]*E(\d{1,4})\b/i;
+function titleOf(value) {
+  return value.replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function catalogEntry(file, context) {
+  const episode = file.name.match(episodePattern);
+  const provider = file.provider || "Google Drive";
+  const name = file.name.replace(/\.[^.]+$/, "");
+  const duration = Number(file.videoMediaMetadata?.durationMillis) / 60000;
+  if (episode && Number.isFinite(duration) && duration < 18) return;
+  const title = titleOf(episode ? name.slice(episode.index + episode[0].length).replace(/^[ ._-]+/, "") : name);
+  const seriesTitle = episode && titleOf(name.slice(0, episode.index).replace(/[ ._-]+$/, "")) || titleOf(context.name || "Série do Drive");
+  return {
+    id: "drive-" + file.id, title: title || (episode ? "Episódio " + Number(episode[2]) : file.name),
+    kind: episode ? "Série" : "Filme", genre: provider,
+    description: "Arquivo da sua pasta no " + provider + ".", image: "/favicon.svg",
+    driveId: file.id, durationMinutes: Number.isFinite(duration) ? duration : undefined,
+    ...(episode && {
+      seriesId: "cloud-series-" + provider + ":" + (context.seriesId || context.id) + ":" + seriesTitle, seriesTitle,
+      season: Number(episode[1]), episode: Number(episode[2]),
+    }),
+  };
+}
+
+
+export function createGoogleDrive(credentials, { allowShortcuts = true } = {}) {
+  let session;
+  let tokenRequest;
+  async function token() {
+    if (session?.expires > Date.now() + 60000) return session.value;
+    tokenRequest ??= (async () => {
+      const encode = data => Buffer.from(JSON.stringify(data)).toString("base64url");
+      const now = Math.floor(Date.now() / 1000);
+      const body = encode({ alg: "RS256", typ: "JWT" }) + "." + encode({
+        iss: credentials.client_email, aud: tokenEndpoint, iat: now, exp: now + 3600,
+        scope: "https://www.googleapis.com/auth/drive.readonly",
+      });
+      const assertion = body + "." + sign("RSA-SHA256", Buffer.from(body), credentials.private_key).toString("base64url");
+      const response = await fetch(tokenEndpoint, {
+        method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!response.ok) throw new Error("Autenticação Google Drive falhou (HTTP " + response.status + ").");
+      const data = await response.json();
+      session = { value: data.access_token, expires: Date.now() + data.expires_in * 1000 };
+      return session.value;
+    })().finally(() => { tokenRequest = undefined; });
+    return tokenRequest;
+  }
+
+  async function drive(url, { keys = [], range, signal } = {}) {
+    const headers = { Authorization: "Bearer " + await token() };
+    const resources = keys.filter(item => item.key && idPattern.test(item.key)).map(item => item.id + "/" + item.key);
+    if (resources.length) headers["X-Goog-Drive-Resource-Keys"] = resources.join(",");
+    if (range) headers.Range = range;
+    return fetch(url, { headers, signal: signal || AbortSignal.timeout(25000) });
+  }
+
+  async function scan(root, visited, files) {
+    const queue = [root];
+    while (queue.length) {
+      const current = queue.shift();
+      if (visited.has(current.id)) continue;
+      if (visited.size >= 2000 || files.size >= 5000) throw new Error("Limite do acervo atingido. Configure uma pasta menor.");
+      visited.add(current.id);
+      let pageToken;
+      do {
+        const url = new URL(api);
+        url.search = new URLSearchParams({
+          q: "'" + current.id + "' in parents and trashed = false", pageSize: "100",
+          fields: "nextPageToken,files(" + fields + ")", supportsAllDrives: "true", includeItemsFromAllDrives: "true",
+          ...(pageToken && { pageToken }),
+        });
+        const response = await drive(url, { keys: [current] });
+        if (!response.ok) {
+          await response.body?.cancel();
+          if (current !== root && [403, 404].includes(response.status)) break;
+          throw new Error("Falha ao ler pasta no Google Drive (HTTP " + response.status + ").");
+        }
+        const data = await response.json();
+        for (let file of data.files || []) {
+          if (file.mimeType === shortcutType) {
+            if (!allowShortcuts) continue;
+            const target = file.shortcutDetails;
+            if (!idPattern.test(target?.targetId || "")) continue;
+            if (target.targetMimeType !== folderType) {
+              const metadata = await drive(api + "/" + target.targetId + "?supportsAllDrives=true&fields=" + encodeURIComponent(fields),
+                { keys: [{ id: target.targetId, key: target.targetResourceKey }] });
+              if (!metadata.ok) { await metadata.body?.cancel(); continue; }
+              file = await metadata.json();
+            } else {
+              file = { id: target.targetId, name: file.name, mimeType: folderType, resourceKey: target.targetResourceKey };
+            }
+          }
+          if (!idPattern.test(file.id)) continue;
+          if (file.mimeType === folderType) {
+            const seasonFolder = /^(?:season|temporada|s)\s*\d+$/i.test(file.name);
+            queue.push({ id: file.id, key: file.resourceKey, name: seasonFolder ? current.name : file.name,
+              seriesId: seasonFolder ? current.id : file.id });
+          } else if (file.capabilities?.canDownload && (/^video\//.test(file.mimeType) || /\.(mkv|mp4|webm|avi|mov|m4v)$/i.test(file.name))) {
+            const entry = catalogEntry(file, current);
+            if (entry) files.set(file.id, { file, entry });
+          }
+        }
+        pageToken = data.nextPageToken;
+      } while (pageToken);
+    }
+  }
+  return { drive, scan };
+}

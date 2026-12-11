@@ -98,3 +98,30 @@
   border: 0;
   background: #000;
 }
+
+.channel-tile { position: relative; min-width: 0; }
+.channel-tile .channel-card { width: 100%; height: 100%; }
+.channel-info { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #ffffff40; border-radius: 50%; background: #121024; color: white; }
+
+.resume-entry { min-width: 0; }
+.resume-entry .resume-card, .resume-entry progress { width: 100%; }
+.resume-entry progress { accent-color: #ac65ff; height: 5px; }
+.resume-entry > button:not(.resume-card), .channel-filters button[aria-pressed] { color: white; background: #282139; border: 0; border-radius: 8px; padding: 9px 12px; margin: 4px 4px 0 0; }
+.channel-filters button[aria-pressed=true] { background: #7627ba; }
+
+.next-episode-prompt { position: absolute; z-index: 5; bottom: 20%; right: 4%; max-width: 90%; padding: 18px; background: #171326; border: 1px solid #957ac0; border-radius: 14px; }
+.next-episode-prompt button { border: 0; border-radius: 8px; padding: 10px 16px; margin: 4px; }
+
+.skip-intro { position: absolute; bottom: 24%; right: 4%; padding: 12px 18px; border: 0; border-radius: 8px; z-index: 4; }
+.autoplay-setting { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.listing .autoplay-setting input { width: auto; margin: 0; }
+.related-titles button { padding: 8px 12px; margin: 0 6px 6px 0; border-radius: 8px; border: 0; }
+
+.catalog-editor { margin-top: 18px; }
+.catalog-editor summary { cursor:pointer; color:white; }
+.catalog-editor label { display:block; margin: 8px 0; }
+.catalog-editor input:not([type=checkbox]), .catalog-editor select, .catalog-editor textarea { display:block; width:min(100%, 600px); margin:0; padding:8px; background:#19162a; color:white; border:1px solid #7853ae; border-radius:6px; }
+.catalog-editor input[type=checkbox] { width:auto; margin:0; }
+.catalog-editor button { border:0; border-radius:8px; padding:10px; color:white; background:#602a9c; }
+.catalog-preview-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #281c3d; border: 1px solid #9d79de; border-radius: 8px; padding: 8px 14px; }
+.catalog-preview-banner button { border: 0; border-radius: 6px; padding: 8px 12px; background: #513483; color: white; }
