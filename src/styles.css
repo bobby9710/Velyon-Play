@@ -23,7 +23,7 @@
 .anime-filters{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px}.anime-filters button{background:#21182e;color:white;border:1px solid #ffffff25;border-radius:22px;padding:10px 16px}.anime-filters button[aria-pressed=true]{background:#7545ff}
 
 
-.channel-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}.channel-filters input,.channel-filters select{background:#21182e;color:white;border:1px solid #ffffff30;border-radius:10px;padding:12px;max-width:100%}.channel-filters span{color:#b8afca;font-size:13px}.channel-filters input{flex:1;min-width:140px}
+.channel-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}.official-tv-providers{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 18px;padding:16px 18px;background:linear-gradient(110deg,#21182e,#181522);border:1px solid #ffffff1c;border-radius:14px}.official-tv-providers div{display:grid;gap:4px}.official-tv-providers small{color:#b8afca}.official-tv-providers a{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border-radius:10px;background:#7545ff;color:#fff;text-decoration:none;font-weight:700;white-space:nowrap}.channel-filters input,.channel-filters select{background:#21182e;color:white;border:1px solid #ffffff30;border-radius:10px;padding:12px;max-width:100%}.channel-filters span{color:#b8afca;font-size:13px}.channel-filters input{flex:1;min-width:140px}
 
 .live-label{background:#a51d39;color:white;font-size:12px;font-weight:700;padding:6px 10px;border-radius:6px;white-space:nowrap}
 
