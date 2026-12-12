@@ -179,7 +179,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
       <button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement || fallbackFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
     </header>
-    {!live && (onPrevious || onNext) && <div className="episode-navigation">{onPrevious && <button data-focusable aria-label="Episódio anterior" onClick={onPrevious}><ArrowLeft/><span>Anterior</span></button>}{onNext && <button data-focusable aria-label="Próximo episódio" onClick={onNext}><span>Próximo</span><ChevronRight/></button>}</div>}
+    
     <iframe key={attempt} ref={iframe} title={item.title} src={source.href}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
