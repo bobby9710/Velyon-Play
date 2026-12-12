@@ -226,3 +226,8 @@
 @media(max-width:760px) { .radio-layout { grid-template-columns:1fr; } .radio-now-playing { grid-template-columns:100px 1fr; gap:16px; padding:18px; } .radio-station-genre { display:none; } }
 @media(max-width:420px) { .radio-now-playing { grid-template-columns:1fr; } .radio-art { width:105px; } }
 @media (prefers-reduced-motion:reduce) { .radio-page * { scroll-behavior:auto!important; transition:none!important; } }
+
+.embedded-player .embedded-reveal-zone{position:absolute;top:0;left:0;right:0;height:22px;z-index:5;pointer-events:none;}
+.embedded-player.controls-hidden .embedded-reveal-zone{pointer-events:auto;cursor:default;}
+.embedded-player.embedded-preload{position:fixed!important;left:-10000px!important;top:0!important;width:320px!important;height:180px!important;min-height:0!important;max-height:none!important;z-index:-1!important;opacity:.01!important;pointer-events:none!important;overflow:hidden!important;}
+.embedded-player.embedded-preload>iframe{position:absolute;inset:0;width:320px;height:180px;}

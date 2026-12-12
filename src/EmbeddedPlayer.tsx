@@ -30,6 +30,12 @@ declare global {
 }
 
 let youtubeApiPromise: Promise<YouTubeApi> | undefined;
+const embeddedYouTubePlayers = new Map<string, YouTubePlayer>();
+export function playEmbeddedYouTube(id: string): boolean {
+  const player = embeddedYouTubePlayers.get(id);
+  if (!player) return false;
+  try { player.playVideo(); return true; } catch { return false; }
+}
 function loadYouTubeApi(): Promise<YouTubeApi> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (youtubeApiPromise) return youtubeApiPromise;
@@ -61,7 +67,7 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 
-export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, nextTitle, onChannel, kids, autoAdvance = false }: {
+export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, nextTitle, onChannel, kids, autoAdvance = false, preloadOnly = false, onYoutubeReady }: {
   item: Item;
   onClose: () => void;
   onPrevious?: () => void;
@@ -70,27 +76,27 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
   autoAdvance?: boolean;
   onChannel?: (delta: number) => void;
   kids?: boolean;
+  preloadOnly?: boolean;
+  onYoutubeReady?: (id: string) => void;
 }) {
   const [attempt, setAttempt] = useState(0);
   const iframe = useRef<HTMLIFrameElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
-  const [controlsVisible, setControlsVisible] = useState(true);
+  const [controlsVisible, setControlsVisible] = useState(!preloadOnly);
+  const preloadOnMount = useRef(preloadOnly);
   const hideTimer = useRef<number | undefined>(undefined);
   function reveal() {
     setControlsVisible(true);
     window.clearTimeout(hideTimer.current);
-    // Pointer events from the cross-origin YouTube iframe do not reach this page.
-    // Keep the Velyon header available so Back and episode controls remain reachable.
-    if (item.youtubeId || item.spallaLiveId) return;
-    hideTimer.current = window.setTimeout(() => setControlsVisible(false), 3500);
+    hideTimer.current = window.setTimeout(() => setControlsVisible(false), 3000);
   }
   useEffect(() => {
-    reveal();
+    if (!preloadOnly) reveal();
     const fullscreenChanged = () => setFallbackFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", fullscreenChanged);
     return () => { window.clearTimeout(hideTimer.current); document.removeEventListener("fullscreenchange", fullscreenChanged); };
-  }, [item.id]);
+  }, [item.id, preloadOnly]);
   const nextAction = useRef(onNext);
   nextAction.current = onNext;
   const shouldAdvance = useRef(autoAdvance);
@@ -131,8 +137,10 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
         events: {
           onReady: event => {
             player = event.target;
+            embeddedYouTubePlayers.set(item.id, event.target);
+            onYoutubeReady?.(item.id);
             restoreProgress();
-            try { event.target.playVideo(); } catch {}
+            if (!preloadOnMount.current) { try { event.target.playVideo(); } catch {} }
             poll = window.setInterval(() => {
               restoreProgress();
               saveProgress();
@@ -153,12 +161,13 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
       active = false;
       if (poll !== undefined) window.clearInterval(poll);
       saveProgress();
+      if (player && embeddedYouTubePlayers.get(item.id) === player) embeddedYouTubePlayers.delete(item.id);
       player?.destroy();
     };
   }, [attempt, item.id, item.youtubeId, live]);
   const source = item.spallaLiveId
     ? new URL("https://beyond.spalla.io/player/?live=" + item.spallaLiveId)
-    : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=1&playsinline=1&cc_load_policy=0&hl=pt-BR");
+    : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=" + (preloadOnMount.current ? "0" : "1") + "&playsinline=1&cc_load_policy=0&hl=pt-BR");
 
   source.searchParams.set("fs", "0");
   if (kids && !live) source.searchParams.set("rel", "0");
@@ -174,8 +183,8 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     else setFallbackFullscreen(value => !value);
   }
 
-  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}`}>
-    <header>
+  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}${preloadOnly ? " embedded-preload" : ""}`}>
+    {!preloadOnly && <><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong title={item.title}>{catalogTitle(item)}</strong>
       {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}
@@ -183,9 +192,8 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
       <button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement || fallbackFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
-    </header>
-    
-    <iframe key={attempt} ref={iframe} title={item.title} src={source.href}
+    </header></>}
+    <iframe key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title} src={source.href}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
       allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen />
