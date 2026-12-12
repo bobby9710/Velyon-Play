@@ -3,6 +3,7 @@ import type { Item } from "./catalog";
 import { canReclassifyImport, catalogImportUrl, importedEntries, importLimit, sourceKey, youtubePlaylistId,
   type ImportDraft, type ImportResult } from "./catalogImport";
 import { seriesName, videoSource } from "./sharedCatalog";
+import { apiFetch } from "./apiBase";
 
 export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   adminKey: string;
@@ -61,7 +62,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
     try {
       do {
         if (token && seen.has(token)) throw new Error("O YouTube repetiu uma página. A análise foi interrompida.");
-        const response = await fetch(catalogImportUrl, {
+        const response = await apiFetch(catalogImportUrl, {
           method: "POST", cache: "no-store",
           headers: { Authorization: "Bearer " + adminKey, "Content-Type": "application/json" },
           body: JSON.stringify({ links, playlistPage: token }),

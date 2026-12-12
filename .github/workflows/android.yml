@@ -5,7 +5,13 @@ on:
     branches: [main]
     paths:
       - 'scripts/test-android-startup.py'
+      - 'scripts/configure-android.py'
       - 'assets/android/**'
+      - 'src/**'
+      - 'api/**'
+      - 'public/**'
+      - 'package*.json'
+      - 'capacitor.config.ts'
       - '.github/workflows/android.yml'
   pull_request:
     paths:

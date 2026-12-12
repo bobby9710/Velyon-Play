@@ -103,7 +103,7 @@ public class VelyonPlayerActivity extends Activity {
    finish();
   }
  }
- @Override public boolean dispatchKeyEvent(KeyEvent event){if(live&&event.getAction()==KeyEvent.ACTION_DOWN&&(event.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_UP||event.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_DOWN)){channelDelta=event.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_UP?1:-1;finish();return true;}if(event.getAction()==KeyEvent.ACTION_DOWN&&overlay!=null&&overlay.getVisibility()!=View.VISIBLE&&event.getKeyCode()!=KeyEvent.KEYCODE_BACK){showControls();toggle.requestFocus();return true;}return super.dispatchKeyEvent(event);}
+ @Override public boolean dispatchKeyEvent(KeyEvent event){int key=event.getKeyCode();if(live&&event.getAction()==KeyEvent.ACTION_DOWN&&(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_CHANNEL_DOWN||overlay.getVisibility()!=View.VISIBLE&&(key==KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_DPAD_LEFT))){channelDelta=key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_DPAD_RIGHT?1:-1;finish();return true;}if(event.getAction()==KeyEvent.ACTION_DOWN&&overlay!=null&&overlay.getVisibility()!=View.VISIBLE&&key!=KeyEvent.KEYCODE_BACK){showControls();toggle.requestFocus();return true;}return super.dispatchKeyEvent(event);}
  @Override protected void onStop(){handler.removeCallbacks(tick);handler.removeCallbacks(hide);release();super.onStop();}
  private void release() {
   handler.removeCallbacks(sourceTimeout);

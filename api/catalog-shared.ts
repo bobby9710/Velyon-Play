@@ -13,6 +13,7 @@ type Response = ServerResponse & {
 
 let client: MongoClient | undefined;
 const empty: SharedCatalog = { version: 1, revision: 0, items: [] };
+const appOrigins = new Set(["https://localhost", "http://localhost", "capacitor://localhost"]);
 
 const optionalStoredFields = new Set([
   "stream", "youtubeId", "durationMinutes", "seriesId", "seriesTitle",
@@ -58,6 +59,18 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
   return async function handler(req: Request, res: Response) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    const origin = req.headers.origin;
+    if (origin && appOrigins.has(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      res.setHeader("Vary", "Origin");
+    }
+    if (req.method === "OPTIONS") {
+      if (origin && !appOrigins.has(origin)) return res.status(403).end();
+      return res.status(204).end();
+    }
     if (req.method !== "GET" && req.method !== "POST") {
       res.setHeader("Allow", "GET, POST");
       return res.status(405).end();

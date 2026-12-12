@@ -50,7 +50,21 @@ async function getIndex(drive, force) {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  const origin = req.headers.origin;
+  const appOrigins = new Set(["https://localhost", "http://localhost", "capacitor://localhost"]);
+  if (origin && appOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Range");
+    res.setHeader("Access-Control-Expose-Headers", "Accept-Ranges, Content-Length, Content-Range");
+    res.setHeader("Vary", "Origin");
+  }
+  if (req.method === "OPTIONS") {
+    if (origin && !appOrigins.has(origin)) return res.status(403).end();
+    return res.status(204).end();
+  }
   const code = process.env.VELYON_DRIVE_ACCESS_CODE;
   const publicAccess = process.env.VELYON_DRIVE_PUBLIC === "1";
   const issues = [];
@@ -81,7 +95,9 @@ export default async function handler(req, res) {
     if (!process.env.VELYON_TERABOX_FOLDER?.trim().startsWith("/")) teraboxIssues.push("VELYON_TERABOX_FOLDER precisa começar com /");
   }
   if (!drive && !teraboxEnabled) issues.push(...(teraboxIssues.length ? teraboxIssues : driveIssues));
-  if (req.headers["sec-fetch-site"] === "cross-site") return res.status(403).end();
+  if (req.headers["sec-fetch-site"] === "cross-site" && (!origin || !appOrigins.has(origin))) {
+    return res.status(403).end();
+  }
   const query = new URL(req.url, "https://localhost").searchParams;
   if (req.method === "GET" && query.get("status") === "1") return res.json({ configured, issues, publicAccess });
   if (!configured) return res.status(404).end();

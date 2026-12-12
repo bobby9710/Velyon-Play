@@ -161,7 +161,7 @@ function updateSpotlight(settings: SpotlightSettings) {
   setSpotlightSettings(settings);
   try { saveSpotlightSettings(settings); } catch {}
 }
-const [page,setPageState]=useState("Início");const {items:catalogItems,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists();
+const [page,setPageState]=useState("Início");const {items:catalogItems,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists(!Capacitor.isNativePlatform() || page === "TV ao Vivo" || page === "Animes");
 const drive = useDriveCatalog();
 const { catalog: sharedCatalog, update: updateSharedCatalog } = useSharedCatalog();
 const [revisions, setRevisions] = useState(readRevisions);
@@ -198,7 +198,7 @@ function canOpen(item: Item) {
   return !kids || items.some(entry => kidsMediaKey(entry) === kidsMediaKey(item));
 }
 const fullIds=useMemo(()=>new Set(iptvLists[1].map(channel=>channel.epgId?.toLowerCase()||channel.id)),[iptvLists]);
-useEffect(()=>{initTV();if(tvPlatform())document.querySelector<HTMLElement>(".nav-item")?.focus()},[]);const[query,setQuery]=useState(""),[playing,setPlaying]=useState<Item|null>(null),[detail,setDetail]=useState<Item|null>(null),[favorites,setFavorites]=useState(()=>saved(profileKey("velyon-favorites"))),[history,setHistory]=useState(()=>saved(profileKey("velyon-history"))),[open,setOpen]=useState(false);const {guide,now,status:guideStatus,url:guideUrl,setUrl:setGuideUrl}=useGuide(!kids && (page==="Início"||page==="TV ao Vivo"||detail?.kind==="Canal"));const focusOrigin=useRef<HTMLElement|null>(null);
+useEffect(()=>{initTV();if(tvPlatform())document.querySelector<HTMLElement>(".nav-item")?.focus()},[]);const[query,setQuery]=useState(""),[playing,setPlaying]=useState<Item|null>(null),[detail,setDetail]=useState<Item|null>(null),[favorites,setFavorites]=useState(()=>saved(profileKey("velyon-favorites"))),[history,setHistory]=useState(()=>saved(profileKey("velyon-history"))),[open,setOpen]=useState(false);const {guide,now,status:guideStatus,url:guideUrl,setUrl:setGuideUrl}=useGuide(!kids && (page==="TV ao Vivo"||detail?.kind==="Canal"));const focusOrigin=useRef<HTMLElement|null>(null);
 useEffect(() => {
   if (playing || detail) return;
   if (focusOrigin.current?.isConnected) focusOrigin.current.focus();

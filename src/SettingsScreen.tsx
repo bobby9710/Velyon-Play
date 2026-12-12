@@ -88,7 +88,7 @@ export default function SettingsScreen({
           {id === "diagnostics" && <>
             <AndroidUpdateSettings/>
             <PlaybackDiagnostics/>
-            <div className="settings-card"><h3>Sobre o Velyon</h3><p>Versão 0.2.9 · Preferências salvas neste dispositivo</p></div>
+            <div className="settings-card"><h3>Sobre o Velyon</h3><p>Versão 0.2.10 · Preferências salvas neste dispositivo</p></div>
           </>}
         </section>
       )}

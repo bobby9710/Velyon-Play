@@ -3,6 +3,7 @@ import NextEpisodePrompt from "./NextEpisodePrompt";
 import { useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { Item } from "./catalog";
+import { apiUrl } from "./apiBase";
 
 export default function DrivePlayer({ item, onClose, onNext, nextTitle, autoAdvance }: {
   item: Item;
@@ -16,8 +17,8 @@ export default function DrivePlayer({ item, onClose, onNext, nextTitle, autoAdva
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
-  const source = item.cloudDrive ? "/api/acervo?id=" + encodeURIComponent(item.driveId!)
-    : "/api/drive/video/" + encodeURIComponent(item.driveId!) + (convert ? "?convert=1" : "");
+  const source = item.cloudDrive ? apiUrl("/api/acervo?id=" + encodeURIComponent(item.driveId!))
+    : apiUrl("/api/drive/video/" + encodeURIComponent(item.driveId!) + (convert ? "?convert=1" : ""));
   const progressKey = profileKey("velyon-progress-" + item.id);
 
   function saveProgress(element: HTMLVideoElement) {

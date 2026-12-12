@@ -4,10 +4,12 @@ import mirrors from "../public/catalog-mirrors.json";
 import type { Item } from "./catalog";
 import { httpsUrl, parseCatalog } from "./catalogValidation";
 import { catalogIdentities, mergeCatalogs } from "./mergeCatalogs";
+import { Capacitor } from "@capacitor/core";
 
 const local = new URL(import.meta.env.BASE_URL + "catalog.json", document.baseURI);
 const localMirrors = new URL(import.meta.env.BASE_URL + "catalog-mirrors.json", document.baseURI);
-const web = /^https?:$/.test(local.protocol) && !local.hostname.endsWith(".localhost");
+const web = !Capacitor.isNativePlatform() && /^https?:$/.test(local.protocol) &&
+  local.hostname !== "localhost" && !local.hostname.endsWith(".localhost");
 const endpoints = Array.from(new Set([
   httpsUrl(import.meta.env.VITE_CATALOG_URL) || (web ? local.href : ""),
   web ? localMirrors.href : "",

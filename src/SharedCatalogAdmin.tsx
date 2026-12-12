@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiFetch } from "./apiBase";
 import CatalogBatchImport from "./CatalogBatchImport";
 import { cleanSynopsis } from "./catalogSynopsis";
 import type { FormEvent } from "react";
@@ -31,7 +32,7 @@ const empty: Draft = {
 };
 
 async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<SharedCatalog> {
-  const response = await fetch(sharedCatalogUrl, {
+  const response = await apiFetch(sharedCatalogUrl, {
     cache: "no-store",
     headers: { Authorization: "Bearer " + key, ...(catalog && { "Content-Type": "application/json" }) },
     ...(catalog && { method: "POST", body: JSON.stringify(catalog) }),

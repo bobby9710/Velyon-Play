@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiFetch } from "./apiBase";
 
 export default function CloudDriveSettings({onAccess, unlocked}: { onAccess: () => void; unlocked: boolean }) {
   const [message, setMessage] = useState("");
@@ -7,7 +8,7 @@ export default function CloudDriveSettings({onAccess, unlocked}: { onAccess: () 
     <button data-focusable disabled={busy} onClick={async () => {
       setBusy(true);
       try {
-        const response = await fetch("/api/acervo?lock=1",{method:"POST"});
+        const response = await apiFetch("/api/acervo?lock=1",{method:"POST"});
         if (!response.ok) throw new Error();
         setMessage("");
         onAccess();
@@ -26,7 +27,7 @@ export default function CloudDriveSettings({onAccess, unlocked}: { onAccess: () 
     form.reset();
     setBusy(true);
     try {
-      const response = await fetch("/api/acervo" + (remember ? "?remember=1" : ""), {
+      const response = await apiFetch("/api/acervo" + (remember ? "?remember=1" : ""), {
         method: "POST",
         headers: {Authorization: "Bearer " + code},
       });

@@ -78,9 +78,11 @@ export function useGuide(enabled: boolean) {
   }
 
   useEffect(() => {
+    if (!enabled) return;
+    setNow(Date.now());
     const clock = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(clock);
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     setGuide(new Map());

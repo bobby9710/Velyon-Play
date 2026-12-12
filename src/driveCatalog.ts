@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Item } from "./catalog";
+import { apiFetch, apiUrl } from "./apiBase";
+import { Capacitor } from "@capacitor/core";
 
 const cloudDriveFlag = import.meta.env.VITE_CLOUD_DRIVE === "1";
 
-const vercelPreview = location.hostname.endsWith(".vercel.app");
+const vercelPreview = location.hostname.endsWith(".vercel.app") || Capacitor.getPlatform() === "android";
 const localDrive = location.protocol === "http:" && location.hostname === "127.0.0.1";
 
 export function useDriveCatalog() {
@@ -17,7 +19,7 @@ export function useDriveCatalog() {
   useEffect(() => {
     if (!vercelPreview && !cloudDriveFlag) return;
     const controller = new AbortController();
-    void fetch("/api/acervo?status=1", { signal: controller.signal, cache: "no-store" })
+    void apiFetch("/api/acervo?status=1", { signal: controller.signal, cache: "no-store" })
       .then(async response => {
         if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
         const setup = await response.json();
@@ -34,7 +36,7 @@ export function useDriveCatalog() {
     if (!localDrive && !cloudDriveEnabled) return;
     try {
       const endpoint = cloudDriveEnabled ? "/api/acervo" : "/api/drive/catalog";
-      const response = await fetch(endpoint + (force ? "?refresh=1" : ""), { signal, cache: "no-store" });
+      const response = await apiFetch(endpoint + (force ? "?refresh=1" : ""), { signal, cache: "no-store" });
       if (cloudDriveEnabled && response.status === 401) {
         setCloudUnlocked(false);
         setItems([]);
@@ -48,7 +50,7 @@ export function useDriveCatalog() {
         return;
       }
       if (cloudDriveEnabled) setCloudUnlocked(true);
-      setItems(result.items);
+      setItems(result.items.map((item: Item) => ({ ...item, image: apiUrl(item.image) })));
       setStatus(result.items.length + " vídeos dos seus acervos" + (result.warning ? " · " + result.warning : ""));
     } catch {
       if (force && !signal?.aborted) setStatus("Acervo indisponível.");

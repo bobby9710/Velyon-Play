@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { parseSharedCatalog, sharedCatalogUrl, type SharedCatalog } from "./sharedCatalog";
+import { apiFetch } from "./apiBase";
 
 export function useSharedCatalog() {
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
@@ -11,7 +12,7 @@ export function useSharedCatalog() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch(sharedCatalogUrl, { signal: controller.signal });
+        const response = await apiFetch(sharedCatalogUrl, { signal: controller.signal });
         if (response.ok) update(parseSharedCatalog(await response.json()));
       } catch {}
     }
