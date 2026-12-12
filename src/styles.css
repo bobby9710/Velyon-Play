@@ -183,3 +183,13 @@
 .smart-tv .media-card:hover { transform: none; }
 .smart-tv .media-card, .smart-tv .nav-item, .smart-tv .icon-button { transition: none !important; }
 .smart-tv .live-player .premium-center { display: none; }
+
+.kids-music-shelf { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-block: 1.5rem; }
+.kids-music-shelf > div:first-of-type { display: flex; flex: 1 0 100%; align-items: baseline; gap: .75rem; }
+.kids-music-shelf h2, .kids-musicals h2 { margin: 0; }
+.kids-music-shelf .media-grid { flex: 1 0 100%; }
+.kids-mix-panel { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem; margin-block: 1.5rem; border: 1px solid #7657a5; border-radius: 1rem; background: linear-gradient(120deg,#36234e,#1a1525); }
+.kids-mix-art { display: grid; flex: 0 0 5rem; width: 5rem; height: 5rem; place-items: center; border-radius: 1rem; background: #6c3ed5; }
+.kids-mix-panel p { color: var(--muted,#aaa); }
+.kids-musicals > h2 { margin-block: 1.75rem .75rem; }
+@media (max-width: 640px) { .kids-mix-panel { align-items: flex-start; padding: 1rem; gap: .75rem; } .kids-mix-art { flex-basis: 3.5rem; width: 3.5rem; height: 3.5rem; } }

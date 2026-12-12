@@ -29,3 +29,33 @@ export function kidsItems(local: Item[], shared: Item[], approvals: ReadonlySet<
   ];
   return reviewed.filter(item => eligibleForKids(item) && (youtube || !item.youtubeId));
 }
+
+
+const normalizedKidsText = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export function isKidsMusical(item: Item) {
+  const text = normalizedKidsText([item.genre, item.title, item.seriesTitle, ...(item.alternateTitles || [])].filter(Boolean).join(" "));
+  return /\\b(musica|musicas|musical|musicais|music|cantiga|cantigas|cancao|cancoes|song|songs|karaoke|clipe musical|clipes musicais)\\b/.test(text);
+}
+
+export function kidsMusicalItems(items: Item[]) {
+  const musicalSeries = new Set(items.filter(isKidsMusical).filter(item => item.seriesId).map(item => `${item.kind}:${item.seriesId}`));
+  const seen = new Set<string>();
+  return items.filter(item => {
+    if (seen.has(item.id) || !(isKidsMusical(item) || item.seriesId && musicalSeries.has(`${item.kind}:${item.seriesId}`))) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
+export function kidsMusicMix(items: Item[]) {
+  const collections = new Map<string, Item[]>();
+  for (const item of kidsMusicalItems(items)) {
+    const key = `${item.kind}:${item.seriesId || item.id}`;
+    const group = collections.get(key) || [];
+    group.push(item);
+    collections.set(key, group);
+  }
+  return [...collections.values()].flatMap(group => group.sort((a,b) =>
+    (a.season || 1) - (b.season || 1) || (a.episode || 0) - (b.episode || 0)));
+}

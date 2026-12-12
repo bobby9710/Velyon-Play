@@ -60,15 +60,20 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 
-export default function EmbeddedPlayer({ item, onClose, onNext, onChannel, kids }: {
+export default function EmbeddedPlayer({ item, onClose, onNext, onChannel, kids, autoAdvance = false }: {
   item: Item;
   onClose: () => void;
   onNext?: () => void;
+  autoAdvance?: boolean;
   onChannel?: (delta: number) => void;
   kids?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   const iframe = useRef<HTMLIFrameElement>(null);
+  const nextAction = useRef(onNext);
+  nextAction.current = onNext;
+  const shouldAdvance = useRef(autoAdvance);
+  shouldAdvance.current = autoAdvance;
   const live = item.kind === "Canal";
   useEffect(() => {
     if (!live) return;
@@ -114,7 +119,7 @@ export default function EmbeddedPlayer({ item, onClose, onNext, onChannel, kids 
           onStateChange: event => {
             player = event.target;
             restoreProgress();
-            if (event.data === api.PlayerState.ENDED) saveProgress(true);
+            if (event.data === api.PlayerState.ENDED) { saveProgress(true); if (shouldAdvance.current) nextAction.current?.(); }
             else if (event.data === api.PlayerState.PAUSED) saveProgress();
           },
         },

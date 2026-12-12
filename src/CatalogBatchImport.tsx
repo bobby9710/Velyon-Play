@@ -21,6 +21,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   const [reviewPage, setReviewPage] = useState(0);
   const [pagesLoaded, setPagesLoaded] = useState(0);
   const [animationTitle, setAnimationTitle] = useState("");
+  const [musicalTitle, setMusicalTitle] = useState("");
   const disabled = working || busy;
   const selected = drafts.filter(draft => draft.selected);
   const pageCount = Math.ceil(drafts.length / importLimit);
@@ -40,6 +41,15 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
     if (!name) return;
     setDrafts(current => current.map(draft => draft.selected && !draft.blocked ? {
       ...draft, kind: "Série", genre: "Animação", seriesTitle: name, season: 1,
+      episode: draft.playlistPosition === undefined ? draft.episode : draft.playlistPosition + 1,
+    } : draft));
+  }
+
+  function classifyMusical() {
+    const name = musicalTitle.trim();
+    if (!name) return;
+    setDrafts(current => current.map(draft => draft.selected && !draft.blocked ? {
+      ...draft, kind: "Série", genre: "Musical", seriesTitle: name, season: 1,
       episode: draft.playlistPosition === undefined ? draft.episode : draft.playlistPosition + 1,
     } : draft));
   }
@@ -138,6 +148,12 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
           Classificar selecionados como desenho animado
         </button>
         <p>Os selecionados ficam na mesma série, com gênero Animação e episódios na ordem da playlist.</p>
+      </fieldset>}
+      {playlistInput && <fieldset disabled={disabled}>
+        <legend>Playlist musical do Kids</legend>
+        <label>Nome da playlist musical<input data-focusable maxLength={250} value={musicalTitle} onChange={event => setMusicalTitle(event.target.value)}/></label>
+        <button data-focusable type="button" disabled={!selected.length || !musicalTitle.trim()} onClick={classifyMusical}>Classificar selecionados como musicais</button>
+        <p>Marque também a aprovação para o Kids; os vídeos entrarão na aba Musicais e no mix contínuo.</p>
       </fieldset>}
       {pageCount > 1 && <div>
         <button data-focusable type="button" disabled={disabled || reviewPage === 0} onClick={() => setReviewPage(reviewPage - 1)}>Página anterior da revisão</button>

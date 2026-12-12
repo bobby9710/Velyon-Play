@@ -3,12 +3,12 @@ import type { SettingsSection } from "./SettingsScreen";
 import { readSpotlightSettings, saveSpotlightSettings, type SpotlightSettings } from "./spotlightSettings";
 import { recordPlayback } from "./playbackMetrics";
 import { activeProfile, kidsYoutubeAllowed, profileKey, profiles, switchProfile } from "./profiles";
-import { eligibleForKids, kidsItems, kidsMediaKey, readKidsApprovals, saveKidsApprovals } from "./kidsCatalog";
+import { eligibleForKids, kidsItems, kidsMediaKey, kidsMusicalItems, kidsMusicMix, readKidsApprovals, saveKidsApprovals } from "./kidsCatalog";
 import KidsExit from "./KidsExit";
 import { readRevisions, saveRevisions } from "./catalogRevisions";
 import { useSharedCatalog } from "./useSharedCatalog";
 import NextEpisodePrompt from "./NextEpisodePrompt";
-import{Home,Tv,Clapperboard,Layers,Search,Heart,History,Settings,Play,Info,ChevronRight,X,Menu,ArrowLeft,Sparkles}from"lucide-react";
+import{Home,Tv,Music,Clapperboard,Layers,Search,Heart,History,Settings,Play,Info,ChevronRight,X,Menu,ArrowLeft,Sparkles}from"lucide-react";
 import type Hls from"hls.js";import {sourcesFor,episodesFor,sourceWorked,sourceFailed} from "./sources";import {mergeCatalogs} from "./mergeCatalogs";import {usePlaybackSource} from "./usePlaybackSource";import SamsungPlayer,{samsungAvailable} from "./SamsungPlayer";import {initTV,remoteKey,tvPlatform} from "./tvPlatform";import {Pause,RotateCcw,RotateCw,Maximize,Volume2,VolumeX} from "lucide-react";import {nativePlay} from "./nativePlayer";import {App as NativeApp} from "@capacitor/app";import {Capacitor} from "@capacitor/core";import{type Item}from"./catalog";import {useCatalog} from "./remoteCatalog";import {useLivePlaylists} from "./useLivePlaylists";import {useGuide,GuideSettings,programmesFor} from "./epg";
 import {channelInScope,liveCatalog,type ChannelScope} from "./liveCatalog";
 import {isAnimeBroadcast} from "./iptv";
@@ -146,6 +146,7 @@ useEffect(() => {
 const [kidsProfile, setKidsProfile] = useState(() => kids ? undefined : profiles().find(profile => profile.kids === true));
 const nav = kids ? [
   ...NAV.filter(item => ["Início", "Pesquisar", "Favoritos", "Histórico"].includes(item.id)),
+  { id: "Musicais", icon: Music },
   { id: "Sair do Kids", icon: ArrowLeft },
 ] : NAV;
 const [autoAdvance, setAutoAdvance] = useState(() => {
@@ -177,6 +178,8 @@ function applyRevision(items: Item[] | null) {
   setDraftPreview(null);
 }
 const [kidsApprovals, setKidsApprovals] = useState(readKidsApprovals);
+ const [playbackQueue, setPlaybackQueue] = useState<Item[] | null>(null);
+ const playbackQueueRef = useRef<Item[] | null>(null);
 const [approvalError, setApprovalError] = useState("");
 function toggleKidsApproval(item: Item) {
   if (kids || !eligibleForKids(item)) return;
@@ -245,9 +248,10 @@ useEffect(() => {
   window.addEventListener("keydown", key, true);
   return () => window.removeEventListener("keydown", key, true);
 }, [playing, detail, page, open, infoOpen, channelScope, items, fullIds]);
-const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>!!i&&i.kind!=="Canal"&&progressOf(i.id)>0);const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;if(!playing&&!detail)focusOrigin.current=document.activeElement as HTMLElement;if(restart){try{localStorage.removeItem(profileKey("velyon-progress-" + item.id))}catch{}refreshProgress(n=>n+1)}nativeBusy.current=true;setDetail(null);setHistory(h=>[item.id,...h.filter(x=>x!==item.id)].slice(0,30));try{const desktop=(window as Window & {__TAURI__?:{core:{invoke:(cmd:string,args:Record<string,string|number|boolean>)=>Promise<number|null>}}}).__TAURI__;if(desktop&&item.stream&&item.kind!=="Anime"&&!isAnimeBroadcast(item)){setDesktopStatus("Reproduzindo em MPV. Feche a janela do player para retornar.");const sources=sourcesFor(item,"desktop");for(const url of sources){try{const position=await desktop.core.invoke("desktop_play",{url,title:item.title,position:item.kind==="Canal"?0:progressOf(item.id),live:item.kind==="Canal"&&!item.demo});try{const key=profileKey("velyon-progress-" + item.id);if(item.kind==="Canal"||position===0)localStorage.removeItem(key);else if(typeof position==="number"&&position>0)localStorage.setItem(key,String(position))}catch{}sourceWorked(item.id,"desktop",url);setDesktopStatus("");return}catch(e){if(String(e).includes("MPV indisponível"))break;sourceFailed(item.id,"desktop",url)}}setDesktopStatus("");setPlaying(item);return}let current=item;while(true){const result=await nativePlay(current.id,current.title,sourcesFor(current,"android"),current.kind==="Canal"&&!current.demo);if(result==="unavailable"||result==="failed"){setPlaying(current);break}if(result==="previous"||result==="next"){const channels=items.filter(i=>i.kind==="Canal"&&!i.demo);const index=channels.findIndex(i=>i.id===current.id);if(index<0||channels.length<2)break;current=channels[(index+(result==="next"?1:-1)+channels.length)%channels.length];const id=current.id;setHistory(h=>[id,...h.filter(x=>x!==id)].slice(0,30));continue}if(result!=="completed"||!autoAdvance||!current.seriesId)break;const list=episodesFor(items,current.seriesId);const idx=list.findIndex(i=>i.id===current.id);const next=idx>=0?list[idx+1]:undefined;if(!next||next.id===current.id)break;current=next;const nextId=current.id;setHistory(h=>[nextId,...h.filter(x=>x!==nextId)].slice(0,30))}}finally{nativeBusy.current=false;refreshProgress(n=>n+1)}}
-function toggle(item:Item){setFavorites(f=>f.includes(item.id)?f.filter(x=>x!==item.id):[...f,item.id])}
-const episodeList=playing?.seriesId?episodesFor(items,playing.seriesId):[];const episodeIndex=episodeList.findIndex(i=>i.id===playing?.id);const nextEpisode=episodeIndex>=0?episodeList[episodeIndex+1]:undefined;const filtered=items.filter(i=>page==="Início"||page==="Pesquisar"||page==="Favoritos"&&favorites.includes(i.id)||page==="Histórico"&&history.includes(i.id)||page==="TV ao Vivo"&&channelInScope(i,channelScope,fullIds)||page==="Filmes"&&i.kind==="Filme"||page==="Séries"&&i.kind==="Série"||page==="Animes"&&i.kind==="Anime");const channelGenres=["Todos",...Array.from(new Set(items.filter(i=>channelInScope(i,channelScope,fullIds)).map(i=>i.genre))).sort()];const entertainment=["Filmes","Séries","Animes"].includes(page);const genres=["Todos",...Array.from(new Set(filtered.map(i=>i.genre))).sort()];const years=Array.from(new Set(filtered.flatMap(i=>i.year?[i.year]:[]))).sort((a,b)=>b-a);const [shortOnly, setShortOnly] = useState(false);
+const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>!!i&&i.kind!=="Canal"&&progressOf(i.id)>0);const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;if(playbackQueueRef.current&&!playbackQueueRef.current.some(entry=>entry.id===item.id)){playbackQueueRef.current=null;setPlaybackQueue(null)}if(!playing&&!detail)focusOrigin.current=document.activeElement as HTMLElement;if(restart){try{localStorage.removeItem(profileKey("velyon-progress-" + item.id))}catch{}refreshProgress(n=>n+1)}nativeBusy.current=true;setDetail(null);setHistory(h=>[item.id,...h.filter(x=>x!==item.id)].slice(0,30));try{const desktop=(window as Window & {__TAURI__?:{core:{invoke:(cmd:string,args:Record<string,string|number|boolean>)=>Promise<number|null>}}}).__TAURI__;if(desktop&&item.stream&&item.kind!=="Anime"&&!isAnimeBroadcast(item)){setDesktopStatus("Reproduzindo em MPV. Feche a janela do player para retornar.");const sources=sourcesFor(item,"desktop");for(const url of sources){try{const position=await desktop.core.invoke("desktop_play",{url,title:item.title,position:item.kind==="Canal"?0:progressOf(item.id),live:item.kind==="Canal"&&!item.demo});try{const key=profileKey("velyon-progress-" + item.id);if(item.kind==="Canal"||position===0)localStorage.removeItem(key);else if(typeof position==="number"&&position>0)localStorage.setItem(key,String(position))}catch{}sourceWorked(item.id,"desktop",url);setDesktopStatus("");return}catch(e){if(String(e).includes("MPV indisponível"))break;sourceFailed(item.id,"desktop",url)}}setDesktopStatus("");setPlaying(item);return}let current=item;while(true){const result=await nativePlay(current.id,current.title,sourcesFor(current,"android"),current.kind==="Canal"&&!current.demo);if(result==="unavailable"||result==="failed"){setPlaying(current);break}if(result==="previous"||result==="next"){const channels=items.filter(i=>i.kind==="Canal"&&!i.demo);const index=channels.findIndex(i=>i.id===current.id);if(index<0||channels.length<2)break;current=channels[(index+(result==="next"?1:-1)+channels.length)%channels.length];const id=current.id;setHistory(h=>[id,...h.filter(x=>x!==id)].slice(0,30));continue}if(result!=="completed")break;const queue=playbackQueueRef.current;if(queue){const index=queue.findIndex(entry=>entry.id===current.id);const next=queue[index+1];if(!next)break;current=next;setHistory(h=>[current.id,...h.filter(id=>id!==current.id)].slice(0,30));continue}if(!autoAdvance||!current.seriesId)break;const list=episodesFor(items,current.seriesId);const idx=list.findIndex(i=>i.id===current.id);const next=idx>=0?list[idx+1]:undefined;if(!next||next.id===current.id)break;current=next;const nextId=current.id;setHistory(h=>[nextId,...h.filter(x=>x!==nextId)].slice(0,30))}}finally{nativeBusy.current=false;refreshProgress(n=>n+1)}}
+function startKidsMusicMix(queue: Item[]) { if (!queue.length) return; playbackQueueRef.current = queue; setPlaybackQueue(queue); void play(queue[0]); }
+ function toggle(item:Item){setFavorites(f=>f.includes(item.id)?f.filter(x=>x!==item.id):[...f,item.id])}
+const episodeList=playing?.seriesId?episodesFor(items,playing.seriesId):[];const episodeIndex=episodeList.findIndex(i=>i.id===playing?.id);const nextEpisode=episodeIndex>=0?episodeList[episodeIndex+1]:undefined;const queueIndex=playing&&playbackQueue?playbackQueue.findIndex(item=>item.id===playing.id):-1;const queuedNext=queueIndex>=0?playbackQueue?.[queueIndex+1]:undefined;const playbackNext=playbackQueue?queuedNext:nextEpisode;const filtered=items.filter(i=>page==="Início"||page==="Pesquisar"||page==="Favoritos"&&favorites.includes(i.id)||page==="Histórico"&&history.includes(i.id)||page==="TV ao Vivo"&&channelInScope(i,channelScope,fullIds)||page==="Filmes"&&i.kind==="Filme"||page==="Séries"&&i.kind==="Série"||page==="Animes"&&i.kind==="Anime");const channelGenres=["Todos",...Array.from(new Set(items.filter(i=>channelInScope(i,channelScope,fullIds)).map(i=>i.genre))).sort()];const entertainment=["Filmes","Séries","Animes"].includes(page);const genres=["Todos",...Array.from(new Set(filtered.map(i=>i.genre))).sort()];const years=Array.from(new Set(filtered.flatMap(i=>i.year?[i.year]:[]))).sort((a,b)=>b-a);const [shortOnly, setShortOnly] = useState(false);
 const regionalChannels = items.filter(item => channelInScope(item, "rs", fullIds));
 const shorts = items.filter(item => item.kind === "Filme" && item.durationMinutes && item.durationMinutes < 40);
 const historyOrder = new Map(history.map((id, index) => [id, index]));
@@ -320,6 +324,9 @@ const detailEpisodes=detail?.seriesId?episodesFor(items,detail.seriesId):[];cons
 })}</div>;
 const kidsFeatured = kids && page === "Início"
   ? groupTitles(items.filter(item => !kidsGenre || item.genre === kidsGenre)) : [];
+ const kidsMusical = kids ? kidsMusicalItems(items) : [];
+ const kidsMusicMixQueue = kids ? kidsMusicMix(items) : [];
+ const kidsMusicCollections = groupTitles(kidsMusical);
 const profileName = profile.name;
 function navigate(destination: string) {
   setPage(destination);
@@ -358,6 +365,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
     <span className="kids-symbol" aria-hidden="true"><Sparkles size={38}/></span>
     <h1>Velyon Kids</h1>
   </div>
+  {kidsMusicCollections.length > 0 && <div className="kids-music-shelf"><div><span className="eyebrow">PLAYLISTS APROVADAS</span><h2>Musicais</h2></div><button data-focusable className="primary" onClick={() => startKidsMusicMix(kidsMusicMixQueue)}><Music size={18}/> Mix musical</button>{cards(kidsMusicCollections)}<button data-focusable className="secondary" onClick={() => navigate("Musicais")}>Ver Musicais</button></div>}
   {kidsGenres.length > 1 && <div className="anime-filters" role="group" aria-label="Categorias do Kids">
     {["", ...kidsGenres].map(genre => <button key={genre} data-focusable aria-pressed={kidsGenre === genre}
       onClick={() => { setKidsGenre(genre); setContentLimit(48); }}>{genre || "Tudo"}</button>)}
@@ -366,7 +374,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
     {kidsFeatured.length > contentLimit &&
       <button data-focusable className="secondary" onClick={() => setContentLimit(limit => limit + 48)}>Carregar mais títulos</button>}
   </> : <p className="empty">Os vídeos aprovados pelo responsável aparecem aqui.</p>}
-</section>:page==="Início"?<>
+</section>:kids&&page==="Musicais"?<section className="kids-home kids-musicals listing"><div className="kids-welcome"><span className="kids-symbol" aria-hidden="true"><Music size={38}/></span><div><h1>Musicais</h1><p>Canções e clipes aprovados para o Kids.</p></div></div>{kidsMusicMixQueue.length>0?<><div className="kids-mix-panel"><span className="kids-mix-art" aria-hidden="true"><Music size={42}/></span><div><span className="eyebrow">TOQUE CONTÍNUO</span><h2>Mix musical</h2><p>{kidsMusicMixQueue.length} vídeos · {kidsMusicCollections.length} playlists</p><button data-focusable className="primary" onClick={()=>startKidsMusicMix(kidsMusicMixQueue)}><Play size={18}/> Reproduzir mix</button></div></div><h2>Playlists musicais</h2>{cards(kidsMusicCollections)}</>:<p className="empty">As playlists musicais aprovadas para o Kids aparecerão aqui. No painel de importação, classifique os vídeos como musicais e marque a aprovação para o Kids.</p>}</section>:page==="Início"?<>
   <HomeSpotlight items={highlights} settings={spotlightSettings}
     onRotation={enabled => updateSpotlight({ ...spotlightSettings, mode: enabled ? "on" : "off" })} suspended={!!(detail || playing || open)} onPlay={item => void play(item)} onDetails={openDetail}/>
   {continuing.length>0&&<BrowseShelf title="Continuar assistindo"><div className="media-grid">{continuing.map(item=><div className="resume-entry" key={item.id}><button data-focusable className="media-card resume-card" key={item.id} aria-label={"Continuar assistindo " + item.title} onClick={()=>void play(item)}><img src={item.image} alt="" loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith("/favicon.svg"))e.currentTarget.src=iconUrl}}/><span className="media-title">{item.title}</span><span className="media-kind">{item.seriesId && <>T{item.season} · E{item.episode} · </>}Parou em {Math.floor(progressOf(item.id)/60)}:{String(Math.floor(progressOf(item.id)%60)).padStart(2,"0")}</span>{!!item.durationMinutes && <progress aria-label="Progresso assistido" max={item.durationMinutes*60} value={progressOf(item.id)}/>}</button>
@@ -435,6 +443,6 @@ return <div className={kids ? "app kids-mode" : "app"}>
     const index=channels.findIndex(i=>i.id===playing.id);
     if(index>=0&&channels.length>1)void play(channels[(index+delta+channels.length)%channels.length]);
   }}
-  autoAdvance={autoAdvance} nextTitle={nextEpisode?.title}
-  onNext={nextEpisode?()=>{void play(nextEpisode)}:undefined}
-  onClose={()=>{setPlaying(null);refreshProgress(n=>n+1)}}/>}</div>}
+  autoAdvance={autoAdvance || !!playbackQueue} nextTitle={playbackNext?.title}
+  onNext={playbackNext?()=>{void play(playbackNext)}:undefined}
+  onClose={()=>{setPlaying(null);playbackQueueRef.current=null;setPlaybackQueue(null);refreshProgress(n=>n+1)}}/>}</div>}
