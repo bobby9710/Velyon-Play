@@ -59,3 +59,12 @@ export function kidsMusicMix(items: Item[]) {
   return [...collections.values()].flatMap(group => group.sort((a,b) =>
     (a.season || 1) - (b.season || 1) || (a.episode || 0) - (b.episode || 0)));
 }
+
+export function shuffleMusicQueue(queue: Item[], random: () => number = Math.random) {
+  const shuffled = [...queue];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const target = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
+  }
+  return shuffled;
+}
