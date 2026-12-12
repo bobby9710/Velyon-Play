@@ -9,6 +9,7 @@ type YouTubePlayer = {
   getCurrentTime(): number;
   getDuration(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
+  playVideo(): void;
   destroy(): void;
 };
 type YouTubeApi = {
@@ -79,6 +80,9 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
   function reveal() {
     setControlsVisible(true);
     window.clearTimeout(hideTimer.current);
+    // Pointer events from the cross-origin YouTube iframe do not reach this page.
+    // Keep the Velyon header available so Back and episode controls remain reachable.
+    if (item.youtubeId || item.spallaLiveId) return;
     hideTimer.current = window.setTimeout(() => setControlsVisible(false), 3500);
   }
   useEffect(() => {
@@ -128,6 +132,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
           onReady: event => {
             player = event.target;
             restoreProgress();
+            try { event.target.playVideo(); } catch {}
             poll = window.setInterval(() => {
               restoreProgress();
               saveProgress();
