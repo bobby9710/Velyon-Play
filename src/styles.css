@@ -4,7 +4,7 @@
 .player-overlay header{display:flex;align-items:center;gap:30px;padding:18px 26px;background:#090916}.player-overlay header button{border:0;background:none;color:white;display:flex;gap:10px;align-items:center}.player-overlay video{width:100%;flex:1;min-height:0}.player-overlay p{margin:auto}
 .player-status{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);background:#111d;padding:10px 20px;border-radius:10px;pointer-events:none}
 .player-status:empty{display:none}
-.player-overlay header button:last-child{margin-left:auto}
+.player-overlay header button:last-child{margin-left:auto}.player-overlay header .channel-skip{margin-left:0;white-space:nowrap}.player-empty-actions{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}.player-empty-actions button{display:inline-flex;align-items:center;gap:6px}
 
 .desktop-status{position:fixed;bottom:24px;right:24px;max-width: min(480px,90vw);z-index:12;background:#201735;color:white;padding:16px;border:1px solid #7545ff;border-radius:12px}.desktop-status button{display:block;margin-top:8px;background:#7545ff;color:white;border:0;padding:8px 12px;border-radius:8px}
 

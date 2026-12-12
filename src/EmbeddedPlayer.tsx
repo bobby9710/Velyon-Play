@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
 import { setLiveRemoteMode } from "./nativePlayer";
 import { catalogTitle } from "./vodCatalog";
@@ -60,10 +60,11 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 
-export default function EmbeddedPlayer({ item, onClose, onNext, kids }: {
+export default function EmbeddedPlayer({ item, onClose, onNext, onChannel, kids }: {
   item: Item;
   onClose: () => void;
   onNext?: () => void;
+  onChannel?: (delta: number) => void;
   kids?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
@@ -142,7 +143,7 @@ export default function EmbeddedPlayer({ item, onClose, onNext, kids }: {
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong title={item.title}>{catalogTitle(item)}</strong>
-      {live && <span className="live-label">AO VIVO</span>}
+      {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
     </header>
