@@ -1,13 +1,14 @@
 import { profileKey } from "./profiles";
 import NextEpisodePrompt from "./NextEpisodePrompt";
 import { useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
 import { apiUrl } from "./apiBase";
 
-export default function DrivePlayer({ item, onClose, onNext, nextTitle, autoAdvance }: {
+export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTitle, autoAdvance }: {
   item: Item;
   onClose: () => void;
+  onPrevious?: () => void;
   onNext?: () => void;
   nextTitle?: string;
   autoAdvance: boolean;
@@ -33,9 +34,11 @@ export default function DrivePlayer({ item, onClose, onNext, nextTitle, autoAdva
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong>{item.title}</strong>
+      {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
       <button data-focusable onClick={() => void video.current?.requestFullscreen?.().catch(() => {})}>Tela cheia</button>
     </header>
+    {!item.kind || item.kind !== "Canal" ? (onPrevious || onNext) && <div className="episode-navigation">{onPrevious && <button data-focusable aria-label="Episódio anterior" onClick={onPrevious}><ArrowLeft/><span>Anterior</span></button>}{onNext && <button data-focusable aria-label="Próximo episódio" onClick={onNext}><span>Próximo</span><ChevronRight/></button>}</div> : null}
     <div className="premium-stage">
       <video ref={video} key={attempt} src={source} controls autoPlay playsInline onEnded={() => setShowNext(autoAdvance && !!onNext)} onPlay={() => setShowNext(false)}
         onLoadedMetadata={event => {

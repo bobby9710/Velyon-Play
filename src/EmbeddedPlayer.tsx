@@ -60,16 +60,20 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 
-export default function EmbeddedPlayer({ item, onClose, onNext, onChannel, kids, autoAdvance = false }: {
+export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, nextTitle, onChannel, kids, autoAdvance = false }: {
   item: Item;
   onClose: () => void;
+  onPrevious?: () => void;
   onNext?: () => void;
+  nextTitle?: string;
   autoAdvance?: boolean;
   onChannel?: (delta: number) => void;
   kids?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
   const iframe = useRef<HTMLIFrameElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
   const nextAction = useRef(onNext);
   nextAction.current = onNext;
   const shouldAdvance = useRef(autoAdvance);
@@ -138,23 +142,34 @@ export default function EmbeddedPlayer({ item, onClose, onNext, onChannel, kids,
     ? new URL("https://beyond.spalla.io/player/?live=" + item.spallaLiveId)
     : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=1&playsinline=1&cc_load_policy=0&hl=pt-BR");
 
+  source.searchParams.set("fs", "0");
   if (kids && !live) source.searchParams.set("rel", "0");
   if (item.youtubeId) {
     source.searchParams.set("enablejsapi", "1");
     source.searchParams.set("origin", window.location.origin);
   }
 
-  return <div className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}`}>
+  function toggleFullscreen() {
+    const node = container.current;
+    if (document.fullscreenElement) { void document.exitFullscreen().catch(() => setFallbackFullscreen(false)); return; }
+    if (node?.requestFullscreen) void node.requestFullscreen().then(() => setFallbackFullscreen(false)).catch(() => setFallbackFullscreen(value => !value));
+    else setFallbackFullscreen(value => !value);
+  }
+
+  return <div ref={container} className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}`}>
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong title={item.title}>{catalogTitle(item)}</strong>
       {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}
+      {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
+      <button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement || fallbackFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
     </header>
+    {!live && (onPrevious || onNext) && <div className="episode-navigation">{onPrevious && <button data-focusable aria-label="Episódio anterior" onClick={onPrevious}><ArrowLeft/><span>Anterior</span></button>}{onNext && <button data-focusable aria-label="Próximo episódio" onClick={onNext}><span>Próximo</span><ChevronRight/></button>}</div>}
     <iframe key={attempt} ref={iframe} title={item.title} src={source.href}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
-      allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+      allow="autoplay; encrypted-media; picture-in-picture" />
   </div>;
 }

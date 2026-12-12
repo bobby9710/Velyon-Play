@@ -4,8 +4,8 @@ import { sourceFailed, sourceWorked } from "./sources";
 
 type NativeResult = "unavailable" | "failed" | "completed" | "closed" | "previous" | "next";
 const player = registerPlugin<{
-  play(options: { url: string; urls: string[]; title: string; position: number; live: boolean }): Promise<{
-    position: number; failed: boolean; completed?: boolean; channelDelta?: number; workedUrl?: string;
+  play(options: { url: string; urls: string[]; title: string; position: number; live: boolean; canPrevious: boolean; canNext: boolean }): Promise<{
+    position: number; failed: boolean; completed?: boolean; channelDelta?: number; episodeDelta?: number; workedUrl?: string;
   }>;
   setLiveRemoteMode(options: { enabled: boolean }): Promise<void>;
 }>("VelyonPlayer");
@@ -15,7 +15,7 @@ export async function setLiveRemoteMode(enabled: boolean) {
   try { await player.setLiveRemoteMode({ enabled }); } catch { /* Older APKs do not expose this bridge method. */ }
 }
 
-export async function nativePlay(id: string, title: string, urls: string[], live = false): Promise<NativeResult> {
+export async function nativePlay(id: string, title: string, urls: string[], live = false, canPrevious = false, canNext = false): Promise<NativeResult> {
   if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer") || !urls.length) {
     return "unavailable";
   }
@@ -23,7 +23,7 @@ export async function nativePlay(id: string, title: string, urls: string[], live
   let position = 0;
   try { position = Math.max(0, Number(localStorage.getItem(key)) || 0) * 1000; } catch {}
   try {
-    const result = await player.play({ url: urls[0], urls, title, position: live ? 0 : Math.round(position), live });
+    const result = await player.play({ url: urls[0], urls, title, position: live ? 0 : Math.round(position), live, canPrevious: !live && canPrevious, canNext: !live && canNext });
     try {
       if (live || result.completed) localStorage.removeItem(key);
       else if (!result.failed || result.position > 0) localStorage.setItem(key, String(result.position / 1000));
@@ -35,6 +35,8 @@ export async function nativePlay(id: string, title: string, urls: string[], live
     if (result.workedUrl && urls.includes(result.workedUrl)) sourceWorked(id, "android", result.workedUrl);
     if (result.channelDelta === 1) return "next";
     if (result.channelDelta === -1) return "previous";
+    if (result.episodeDelta === 1) return "next";
+    if (result.episodeDelta === -1) return "previous";
     return result.completed ? "completed" : "closed";
   } catch { return "failed"; }
 }

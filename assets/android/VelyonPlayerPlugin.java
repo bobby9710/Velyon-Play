@@ -35,6 +35,8 @@ public class VelyonPlayerPlugin extends Plugin {
         intent.putExtra("live", Boolean.TRUE.equals(call.getBoolean("live", false)));
         intent.putExtra("title", call.getString("title", "Velyon Play"));
         intent.putExtra("position", call.getLong("position", 0L));
+        intent.putExtra("canPrevious", Boolean.TRUE.equals(call.getBoolean("canPrevious", false)));
+        intent.putExtra("canNext", Boolean.TRUE.equals(call.getBoolean("canNext", false)));
         startActivityForResult(call, intent, "finished");
     }
 
@@ -53,6 +55,7 @@ public class VelyonPlayerPlugin extends Plugin {
         out.put("failed", data != null && data.getBooleanExtra("failed", false));
         out.put("completed", data != null && data.getBooleanExtra("completed", false));
         out.put("channelDelta", data == null ? 0 : data.getIntExtra("channelDelta", 0));
+        out.put("episodeDelta", data == null ? 0 : data.getIntExtra("episodeDelta", 0));
         if (data != null) out.put("workedUrl", data.getStringExtra("workedUrl"));
         call.resolve(out);
     }
