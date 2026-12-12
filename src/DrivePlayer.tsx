@@ -1,6 +1,6 @@
 import { profileKey } from "./profiles";
 import NextEpisodePrompt from "./NextEpisodePrompt";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
 import { apiUrl } from "./apiBase";
@@ -17,6 +17,10 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
   const [convert, setConvert] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  function reveal() { setControlsVisible(true); clearTimeout(hideTimer.current); hideTimer.current = setTimeout(() => setControlsVisible(false), 3500); }
+  useEffect(() => { reveal(); return () => clearTimeout(hideTimer.current); }, [item.id]);
   const video = useRef<HTMLVideoElement>(null);
   const source = item.cloudDrive ? apiUrl("/api/acervo?id=" + encodeURIComponent(item.driveId!))
     : apiUrl("/api/drive/video/" + encodeURIComponent(item.driveId!) + (convert ? "?convert=1" : ""));
@@ -30,7 +34,7 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
     } catch {}
   }
 
-  return <div className="player-overlay premium-player">
+  return <div className={"player-overlay premium-player"+(controlsVisible?"":" controls-hidden")} onPointerMove={reveal} onPointerDown={reveal} onKeyDown={reveal} onFocus={reveal}>
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong>{item.title}</strong>

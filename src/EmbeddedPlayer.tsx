@@ -74,6 +74,19 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
   const iframe = useRef<HTMLIFrameElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const hideTimer = useRef<number | undefined>(undefined);
+  function reveal() {
+    setControlsVisible(true);
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => setControlsVisible(false), 3500);
+  }
+  useEffect(() => {
+    reveal();
+    const fullscreenChanged = () => setFallbackFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", fullscreenChanged);
+    return () => { window.clearTimeout(hideTimer.current); document.removeEventListener("fullscreenchange", fullscreenChanged); };
+  }, [item.id]);
   const nextAction = useRef(onNext);
   nextAction.current = onNext;
   const shouldAdvance = useRef(autoAdvance);
@@ -156,7 +169,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     else setFallbackFullscreen(value => !value);
   }
 
-  return <div ref={container} className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}`}>
+  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}`}>
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong title={item.title}>{catalogTitle(item)}</strong>
@@ -170,6 +183,6 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     <iframe key={attempt} ref={iframe} title={item.title} src={source.href}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
-      allow="autoplay; encrypted-media; picture-in-picture" />
+      allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen />
   </div>;
 }
