@@ -93,8 +93,12 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       setDrafts(importedDrafts.map(draft => {
         const current = published.get(sourceKey(videoSource(draft.url)));
         const reclassify = canReclassifyImport(draft, current);
-        return { ...draft, selected: !draft.blocked && (!current || reclassify),
+        const musicalRefresh = !!current && draft.genre === "Musical" && current.kind === "Série" &&
+          !!current.seriesId && seriesName(current.seriesTitle || "") === seriesName(draft.seriesTitle) &&
+          (current.genre !== "Musical" || current.kidsApproved !== true);
+        return { ...draft, selected: !draft.blocked && (!current || reclassify || musicalRefresh),
           notice: [draft.notice, reclassify ? "Publicado como filme. Ao salvar, será movido para a série."
+            : musicalRefresh ? "Atualizar gênero musical e aprovação Kids."
             : current ? "Este vídeo já está publicado." : ""].filter(Boolean).join(" ") };
       }));
       if (importedDrafts.some(draft => draft.genre === "Musical")) setApproveKids(true);

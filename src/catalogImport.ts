@@ -205,7 +205,9 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
     const source = videoSource(draft.url);
     const key = sourceKey(source);
     const current = published.get(key);
-    if (sources.has(key) || (current && !canReclassifyImport(draft, current))) { duplicates++; continue; }
+    const musicalRefresh = !!current && draft.genre === "Musical" && current.kind === "Série" &&
+      !!current.seriesId && seriesName(current.seriesTitle || "") === seriesName(draft.seriesTitle);
+    if (sources.has(key) || (current && !canReclassifyImport(draft, current) && !musicalRefresh)) { duplicates++; continue; }
     const title = draft.title.trim();
     const seriesTitle = draft.seriesTitle.trim();
     const image = httpsUrl(draft.image);
@@ -221,9 +223,11 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
       const group = groupKey(draft.kind, seriesTitle);
       const seriesId = ids.get(group) ?? "shared-series-" + newId();
       const slot = episodeKey(seriesId, draft.season, draft.episode);
-      if (episodes.has(slot)) throw new Error(seriesTitle + " já tem um episódio com esse número na temporada.");
+      const sameExistingEpisode = current?.seriesId === seriesId &&
+        (current.season ?? 1) === draft.season && (current.episode ?? 1) === draft.episode;
+      if (episodes.has(slot) && !sameExistingEpisode) throw new Error(seriesTitle + " já tem um episódio com esse número na temporada.");
       ids.set(group, seriesId);
-      episodes.add(slot);
+      if (!episodes.has(slot)) episodes.add(slot);
       coordinates = { seriesId, seriesTitle, season: draft.season, episode: draft.episode };
     }
     sources.add(key);
