@@ -87,6 +87,39 @@
 .embedded-player > header {
   position: relative;
   inset: auto;
+  min-width: 0;
+  gap: clamp(8px, 1.5vw, 24px);
+  padding: 12px clamp(12px, 2vw, 26px);
+}
+
+.embedded-player > header > strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.embedded-player > header > button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.embedded-player > header > button:last-child {
+  margin-left: 0;
+}
+
+@media (max-width: 640px) {
+  .embedded-player > header {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .embedded-player > header > button {
+    min-height: 44px;
+    gap: 5px;
+  }
 }
 
 .embedded-player > iframe {
