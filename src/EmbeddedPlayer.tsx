@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
-import { setLiveRemoteMode } from "./nativePlayer";
+import { setLiveRemoteMode, setVideoDisplayMode } from "./nativePlayer";
 import { catalogTitle } from "./vodCatalog";
 import { profileKey } from "./profiles";
 
@@ -107,6 +107,11 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     void setLiveRemoteMode(true);
     return () => { void setLiveRemoteMode(false); };
   }, [live, item.id]);
+  useEffect(() => {
+    if (preloadOnly) return;
+    void setVideoDisplayMode(true);
+    return () => { void setVideoDisplayMode(false); };
+  }, [item.id, preloadOnly]);
   useEffect(() => {
     if (live || !item.youtubeId) return;
     let active = true;

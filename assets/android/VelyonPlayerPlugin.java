@@ -17,6 +17,13 @@ public class VelyonPlayerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setVideoDisplayMode(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setVideoDisplayMode(enabled);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void play(PluginCall call) {
         ArrayList<String> urls = new ArrayList<>();
         JSArray input = call.getArray("urls");
