@@ -7,7 +7,13 @@ const player = registerPlugin<{
   play(options: { url: string; urls: string[]; title: string; position: number; live: boolean }): Promise<{
     position: number; failed: boolean; completed?: boolean; channelDelta?: number; workedUrl?: string;
   }>;
+  setLiveRemoteMode(options: { enabled: boolean }): Promise<void>;
 }>("VelyonPlayer");
+
+export async function setLiveRemoteMode(enabled: boolean) {
+  if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return;
+  try { await player.setLiveRemoteMode({ enabled }); } catch { /* Older APKs do not expose this bridge method. */ }
+}
 
 export async function nativePlay(id: string, title: string, urls: string[], live = false): Promise<NativeResult> {
   if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer") || !urls.length) {

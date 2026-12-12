@@ -146,3 +146,7 @@
   background: #18132b;
   color: #fff;
 }
+
+.smart-tv .media-card:hover { transform: none; }
+.smart-tv .media-card, .smart-tv .nav-item, .smart-tv .icon-button { transition: none !important; }
+.smart-tv .live-player .premium-center { display: none; }

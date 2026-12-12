@@ -552,3 +552,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .avatar-empty { margin: 8px 0; color: var(--muted); font-size: 13px; }
 .avatar-more { margin-top: 11px; }
+
+/* Keep long series details inside television safe areas. */
+.smart-tv .modal-backdrop { display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 3vh 4vw; }
+.smart-tv .detail { width: min(900px, 92vw); max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain; }
+.smart-tv .detail > img { height: min(32dvh, 270px); min-height: 130px; }
+.smart-tv .detail-body { padding: 18px 26px 24px; }
+.smart-tv .detail h2 { max-width: 100%; font-size: clamp(24px, 3vw, 38px); overflow-wrap: anywhere; }
+.smart-tv .detail-info { margin-top: 14px; }
+.smart-tv .episode-list { max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; }

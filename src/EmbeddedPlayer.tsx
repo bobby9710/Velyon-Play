@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { Item } from "./catalog";
+import { setLiveRemoteMode } from "./nativePlayer";
 
 export default function EmbeddedPlayer({ item, onClose, onNext, kids }: {
   item: Item;
@@ -10,13 +11,18 @@ export default function EmbeddedPlayer({ item, onClose, onNext, kids }: {
 }) {
   const [attempt, setAttempt] = useState(0);
   const live = item.kind === "Canal";
+  useEffect(() => {
+    if (!live) return;
+    void setLiveRemoteMode(true);
+    return () => { void setLiveRemoteMode(false); };
+  }, [live, item.id]);
   const source = item.spallaLiveId
     ? new URL("https://beyond.spalla.io/player/?live=" + item.spallaLiveId)
     : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=1&playsinline=1&cc_lang_pref=pt-BR&hl=pt-BR");
 
   if (kids && !live) source.searchParams.set("rel", "0");
 
-  return <div className="player-overlay premium-player embedded-player">
+  return <div className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}`}>
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong>{item.title}</strong>

@@ -48,8 +48,26 @@ for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java","VelyonUpdate
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.ServerPath;
+import android.view.KeyEvent;
 import java.io.File;
 public class MainActivity extends BridgeActivity {
+ private boolean liveRemoteMode = false;
+ public void setLiveRemoteMode(boolean enabled) { liveRemoteMode = enabled; }
+ @Override public boolean dispatchKeyEvent(KeyEvent event) {
+  if (liveRemoteMode && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+   int key = event.getKeyCode(); String arrow = null;
+   if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_CHANNEL_DOWN) arrow = "ArrowLeft";
+   else if (key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_CHANNEL_UP) arrow = "ArrowRight";
+   else if (key == KeyEvent.KEYCODE_DPAD_UP) arrow = "ArrowUp";
+   else if (key == KeyEvent.KEYCODE_DPAD_DOWN) arrow = "ArrowDown";
+   if (arrow != null && getBridge() != null && getBridge().getWebView() != null) {
+    String script = "window.dispatchEvent(new KeyboardEvent('keydown',{key:'" + arrow + "',bubbles:true,cancelable:true}))";
+    runOnUiThread(() -> getBridge().getWebView().evaluateJavascript(script, null));
+    return true;
+   }
+  }
+  return super.dispatchKeyEvent(event);
+ }
  @Override public void onCreate(Bundle savedInstanceState){
   registerPlugin(VelyonPlayerPlugin.class);
   registerPlugin(VelyonUpdatesPlugin.class);
