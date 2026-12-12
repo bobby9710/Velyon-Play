@@ -1,8 +1,64 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { Item } from "./catalog";
 import { setLiveRemoteMode } from "./nativePlayer";
 import { catalogTitle } from "./vodCatalog";
+import { profileKey } from "./profiles";
+
+type YouTubePlayer = {
+  getCurrentTime(): number;
+  getDuration(): number;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  destroy(): void;
+};
+type YouTubeApi = {
+  Player: new (iframe: HTMLIFrameElement, options: {
+    events: {
+      onReady: (event: { target: YouTubePlayer }) => void;
+      onStateChange: (event: { data: number; target: YouTubePlayer }) => void;
+    };
+  }) => YouTubePlayer;
+  PlayerState: { PLAYING: number; PAUSED: number; ENDED: number };
+};
+
+declare global {
+  interface Window {
+    YT?: YouTubeApi;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+let youtubeApiPromise: Promise<YouTubeApi> | undefined;
+function loadYouTubeApi(): Promise<YouTubeApi> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (youtubeApiPromise) return youtubeApiPromise;
+  youtubeApiPromise = new Promise<YouTubeApi>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error("YouTube IFrame API indisponível")), 12000);
+    const previousReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      previousReady?.();
+      window.clearTimeout(timeout);
+      if (window.YT?.Player) resolve(window.YT);
+      else reject(new Error("YouTube IFrame API não inicializou"));
+    };
+    let script = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]');
+    if (!script) {
+      script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      document.head.appendChild(script);
+    }
+    script.addEventListener("error", () => {
+      window.clearTimeout(timeout);
+      reject(new Error("Falha ao carregar a API do YouTube"));
+    }, { once: true });
+  }).catch(error => {
+    youtubeApiPromise = undefined;
+    throw error;
+  });
+  return youtubeApiPromise;
+}
+
 
 export default function EmbeddedPlayer({ item, onClose, onNext, kids }: {
   item: Item;
@@ -11,17 +67,76 @@ export default function EmbeddedPlayer({ item, onClose, onNext, kids }: {
   kids?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
+  const iframe = useRef<HTMLIFrameElement>(null);
   const live = item.kind === "Canal";
   useEffect(() => {
     if (!live) return;
     void setLiveRemoteMode(true);
     return () => { void setLiveRemoteMode(false); };
   }, [live, item.id]);
+  useEffect(() => {
+    if (live || !item.youtubeId) return;
+    let active = true;
+    let player: YouTubePlayer | undefined;
+    let poll: number | undefined;
+    let pendingResume = 0;
+    const key = profileKey("velyon-progress-" + item.id);
+    const saveProgress = (ended = false) => {
+      if (!player) return;
+      const current = player.getCurrentTime();
+      const duration = player.getDuration();
+      try {
+        if (ended || duration > 0 && duration - current < 5) localStorage.removeItem(key);
+        else if (current > 0) localStorage.setItem(key, String(current));
+      } catch {}
+    };
+    const restoreProgress = () => {
+      if (!player || pendingResume <= 0) return;
+      const duration = player.getDuration();
+      if (duration <= 0) return;
+      if (pendingResume < duration - 5) player.seekTo(pendingResume, true);
+      pendingResume = 0;
+    };
+    try { pendingResume = Number(localStorage.getItem(key)) || 0; } catch {}
+    void loadYouTubeApi().then(api => {
+      if (!active || !iframe.current) return;
+      player = new api.Player(iframe.current, {
+        events: {
+          onReady: event => {
+            player = event.target;
+            restoreProgress();
+            poll = window.setInterval(() => {
+              restoreProgress();
+              saveProgress();
+            }, 2500);
+          },
+          onStateChange: event => {
+            player = event.target;
+            restoreProgress();
+            if (event.data === api.PlayerState.ENDED) saveProgress(true);
+            else if (event.data === api.PlayerState.PAUSED) saveProgress();
+          },
+        },
+      });
+    }).catch(() => {
+      // The regular YouTube iframe still plays if the API is blocked; progress tracking is best-effort.
+    });
+    return () => {
+      active = false;
+      if (poll !== undefined) window.clearInterval(poll);
+      saveProgress();
+      player?.destroy();
+    };
+  }, [attempt, item.id, item.youtubeId, live]);
   const source = item.spallaLiveId
     ? new URL("https://beyond.spalla.io/player/?live=" + item.spallaLiveId)
     : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=1&playsinline=1&cc_load_policy=0&hl=pt-BR");
 
   if (kids && !live) source.searchParams.set("rel", "0");
+  if (item.youtubeId) {
+    source.searchParams.set("enablejsapi", "1");
+    source.searchParams.set("origin", window.location.origin);
+  }
 
   return <div className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}`}>
     <header>
@@ -31,7 +146,7 @@ export default function EmbeddedPlayer({ item, onClose, onNext, kids }: {
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
     </header>
-    <iframe key={attempt} title={item.title} src={source.href}
+    <iframe key={attempt} ref={iframe} title={item.title} src={source.href}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
