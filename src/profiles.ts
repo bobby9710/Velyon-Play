@@ -99,7 +99,7 @@ export async function exitKids(pin: string) {
 }
 
 export function kidsYoutubeAllowed() {
-  try { return localStorage.getItem(youtubeKey) === "on"; } catch { return false; }
+  try { return localStorage.getItem(youtubeKey) !== "off"; } catch { return true; }
 }
 
 export function setKidsYoutubeAllowed(allowed: boolean) {

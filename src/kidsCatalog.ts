@@ -35,7 +35,7 @@ const normalizedKidsText = (value: string) => value.normalize("NFD").replace(/[\
 
 export function isKidsMusical(item: Item) {
   const text = normalizedKidsText([item.genre, item.title, item.seriesTitle, ...(item.alternateTitles || [])].filter(Boolean).join(" "));
-  return /\\b(musica|musicas|musical|musicais|music|cantiga|cantigas|cancao|cancoes|song|songs|karaoke|clipe musical|clipes musicais)\\b/.test(text);
+  return /\b(musica|musicas|musical|musicais|music|cantiga|cantigas|cancao|cancoes|song|songs|karaoke|clipe musical|clipes musicais)\b/.test(text);
 }
 
 export function kidsMusicalItems(items: Item[]) {

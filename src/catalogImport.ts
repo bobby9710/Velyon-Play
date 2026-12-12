@@ -228,7 +228,7 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
     }
     sources.add(key);
     if (current) {
-      updates.push({ ...current, ...coordinates, kind: draft.kind });
+      updates.push({ ...current, ...coordinates, kind: draft.kind, genre: draft.genre.trim() || current.genre });
       continue;
     }
     entries.push({

@@ -89,13 +89,15 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
     } catch (error) { warnings.add((error as Error).message); }
     finally { setWorking(false); }
     if (loaded) {
-      setDrafts([...collected.values()].map(draft => {
+      const importedDrafts = [...collected.values()];
+      setDrafts(importedDrafts.map(draft => {
         const current = published.get(sourceKey(videoSource(draft.url)));
         const reclassify = canReclassifyImport(draft, current);
         return { ...draft, selected: !draft.blocked && (!current || reclassify),
           notice: [draft.notice, reclassify ? "Publicado como filme. Ao salvar, será movido para a série."
             : current ? "Este vídeo já está publicado." : ""].filter(Boolean).join(" ") };
       }));
+      if (importedDrafts.some(draft => draft.genre === "Musical")) setApproveKids(true);
       setNext(token && !seen.has(token) ? { link: links[0], page: token } : undefined);
       if (!collected.size) warnings.add("Nenhum link reconhecido neste lote.");
     }

@@ -266,6 +266,18 @@ export function createImportHandler(fetcher = fetch) {
       result.drafts.forEach((draft, index) => {
         if (draft !== before[index]) inferred.add(draft.url);
       });
+      const normalizedPlaylistTitle = playlistContext.title.normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const musicalPlaylist = /\b(musica|musicas|musical|musicais|music|cantiga|cantigas|cancao|cancoes|song|songs|karaoke|clipe)\b/.test(normalizedPlaylistTitle);
+      if (musicalPlaylist) {
+        const seriesTitle = playlistContext.title
+          .replace(/\s*[-–—:|]?\s*\b(?:temporada|season)\s*\d{1,3}\s*$/i, "").trim() || "Playlist musical";
+        const season = Number(/\b(?:temporada|season)\s*(\d{1,3})\b/i.exec(playlistContext.title)?.[1] ?? 1) || 1;
+        result.drafts = result.drafts.map(draft => draft.blocked ? draft : ({
+          ...draft, kind: "Série", genre: "Musical", seriesTitle, season,
+          episode: draft.playlistPosition === undefined ? (draft.episode || 1) : draft.playlistPosition + 1,
+        }));
+      }
     }
     const gemini = process.env.VELYON_GEMINI_API_KEY;
     if (gemini) {
