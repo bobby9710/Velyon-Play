@@ -194,7 +194,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
     </header></>}
     <iframe key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title} src={source.href}
-      sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
+      sandbox={kids ? "allow-scripts allow-same-origin allow-presentation allow-autoplay" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
       allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen />
   </div>;
