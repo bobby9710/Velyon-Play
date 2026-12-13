@@ -49,6 +49,7 @@ import android.os.Bundle;
 import android.content.pm.ActivityInfo;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.ServerPath;
 import android.view.KeyEvent;
@@ -95,6 +96,9 @@ public class MainActivity extends BridgeActivity {
   File active = VelyonUpdatesPlugin.activeBundle(this);
   if (active != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, active.getAbsolutePath()));
   super.onCreate(savedInstanceState);
+  if (getBridge() != null && getBridge().getWebView() != null) {
+   CookieManager.getInstance().setAcceptThirdPartyCookies(getBridge().getWebView(), true);
+  }
  }
 }
 """,encoding="utf-8")

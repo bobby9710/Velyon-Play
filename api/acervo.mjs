@@ -104,7 +104,7 @@ export default async function handler(req, res) {
   if (publicAccess && req.method !== "GET") return res.status(405).end();
 
   if (req.method === "POST" && query.get("lock") === "1") {
-    res.setHeader("Set-Cookie", "__Host-velyon-drive=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict");
+    res.setHeader("Set-Cookie", "__Host-velyon-drive=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=None");
     return res.status(204).end();
   }
   if (req.method === "POST") {
@@ -113,7 +113,7 @@ export default async function handler(req, res) {
     const expiry = String(Date.now() + seconds * 1000);
     const signature = createHmac("sha256", code).update(expiry).digest("hex");
     res.setHeader("Set-Cookie", "__Host-velyon-drive=" + expiry + "." + signature +
-      "; Path=/; Max-Age=" + seconds + "; Secure; HttpOnly; SameSite=Strict");
+      "; Path=/; Max-Age=" + seconds + "; Secure; HttpOnly; SameSite=None");
     return res.status(204).end();
   }
   if (req.method !== "GET") return res.status(405).end();

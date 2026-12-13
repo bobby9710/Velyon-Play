@@ -44,7 +44,7 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
     </header>
     
     <div className="premium-stage">
-      <video ref={video} key={attempt} src={source} controls autoPlay playsInline onEnded={() => setShowNext(autoAdvance && !!onNext)} onPlay={() => setShowNext(false)}
+      <video ref={video} key={attempt} crossOrigin={item.cloudDrive ? "use-credentials" : undefined} src={source} controls autoPlay playsInline onEnded={() => setShowNext(autoAdvance && !!onNext)} onPlay={() => setShowNext(false)}
         onLoadedMetadata={event => {
           if (convert) return;
           const element = event.currentTarget;
