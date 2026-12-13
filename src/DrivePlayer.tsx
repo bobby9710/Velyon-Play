@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
 import { apiUrl } from "./apiBase";
+import { useTouchSwipe } from "./useTouchSwipe";
 
 export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTitle, autoAdvance }: {
   item: Item;
@@ -13,6 +14,7 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
   nextTitle?: string;
   autoAdvance: boolean;
 }) {
+  const swipe = useTouchSwipe(onPrevious, onNext);
   const [showNext, setShowNext] = useState(false);
   const [convert, setConvert] = useState(false);
   const [error, setError] = useState(false);
@@ -34,7 +36,7 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
     } catch {}
   }
 
-  return <div className={"player-overlay premium-player"+(controlsVisible?"":" controls-hidden")} onPointerMove={reveal} onPointerDown={reveal} onKeyDown={reveal} onFocus={reveal}>
+  return <div className={"player-overlay premium-player"+(controlsVisible?"":" controls-hidden")} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} onFocus={reveal}>
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong>{item.title}</strong>

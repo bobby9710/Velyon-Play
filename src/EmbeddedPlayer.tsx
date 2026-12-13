@@ -4,6 +4,7 @@ import type { Item } from "./catalog";
 import { setLiveRemoteMode, setVideoDisplayMode } from "./nativePlayer";
 import { catalogTitle } from "./vodCatalog";
 import { profileKey } from "./profiles";
+import { useTouchSwipe } from "./useTouchSwipe";
 
 type YouTubePlayer = {
   getCurrentTime(): number;
@@ -79,6 +80,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
   preloadOnly?: boolean;
   onYoutubeReady?: (id: string) => void;
 }) {
+  const swipe = useTouchSwipe(live ? () => onChannel?.(-1) : onPrevious, live ? () => onChannel?.(1) : onNext);
   const [attempt, setAttempt] = useState(0);
   const iframe = useRef<HTMLIFrameElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -188,8 +190,8 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     else setFallbackFullscreen(value => !value);
   }
 
-  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}${preloadOnly ? " embedded-preload" : ""}`}>
-    {!preloadOnly && <><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header>
+  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}${preloadOnly ? " embedded-preload" : ""}`}>
+    {!preloadOnly && <><div className="embedded-swipe-zone embedded-swipe-prev" aria-hidden="true"/><div className="embedded-swipe-zone embedded-swipe-next" aria-hidden="true"/><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong title={item.title}>{catalogTitle(item)}</strong>
       {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}

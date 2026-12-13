@@ -231,3 +231,7 @@
 .embedded-player.controls-hidden .embedded-reveal-zone{pointer-events:auto;cursor:default;}
 .embedded-player.embedded-preload{position:fixed!important;left:-10000px!important;top:0!important;width:320px!important;height:180px!important;min-height:0!important;max-height:none!important;z-index:-1!important;opacity:.01!important;pointer-events:none!important;overflow:hidden!important;}
 .embedded-player.embedded-preload>iframe{position:absolute;inset:0;width:320px;height:180px;}
+
+.premium-player{touch-action:pan-y;}
+.embedded-player .embedded-swipe-zone{display:none;}
+@media (pointer:coarse){.embedded-player .embedded-swipe-zone{display:block;position:absolute;z-index:6;top:18%;bottom:18%;width:42px;touch-action:pan-y;background:transparent}.embedded-player .embedded-swipe-prev{left:0}.embedded-player .embedded-swipe-next{right:0}}

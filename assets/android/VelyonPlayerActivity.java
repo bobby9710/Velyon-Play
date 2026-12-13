@@ -17,7 +17,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 public class VelyonPlayerActivity extends Activity {
  private ExoPlayer player;private PlayerView view;private long position;private boolean failed=false;private boolean resume=true;private boolean completed=false;private boolean live=false;private int channelDelta=0; private int episodeDelta=0; private boolean canPrevious=false; private boolean canNext=false; private ArrayList<String> sources;
- private int sourceIndex;
+ private int sourceIndex; private float swipeStartX,swipeStartY; private long swipeStartAt; private boolean swipeStartOnControls;
  private String workedUrl;
  private final Runnable sourceTimeout=this::nextSource;
  private FrameLayout overlay; private LinearLayout top,bottom,center; private TextView time; private Button quality; private Button toggle; private SeekBar progress; private boolean dragging=false;
@@ -104,6 +104,29 @@ public class VelyonPlayerActivity extends Activity {
    failed = true;
    finish();
   }
+ }
+ @Override public boolean dispatchTouchEvent(MotionEvent event){
+  if(event.getPointerCount()==1){
+   if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
+    swipeStartX=event.getX();swipeStartY=event.getY();swipeStartAt=System.currentTimeMillis();
+    swipeStartOnControls=contains(top,event)||contains(bottom,event)||contains(center,event);
+   }else if(event.getActionMasked()==MotionEvent.ACTION_UP){
+    float dx=event.getX()-swipeStartX,dy=event.getY()-swipeStartY;
+    boolean swipe=Math.abs(dx)>=dp(68)&&Math.abs(dx)>Math.abs(dy)*1.25f&&System.currentTimeMillis()-swipeStartAt<=900&&!swipeStartOnControls;
+    if(swipe){
+     if(live){channelDelta=dx<0?1:-1;finish();return true;}
+     if(dx<0&&canNext){episodeDelta=1;finish();return true;}
+     if(dx>0&&canPrevious){episodeDelta=-1;finish();return true;}
+    }
+   }
+  }
+  return super.dispatchTouchEvent(event);
+ }
+ private boolean contains(View view,MotionEvent event){
+  if(view==null||view.getVisibility()!=View.VISIBLE)return false;
+  int[] location=new int[2];view.getLocationOnScreen(location);
+  float x=event.getRawX(),y=event.getRawY();
+  return x>=location[0]&&x<=location[0]+view.getWidth()&&y>=location[1]&&y<=location[1]+view.getHeight();
  }
  @Override public boolean dispatchKeyEvent(KeyEvent event){int key=event.getKeyCode();if(!live&&event.getAction()==KeyEvent.ACTION_DOWN&&((key==KeyEvent.KEYCODE_MEDIA_PREVIOUS&&canPrevious)||(key==KeyEvent.KEYCODE_MEDIA_NEXT&&canNext)||(key==KeyEvent.KEYCODE_DPAD_LEFT&&canPrevious)||(key==KeyEvent.KEYCODE_DPAD_RIGHT&&canNext))){episodeDelta=(key==KeyEvent.KEYCODE_MEDIA_NEXT||key==KeyEvent.KEYCODE_DPAD_RIGHT)?1:-1;finish();return true;}if(live&&event.getAction()==KeyEvent.ACTION_DOWN&&(key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_CHANNEL_DOWN||key==KeyEvent.KEYCODE_DPAD_LEFT||key==KeyEvent.KEYCODE_DPAD_UP)){channelDelta=key==KeyEvent.KEYCODE_CHANNEL_UP||key==KeyEvent.KEYCODE_DPAD_RIGHT||key==KeyEvent.KEYCODE_DPAD_DOWN?1:-1;finish();return true;}if(event.getAction()==KeyEvent.ACTION_DOWN&&overlay!=null&&overlay.getVisibility()!=View.VISIBLE&&key!=KeyEvent.KEYCODE_BACK){showControls();if(!live)toggle.requestFocus();return true;}return super.dispatchKeyEvent(event);}
  @Override protected void onStop(){handler.removeCallbacks(tick);handler.removeCallbacks(hide);release();super.onStop();}
