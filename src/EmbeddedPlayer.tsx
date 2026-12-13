@@ -11,11 +11,16 @@ type YouTubePlayer = {
   getDuration(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
+  mute(): void;
+  unMute(): void;
+  isMuted(): boolean;
+  getPlayerState(): number;
   destroy(): void;
 };
 type YouTubeApi = {
   Player: new (iframe: HTMLIFrameElement, options: {
     events: {
+      onAutoplayBlocked: (event: { target: YouTubePlayer }) => void;
       onReady: (event: { target: YouTubePlayer }) => void;
       onStateChange: (event: { data: number; target: YouTubePlayer }) => void;
     };
@@ -86,6 +91,17 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(!preloadOnly);
   const preloadOnMount = useRef(preloadOnly);
+  const preview = useRef(preloadOnly);
+  preview.current = preloadOnly;
+  const [needsSound, setNeedsSound] = useState(false);
+  function enableSound() {
+    const player = embeddedYouTubePlayers.get(item.id);
+    if (!player) return;
+    player.unMute();
+    if (player.getPlayerState() !== 1) player.playVideo();
+    setNeedsSound(false);
+    reveal();
+  }
   const hideTimer = useRef<number | undefined>(undefined);
   function reveal() {
     setControlsVisible(true);
@@ -93,7 +109,13 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     hideTimer.current = window.setTimeout(() => setControlsVisible(false), 3000);
   }
   useEffect(() => {
-    if (!preloadOnly) reveal();
+    if (!preloadOnly) {
+      reveal();
+      if (preloadOnMount.current) {
+        const prepared = embeddedYouTubePlayers.get(item.id);
+        if (prepared && [-1, 5].includes(prepared.getPlayerState())) prepared.playVideo();
+      }
+    }
     const fullscreenChanged = () => setFallbackFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", fullscreenChanged);
     return () => { window.clearTimeout(hideTimer.current); document.removeEventListener("fullscreenchange", fullscreenChanged); };
@@ -120,6 +142,20 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     let player: YouTubePlayer | undefined;
     let poll: number | undefined;
     let pendingResume = 0;
+    let started = false;
+    let triedMuted = false;
+    let startupTimer: number | undefined;
+    setNeedsSound(false);
+    // Only retry initial playback. A later pause belongs to the viewer.
+    const retryMuted = (target: YouTubePlayer) => {
+      if (!active || preview.current || started || triedMuted || document.hidden) return;
+      if ([0, 1, 3].includes(target.getPlayerState())) return;
+      triedMuted = true;
+      target.mute();
+      target.playVideo();
+      setNeedsSound(true);
+      reveal();
+    };
     const key = profileKey("velyon-progress-" + item.id);
     const saveProgress = (ended = false) => {
       if (!player) return;
@@ -142,18 +178,33 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
       if (!active || !iframe.current) return;
       player = new api.Player(iframe.current, {
         events: {
+          onAutoplayBlocked: event => retryMuted(event.target),
           onReady: event => {
+            if (!active) return;
             player = event.target;
             embeddedYouTubePlayers.set(item.id, event.target);
             onYoutubeReady?.(item.id);
-            restoreProgress();
-            if (!preloadOnMount.current) { try { event.target.playVideo(); } catch {} }
+            if (!preview.current) restoreProgress();
+            if (!preview.current && event.target.getPlayerState() !== api.PlayerState.PLAYING) {
+              event.target.playVideo();
+              startupTimer = window.setTimeout(() => {
+                if (active && [-1, 5].includes(event.target.getPlayerState())) retryMuted(event.target);
+              }, 2200);
+            }
             poll = window.setInterval(() => {
+              if (preview.current) return;
+              if (triedMuted && player && !player.isMuted()) setNeedsSound(false);
               restoreProgress();
               saveProgress();
             }, 2500);
           },
           onStateChange: event => {
+            if (!active || preview.current) return;
+            if (event.data === api.PlayerState.PLAYING) {
+              started = true;
+              window.clearTimeout(startupTimer);
+              if (triedMuted) { setNeedsSound(event.target.isMuted()); reveal(); }
+            }
             player = event.target;
             restoreProgress();
             if (event.data === api.PlayerState.ENDED) { saveProgress(true); if (shouldAdvance.current) nextAction.current?.(); }
@@ -166,6 +217,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     });
     return () => {
       active = false;
+      window.clearTimeout(startupTimer);
       if (poll !== undefined) window.clearInterval(poll);
       saveProgress();
       if (player && embeddedYouTubePlayers.get(item.id) === player) embeddedYouTubePlayers.delete(item.id);
@@ -194,15 +246,16 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     {!preloadOnly && <><div className="embedded-swipe-zone embedded-swipe-prev" aria-hidden="true"/><div className="embedded-swipe-zone embedded-swipe-next" aria-hidden="true"/><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong title={item.title}>{catalogTitle(item)}</strong>
+      {needsSound && <button data-focusable onClick={enableSound}>Ativar som</button>}
       {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}
       {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
       <button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement || fallbackFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
     </header></>}
-    <iframe key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title} src={source.href}
-      sandbox={kids ? "allow-scripts allow-same-origin allow-presentation allow-autoplay" : undefined}
+    <iframe key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}
+      sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
-      allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+      allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen src={source.href} />
   </div>;
 }
