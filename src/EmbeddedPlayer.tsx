@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
 import { setLiveRemoteMode, setVideoDisplayMode } from "./nativePlayer";
@@ -11,7 +11,8 @@ type YouTubePlayer = {
   getDuration(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
-  mute(): void;
+  getVolume(): number;
+  setVolume(volume: number): void;
   unMute(): void;
   isMuted(): boolean;
   getPlayerState(): number;
@@ -37,11 +38,16 @@ declare global {
 
 let youtubeApiPromise: Promise<YouTubeApi> | undefined;
 const embeddedYouTubePlayers = new Map<string, YouTubePlayer>();
-export function playEmbeddedYouTube(id: string): boolean {
-  const player = embeddedYouTubePlayers.get(id);
-  if (!player) return false;
-  try { player.playVideo(); return true; } catch { return false; }
+export function isYouTubeReady(id: string) {
+  return embeddedYouTubePlayers.has(id);
 }
+
+function playWithAudio(player: YouTubePlayer) {
+  player.unMute();
+  if (player.getVolume() === 0) player.setVolume(50);
+  player.playVideo();
+}
+
 function loadYouTubeApi(): Promise<YouTubeApi> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (youtubeApiPromise) return youtubeApiPromise;
@@ -94,12 +100,15 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
   const preview = useRef(preloadOnly);
   preview.current = preloadOnly;
   const [needsSound, setNeedsSound] = useState(false);
+  const startPrepared = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!preloadOnly) startPrepared.current?.();
+  }, [preloadOnly]);
   function enableSound() {
     const player = embeddedYouTubePlayers.get(item.id);
     if (!player) return;
-    player.unMute();
-    if (player.getPlayerState() !== 1) player.playVideo();
     setNeedsSound(false);
+    playWithAudio(player);
     reveal();
   }
   const hideTimer = useRef<number | undefined>(undefined);
@@ -109,13 +118,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     hideTimer.current = window.setTimeout(() => setControlsVisible(false), 3000);
   }
   useEffect(() => {
-    if (!preloadOnly) {
-      reveal();
-      if (preloadOnMount.current) {
-        const prepared = embeddedYouTubePlayers.get(item.id);
-        if (prepared && [-1, 5].includes(prepared.getPlayerState())) prepared.playVideo();
-      }
-    }
+    if (!preloadOnly) reveal();
     const fullscreenChanged = () => setFallbackFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", fullscreenChanged);
     return () => { window.clearTimeout(hideTimer.current); document.removeEventListener("fullscreenchange", fullscreenChanged); };
@@ -143,22 +146,16 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     let poll: number | undefined;
     let pendingResume = 0;
     let started = false;
-    let triedMuted = false;
     let startupTimer: number | undefined;
     setNeedsSound(false);
-    // Only retry initial playback. A later pause belongs to the viewer.
-    const retryMuted = (target: YouTubePlayer) => {
-      if (!active || preview.current || started || triedMuted || document.hidden) return;
-      if ([0, 1, 3].includes(target.getPlayerState())) return;
-      triedMuted = true;
-      target.mute();
-      target.playVideo();
+    const blocked = () => {
+      if (!active || preview.current || started) return;
       setNeedsSound(true);
       reveal();
     };
     const key = profileKey("velyon-progress-" + item.id);
     const saveProgress = (ended = false) => {
-      if (!player) return;
+      if (!player || preview.current || !started) return;
       const current = player.getCurrentTime();
       const duration = player.getDuration();
       try {
@@ -173,27 +170,31 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
       if (pendingResume < duration - 5) player.seekTo(pendingResume, true);
       pendingResume = 0;
     };
-    try { pendingResume = Number(localStorage.getItem(key)) || 0; } catch {}
+    const start = () => {
+      if (!active || preview.current || !player) return;
+      try { pendingResume = Number(localStorage.getItem(key)) || 0; } catch {}
+      if (!started || player.isMuted()) playWithAudio(player);
+      restoreProgress();
+      if (started) return;
+      startupTimer = window.setTimeout(() => {
+        if (player && [-1, 2, 5].includes(player.getPlayerState())) blocked();
+      }, 2500);
+    };
     void loadYouTubeApi().then(api => {
       if (!active || !iframe.current) return;
       player = new api.Player(iframe.current, {
         events: {
-          onAutoplayBlocked: event => retryMuted(event.target),
+          onAutoplayBlocked: blocked,
           onReady: event => {
             if (!active) return;
             player = event.target;
             embeddedYouTubePlayers.set(item.id, event.target);
             onYoutubeReady?.(item.id);
-            if (!preview.current) restoreProgress();
-            if (!preview.current && event.target.getPlayerState() !== api.PlayerState.PLAYING) {
-              event.target.playVideo();
-              startupTimer = window.setTimeout(() => {
-                if (active && [-1, 5].includes(event.target.getPlayerState())) retryMuted(event.target);
-              }, 2200);
-            }
+            startPrepared.current = start;
+            start();
             poll = window.setInterval(() => {
               if (preview.current) return;
-              if (triedMuted && player && !player.isMuted()) setNeedsSound(false);
+              if (started && player && !player.isMuted()) setNeedsSound(false);
               restoreProgress();
               saveProgress();
             }, 2500);
@@ -201,9 +202,9 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
           onStateChange: event => {
             if (!active || preview.current) return;
             if (event.data === api.PlayerState.PLAYING) {
+              if (!started) setNeedsSound(event.target.isMuted());
               started = true;
               window.clearTimeout(startupTimer);
-              if (triedMuted) { setNeedsSound(event.target.isMuted()); reveal(); }
             }
             player = event.target;
             restoreProgress();
@@ -217,6 +218,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     });
     return () => {
       active = false;
+      startPrepared.current = null;
       window.clearTimeout(startupTimer);
       if (poll !== undefined) window.clearInterval(poll);
       saveProgress();
@@ -246,14 +248,14 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
     {!preloadOnly && <><div className="embedded-swipe-zone embedded-swipe-prev" aria-hidden="true"/><div className="embedded-swipe-zone embedded-swipe-next" aria-hidden="true"/><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong title={item.title}>{catalogTitle(item)}</strong>
-      {needsSound && <button data-focusable onClick={enableSound}>Ativar som</button>}
+      {needsSound && <button data-focusable onClick={enableSound}>Reproduzir com som</button>}
       {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}
       {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
       <button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement || fallbackFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
     </header></>}
-    <iframe key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}
+    <iframe tabIndex={preloadOnly ? -1 : undefined} aria-hidden={preloadOnly} key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
       allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen src={source.href} />
