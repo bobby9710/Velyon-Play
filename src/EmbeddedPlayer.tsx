@@ -80,7 +80,6 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
   preloadOnly?: boolean;
   onYoutubeReady?: (id: string) => void;
 }) {
-  const swipe = useTouchSwipe(live ? () => onChannel?.(-1) : onPrevious, live ? () => onChannel?.(1) : onNext);
   const [attempt, setAttempt] = useState(0);
   const iframe = useRef<HTMLIFrameElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -104,6 +103,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
   const shouldAdvance = useRef(autoAdvance);
   shouldAdvance.current = autoAdvance;
   const live = item.kind === "Canal";
+  const swipe = useTouchSwipe(live ? () => onChannel?.(-1) : onPrevious, live ? () => onChannel?.(1) : onNext);
   useEffect(() => {
     if (!live) return;
     void setLiveRemoteMode(true);
