@@ -1,4 +1,5 @@
 import { profileKey } from "./profiles";
+import VideoTools, { toggleVideoScreen } from "./VideoTools";
 import NextEpisodePrompt from "./NextEpisodePrompt";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -23,6 +24,7 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   function reveal() { setControlsVisible(true); clearTimeout(hideTimer.current); hideTimer.current = setTimeout(() => setControlsVisible(false), 3500); }
   useEffect(() => { reveal(); return () => clearTimeout(hideTimer.current); }, [item.id]);
+  const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const source = item.cloudDrive ? apiUrl("/api/acervo?id=" + encodeURIComponent(item.driveId!))
     : apiUrl("/api/drive/video/" + encodeURIComponent(item.driveId!) + (convert ? "?convert=1" : ""));
@@ -48,13 +50,14 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
     };
   }, [attempt, source, progressKey]);
 
-  return <div className={"player-overlay premium-player"+(controlsVisible?"":" controls-hidden")} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} onFocus={reveal}>
+  return <div ref={root} className={"player-overlay premium-player drive-video"+(controlsVisible?"":" controls-hidden")} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} onFocus={reveal}>
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong>{item.title}</strong>
       {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
-      <button data-focusable onClick={() => void video.current?.requestFullscreen?.().catch(() => {})}>Tela cheia</button>
+      <VideoTools key={attempt} video={video}/>
+      <button data-focusable onClick={() => toggleVideoScreen(root.current)}>{document.fullscreenElement ? "Sair da tela cheia" : "Tela cheia"}</button>
     </header>
     
     <div className="premium-stage">

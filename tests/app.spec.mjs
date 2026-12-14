@@ -1023,3 +1023,74 @@ test("troca canal indisponível dentro da busca com CH e setas", async ({ page }
   await page.keyboard.press("PageDown");
   await expect(player(page).locator("header")).toContainText("Teste Sul Dois");
 });
+
+async function playRadio(page) {
+  const wav = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i",
+    "sine=frequency=330:duration=30", "-ar", "8000", "-f", "wav", "pipe:1"]);
+  for (const url of ["https://cast4.audiostream.com.br:2653/mp3", "https://radio.truckers.fm/"]) {
+    await page.route(url, route => route.fulfill({ contentType: "audio/wav", body: wav }));
+  }
+  await page.goto("/");
+  await nav(page, "Rádio").click();
+  await page.getByRole("button", {name: "Ouvir rádio"}).click();
+  await expect(page.getByRole("button", {name: "Pausar rádio"})).toBeVisible();
+}
+
+test("rádio mantém a mesma transmissão entre abas e fecha ao iniciar filme", async ({ page }) => {
+  await playRadio(page);
+  const audio = await page.locator("audio").elementHandle();
+  await openFilmCatalog(page);
+  const mini = page.getByLabel("Miniplayer de rádio");
+  await expect(mini).toBeVisible();
+  await expect.poll(() => audio.evaluate(a => a.isConnected && !a.paused)).toBe(true);
+  await mini.getByRole("button", {name:"Próxima estação"}).click();
+  await expect(mini).toContainText("Truckers FM");
+  await mini.getByRole("button", {name:"Pausar rádio"}).click();
+  expect(await audio.evaluate(a => a.hasAttribute("src"))).toBe(false);
+  await mini.getByRole("button", {name:"Ouvir rádio"}).click();
+  await mini.getByRole("button", {name:/Abrir rádio/}).click();
+  await expect(page.getByRole("button", {name:"Pausar rádio"})).toBeVisible();
+  await openFilmCatalog(page);
+  await card(page, "Aventura de Teste").click();
+  await dialog(page).getByRole("button", {name:"Assistir", exact:true}).click();
+  await expect(player(page)).toBeVisible();
+  expect(await audio.evaluate(a => a.paused && !a.hasAttribute("src"))).toBe(true);
+  await expect(mini).toHaveCount(0);
+});
+
+for (const drive of [false, true]) {
+  test("velocidade e atalhos em " + (drive ? "Drive simulado" : "vídeo direto"), async ({page}) => {
+    if (drive) {
+      await page.route("**/api/drive/catalog", route => route.fulfill({json: {items:[
+        {...directTitle, stream: undefined, title:"Acervo local", id:"drive-one", driveId:"one", kind:"Filme"}
+      ]}}));
+      await page.route("**/api/drive/video/one", serveMP4);
+    }
+    await page.goto("/");
+    await openFilmCatalog(page);
+    await card(page, drive ? "Acervo local" : "Aventura de Teste").click();
+    await dialog(page).getByRole("button", {name:"Assistir", exact:true}).click();
+    const video = media(page);
+    await expect.poll(() => video.evaluate(v => v.currentTime)).toBeGreaterThan(0);
+    await page.keyboard.press("k");
+    await expect(video).toHaveJSProperty("paused", true);
+    await page.keyboard.press("l");
+    await expect.poll(() => video.evaluate(v => v.currentTime)).toBeGreaterThanOrEqual(10);
+    await page.keyboard.press("j");
+    await expect.poll(() => video.evaluate(v => v.currentTime)).toBeLessThan(2);
+    await page.getByLabel("Velocidade").selectOption("1.5");
+    await expect(video).toHaveJSProperty("playbackRate", 1.5);
+  });
+}
+
+test("temporizador de rádio interrompe o áudio durante a navegação", async ({page}) => {
+  await page.clock.install();
+  await playRadio(page);
+  await page.getByLabel("Desligar em").selectOption("15");
+  await nav(page, "Favoritos").click();
+  await page.clock.fastForward(15 * 60_000 + 500);
+  await expect(page.getByLabel("Miniplayer de rádio")).toContainText("Temporizador encerrado");
+  await expect(page.locator("audio")).not.toHaveAttribute("src", /.+/);
+  await page.getByLabel("Fechar rádio").click();
+  await expect(page.locator("audio")).toHaveCount(0);
+});

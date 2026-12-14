@@ -1,37 +1,107 @@
-import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Radio, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Pause, Play, Radio, SkipBack, SkipForward, X, Volume2, VolumeX } from "lucide-react";
 import { stations } from "./radioCatalog";
 
 type Station = typeof stations[number];
 
-export default function RadioScreen() {
+export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: {
+  expanded: boolean;
+  onExpand: () => void;
+  onStart: () => void;
+  onDismiss: () => void;
+}) {
   const player = useRef<HTMLAudioElement>(null);
   const [selected, setSelected] = useState<Station>(stations[0]);
   const [playing, setPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(0.8);
   const [status, setStatus] = useState("Escolha uma estação para ouvir.");
+  const [sleepMinutes, setSleepMinutes] = useState(0);
+  const attempt = useRef(0);
 
   useEffect(() => {
     if (player.current) player.current.volume = volume;
   }, [volume]);
 
-  async function toggle() {
+  useLayoutEffect(() => {
     const audio = player.current;
-    if (!audio || !selected) return;
-    if (!audio.paused) {
+    return () => {
+      attempt.current++;
+      if (!audio?.hasAttribute("src")) return;
       audio.pause();
-      return;
+      audio.removeAttribute("src");
+      audio.load();
+    };
+  }, []);
+
+  function pause() {
+    attempt.current++;
+    const audio = player.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
     }
-    setStatus("Conectando à transmissão…");
+    setPlaying(false);
+    setStatus("Pausado");
+  }
+
+  useEffect(() => {
+    if (!sleepMinutes) return;
+    const timer = window.setTimeout(() => {
+      pause();
+      setSleepMinutes(0);
+      setStatus("Temporizador encerrado");
+    }, sleepMinutes * 60_000);
+    return () => window.clearTimeout(timer);
+  }, [sleepMinutes]);
+
+  async function listen(station: Station) {
+    const audio = player.current;
+    if (!audio) return;
+    const request = ++attempt.current;
+    onStart();
+    setSelected(station);
+    setStarted(true);
+    setPlaying(false);
+    setStatus("Conectando…");
+    audio.src = station.stream;
     try {
       await audio.play();
     } catch {
-      setStatus("Não foi possível iniciar. Verifique a conexão e tente novamente.");
+      if (request === attempt.current) setStatus("Sinal indisponível");
     }
   }
 
-  return <section className="listing radio-page">
+  function toggle() {
+    if (player.current && !player.current.paused) pause();
+    else void listen(selected);
+  }
+
+  function skip(offset: number) {
+    const index = stations.findIndex(s => s.id === selected.id);
+    void listen(stations[(index + offset + stations.length) % stations.length]);
+  }
+
+  const controls = <>
+    <button data-focusable aria-label="Estação anterior" onClick={() => skip(-1)}><SkipBack size={18}/></button>
+    <button data-focusable className="primary" onClick={toggle} aria-label={playing ? "Pausar rádio" : "Ouvir rádio"}>
+      {playing ? <Pause size={20}/> : <Play size={20}/>}
+    </button>
+    <button data-focusable aria-label="Próxima estação" onClick={() => skip(1)}><SkipForward size={18}/></button>
+  </>;
+
+  return <>
+    <audio ref={player} preload="none" muted={muted}
+      onPlaying={e => { if (!e.currentTarget.paused) { setPlaying(true); setStatus("Ao vivo"); } }}
+      onPause={e => { if (e.currentTarget.paused) setPlaying(false); }}
+      onWaiting={e => { if (!e.currentTarget.paused) setStatus("Conectando…"); }}
+      onEnded={() => { setPlaying(false); setStatus("Transmissão encerrada"); }}
+      onError={e => { if (e.currentTarget.error && e.currentTarget.hasAttribute("src")) {
+        setPlaying(false); setStatus("Sinal indisponível");
+      } }}/>
+    {expanded ? <section className="listing radio-page">
     <header className="radio-heading">
       <div><span className="eyebrow">ÁUDIO AO VIVO</span><h1>Rádio</h1>
         <p>Estações reproduzidas diretamente no player do Velyon.</p></div>
@@ -42,7 +112,7 @@ export default function RadioScreen() {
         {stations.map((station) => <button key={station.id} data-focusable
           className={selected?.id === station.id ? "radio-station selected" : "radio-station"}
           aria-pressed={selected?.id === station.id}
-          onClick={() => { if (selected?.id !== station.id) { player.current?.pause(); setSelected(station); setPlaying(false); setStatus("Estação selecionada. Pressione ouvir para iniciar."); } }}>
+          onClick={() => { if (selected.id !== station.id || !playing) void listen(station); }}>
           <span className="radio-station-icon"><Radio size={25}/></span>
           <span><strong>{station.title}</strong><small>{station.frequency} · {station.city}</small></span>
           <span className="radio-station-genre">{station.genre}</span>
@@ -53,9 +123,7 @@ export default function RadioScreen() {
         <div className="radio-details"><span className="eyebrow">ESTAÇÃO · {selected.city}</span>
           <h2>{selected.title}</h2><p>{selected.frequency} · {selected.genre}</p>
           <div className="radio-controls">
-            <button data-focusable className="primary" onClick={() => void toggle()} aria-label={playing ? "Pausar rádio" : "Ouvir rádio"}>
-              {playing ? <Pause size={20}/> : <Play size={20}/>} {playing ? "Pausar" : "Ouvir"}
-            </button>
+            {controls}
             <button data-focusable className="secondary radio-volume-button" aria-label={muted ? "Ativar som" : "Silenciar"}
               onClick={() => { const audio = player.current; if (audio) { audio.muted = !audio.muted; setMuted(audio.muted); } }}>
               {muted ? <VolumeX size={20}/> : <Volume2 size={20}/>}
@@ -63,12 +131,26 @@ export default function RadioScreen() {
             <input data-focusable aria-label="Volume" type="range" min="0" max="1" step="0.05" value={volume}
               onChange={event => setVolume(Number(event.target.value))}/>
           </div>
+          <label className="radio-sleep">Desligar em
+            <select data-focusable value={sleepMinutes} onChange={e => setSleepMinutes(Number(e.target.value))}>
+              <option value={0}>Desativado</option>
+              {[15, 30, 45, 60, 90].map(n => <option key={n} value={n}>{n} min</option>)}
+            </select>
+          </label>
           <p className="radio-status" role="status">{status}</p>
         </div>
-        <audio ref={player} src={selected.stream} preload="none" onPlaying={() => { setPlaying(true); setStatus("Reproduzindo ao vivo."); }}
-          onPause={() => setPlaying(false)} onWaiting={() => setStatus("Carregando a transmissão…")}
-          onError={() => { setPlaying(false); setStatus("Transmissão indisponível no momento. Tente novamente mais tarde."); }}/>
       </section>}
     </div>
-  </section>;
+  </section> : started && <aside className="radio-mini" aria-label="Miniplayer de rádio">
+    <button data-focusable className="radio-return" onClick={onExpand} aria-label={"Abrir rádio " + selected.title}>
+      <Radio size={23}/><span><strong>{selected.title}</strong><small role="status">{muted ? "Sem som · " : ""}{status}</small></span>
+    </button>
+    {controls}
+    <button data-focusable aria-label="Fechar rádio" onClick={() => {
+      pause();
+      onDismiss();
+      document.querySelector<HTMLElement>(".nav-item.active, .mobile-bottom .active")?.focus();
+    }}><X size={19}/></button>
+  </aside>}
+  </>;
 }
