@@ -125,12 +125,18 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
     assert.equal((await realFetch(image)).status,401);
     const thumbnail = await realFetch(image,{headers});
     assert.equal(thumbnail.headers.get("content-type"),"image/jpeg");
+    const headThumb = await realFetch(image, {method:"HEAD", headers});
+    assert.equal(headThumb.headers.get("content-type"), "image/jpeg");
+    assert.equal(await headThumb.text(), "");
     assert.equal(await thumbnail.text(),"fixture-image");
     const remembered = await realFetch(url+"?remember=1",{method:"POST",headers:{Authorization:"Bearer "+code}});
     assert.match(remembered.headers.get("set-cookie"),/Max-Age=2592000/);
     const lock = await realFetch(url+"?lock=1",{method:"POST",headers});
     assert.match(lock.headers.get("set-cookie"),/Max-Age=0/);
     assert.equal((await realFetch(url+"?id=external-shortcut",{headers})).status,404);
+    const headMedia = await realFetch(url+"?id="+fileId, {method:"HEAD", headers});
+    assert.equal(headMedia.headers.get("content-type"), "video/mp4");
+    assert.equal(headMedia.headers.get("content-length"), "10");
     const media = await realFetch(url+"?id="+fileId,{headers:{...headers,range:"bytes=2-4"}});
     assert.equal(media.status,206);
     assert.equal(media.headers.get("content-range"),"bytes 2-4/10");

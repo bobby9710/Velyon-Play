@@ -3,7 +3,8 @@ import { sign } from "node:crypto";
 
 // Cancel only the wait. Other callers may still need the shared OAuth request.
 async function waitForToken(promise, signal) {
-  signal.throwIfAborted();
+  signal?.throwIfAborted();
+  if (!signal) return promise;
   let listener;
   try {
     return await Promise.race([promise, new Promise((_, reject) => {
@@ -116,10 +117,12 @@ export function createGoogleDrive(credentials, { allowShortcuts = true } = {}) {
   }
 
   async function drive(url, { keys = [], range, signal, redirect, streaming = false } = {}) {
-    const timeout = streaming && signal ? signal : AbortSignal.timeout(25000);
-    const requestSignal = signal && signal !== timeout ? AbortSignal.any([signal, timeout]) : timeout;
+    const timeout = AbortSignal.timeout(25_000);
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     requestSignal.throwIfAborted();
-    const headers = { Authorization: "Bearer " + await waitForToken(token(), requestSignal) };
+    const accessToken = await waitForToken(token(), requestSignal);
+    requestSignal.throwIfAborted();
+    const headers = { Authorization: "Bearer " + accessToken };
     const resources = keys.filter(item => item.key && idPattern.test(item.key)).map(item => item.id + "/" + item.key);
     if (resources.length) headers["X-Goog-Drive-Resource-Keys"] = resources.join(",");
     if (range) headers.Range = range;

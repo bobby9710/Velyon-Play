@@ -9,6 +9,7 @@ let indexed;
 let expires = 0;
 let indexing;
 let lastAttempt = 0;
+let indexGeneration = 0;
 const INDEX_TTL = 60_000;
 const RETRY_DELAY = 15_000;
 
@@ -25,8 +26,10 @@ async function getIndex(drive, catalogRequest, refresh) {
   const started = Date.now();
   if (indexed && !catalogRequest && !indexed.unavailable) return indexed;
   if (indexed && started < expires && (!refresh || started - lastAttempt < RETRY_DELAY)) return indexed;
-  indexing ??= (async () => {
-    lastAttempt = started;
+  if (indexing) return indexing;
+  lastAttempt = started;
+  const generation = ++indexGeneration;
+  indexing = (async () => {
     const signal = AbortSignal.timeout(12_000);
     const results = new Map();
     const failures = [];
@@ -52,14 +55,19 @@ async function getIndex(drive, catalogRequest, refresh) {
     const warning = failures.length ? "Falha ao consultar " + failures.join(" e ") + ". Confira a autorização e a pasta." : undefined;
     report("index", { ms: Date.now() - started, failed: failures.length, timeout: signal.aborted });
     expires = Date.now() + (warning ? RETRY_DELAY : INDEX_TTL);
-    if (warning && indexed && !indexed.unavailable) {
-      indexed = { ...indexed, warning };
+    if (generation !== indexGeneration) return indexed;
+    if (warning) {
+      if (indexed && !indexed.unavailable) {
+        indexed = { ...indexed, warning };
+        return indexed;
+      }
+      indexed = { files: new Map(), warning, unavailable: true };
       return indexed;
     }
-    indexed = { files: new Map([...results].filter(([, {file}]) => /\.(mp4|webm)$/i.test(file.name))), warning,
-      unavailable: failures.length === Number(!!drive) + Number(teraboxEnabled) };
+    indexed = { files: new Map([...results].filter(([, {file}]) => /\.(mp4|webm)$/i.test(file.name))),
+      unavailable: false };
     return indexed;
-  })().finally(() => { indexing = undefined; });
+  })().finally(() => { if (generation === indexGeneration) indexing = undefined; });
   return indexing;
 }
 
@@ -153,12 +161,25 @@ export default async function handler(req, res) {
     if (!file) return res.status(404).end();
     if (query.get("thumbnail") === "1") {
       if (!file.thumbnailLink) return res.status(404).end();
+      res.setHeader("Cache-Control", "private, no-store");
       const address = new URL(file.thumbnailLink);
       const trusted = address.hostname === "drive.google.com" || address.hostname.endsWith(".googleusercontent.com");
       if (address.protocol !== "https:" || !trusted || address.username || address.password || address.port) {
         return res.status(404).end();
       }
-      if (req.method === "HEAD") return res.end();
+      if (req.method === "HEAD") {
+        const thumbnail = await client.drive(address, { redirect: "error" });
+        const type = thumbnail.headers.get("content-type")?.split(";")[0];
+        if (!thumbnail.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type || "")) {
+          await thumbnail.body?.cancel();
+          return res.status(404).end();
+        }
+        res.setHeader("Content-Type", type);
+        const length = thumbnail.headers.get("content-length");
+        if (lengthPattern.test(length ?? "")) res.setHeader("Content-Length", length);
+        await thumbnail.body?.cancel();
+        return res.end();
+      }
       const thumbnail = await client.drive(address, { redirect:"error" });
       const type = thumbnail.headers.get("content-type")?.split(";")[0];
       if (!thumbnail.ok || !thumbnail.body || !/^image\/(jpeg|png|webp|gif)$/.test(type || "")) {
