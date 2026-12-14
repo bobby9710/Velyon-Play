@@ -295,10 +295,12 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
     const format = date => date.toISOString().slice(0, 19).replace(/\D/g, "") + " +0000";
     const start = format(new Date(Date.now() - 60000));
     const stop = format(new Date(Date.now() + 600000));
+    const later = format(new Date(Date.now() + 1200000));
     return route.fulfill({ contentType: "application/xml", headers: cors, body: `<tv>
       <channel id="417589"><display-name>Rede Brasil HD</display-name></channel>
       <channel id="523314"><display-name>Outra emissora</display-name></channel>
       <programme channel="417589" start="${start}" stop="${stop}"><title>Programa confirmado</title></programme>
+      <programme channel="417589" start="${stop}" stop="${later}"><title>Próximo confirmado</title></programme>
       <programme channel="523314" start="${start}" stop="${stop}"><title>Programa de outra emissora</title></programme>
     </tv>` });
   });
@@ -310,6 +312,12 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Informações de " + "BandNews", exact: true }).click();
   await expect(dialog(page).getByText("Sem programação para este canal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Programação", exact: true }).click();
+  const schedule = card(page, "Rede Brasil").locator(".live-schedule");
+  await expect(schedule).toContainText("Programa confirmado");
+  await expect(schedule).toContainText("Próximo confirmado");
+  await expect(schedule.getByRole("progressbar")).toBeVisible();
 });
 
 test("reproduz canais de anime no player interno mesmo com MPV disponível", async ({ page }) => {
@@ -969,4 +977,49 @@ test("carrossel volta à capa quando a arte falha e a versão maior é só um pl
   const image = spotlight.locator(".hero-art img");
   await expect(image).toHaveAttribute("src", /zj3f0uvaLEU\/hqdefault\.jpg$/);
   await expect(image).toBeVisible();
+});
+
+test("TV usa a programação e volta para o menu pelas setas", async ({ page }) => {
+  await page.goto("/?tv=1");
+  await expect(nav(page, "Início")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const grid = page.locator(".schedule-view");
+  await expect(grid).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(grid.locator(".channel-card").first()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByPlaceholder("Buscar canal...")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByLabel("Lista de canais")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(grid.locator(".channel-card").first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(grid.locator(".channel-card").nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(tv(page)).toBeFocused();
+  await grid.getByRole("button", { name: "Canais", exact: true }).click();
+  await expect(page.locator(".live-schedule")).toHaveCount(0);
+});
+
+test("troca canal indisponível dentro da busca com CH e setas", async ({ page }) => {
+  const body = ["#EXTM3U", ...["Sul Um", "Norte", "Sul Dois"].flatMap((name, index) => [
+    '#EXTINF:-1 tvg-id="local' + index + '.br" group-title="News",Teste ' + name,
+    origin + "/live.m3u8?channel=" + index,
+  ])].join("\n");
+  await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
+    route.fulfill({ body, contentType: "audio/x-mpegurl", headers: cors }));
+  await page.route(origin + "/live.m3u8?*", route => route.fulfill({ status: 404, headers: cors }));
+  await page.goto("/?tv=1");
+  await tv(page).click();
+  await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
+  await page.getByPlaceholder("Buscar canal...").fill("Teste Sul");
+  await card(page, "Teste Sul Um").click();
+  await expect(player(page).getByRole("status")).toContainText("indisponível");
+  await page.keyboard.press("ArrowDown");
+  await expect(player(page).locator("header")).toContainText("Teste Sul Dois");
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { keyCode: 427 })));
+  await expect(player(page).locator("header")).toContainText("Teste Sul Um");
+  await page.keyboard.press("PageDown");
+  await expect(player(page).locator("header")).toContainText("Teste Sul Dois");
 });
