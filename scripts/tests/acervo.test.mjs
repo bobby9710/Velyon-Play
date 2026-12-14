@@ -51,7 +51,7 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
       if (failScan) return new Response(null, { status: 503 });
       return Response.json({files:[
         folder("fixture-animes","Animes"),
-        { id:fileId, name:"Curta.mp4", mimeType:"video/mp4", capabilities:{canDownload:true},
+        { id:fileId, size:"10", name:"Curta.mp4", mimeType:"video/mp4", capabilities:{canDownload:true},
           videoMediaMetadata:{durationMillis:"138000"},thumbnailLink:"https://lh3.googleusercontent.com/test" },
         { id:"external-shortcut", name:"Fora da pasta", mimeType:"application/vnd.google-apps.shortcut" },
       ]});
@@ -137,6 +137,9 @@ test("acervo protegido lista somente a pasta e respeita Range", async () => {
     const headMedia = await realFetch(url+"?id="+fileId, {method:"HEAD", headers});
     assert.equal(headMedia.headers.get("content-type"), "video/mp4");
     assert.equal(headMedia.headers.get("content-length"), "10");
+    const unknown = await realFetch(url+"?id=fixture-episode", {method:"HEAD", headers});
+    assert.equal(unknown.status, 200);
+    assert.equal(unknown.headers.get("content-length"), null);
     const media = await realFetch(url+"?id="+fileId,{headers:{...headers,range:"bytes=2-4"}});
     assert.equal(media.status,206);
     assert.equal(media.headers.get("content-range"),"bytes 2-4/10");

@@ -25,6 +25,8 @@ export default function KidsSettings({ onKidsCreated }: { onKidsCreated: () => v
           const names = new Set(profiles().map(profile => profile.name.toLocaleLowerCase()));
           const available = ["Kids", "Velyon Kids", ...Array.from({length: 8}, (_, i) => "Kids " + (i + 2))];
           createProfile(available.find(name => !names.has(name.toLocaleLowerCase()))!, true);
+          setKidsYoutubeAllowed(false);
+          setYoutube(false);
           onKidsCreated();
         }
         setPin("");
@@ -46,7 +48,7 @@ export default function KidsSettings({ onKidsCreated }: { onKidsCreated: () => v
           setYoutube(event.target.checked);
         } catch (cause) { setError((cause as Error).message); }
       }} />Permitir vídeos aprovados do YouTube no Kids</label>}
-    {kids && <p>Aprove vídeos do catálogo e do acervo nos detalhes de cada título ou no painel administrativo. O player do YouTube pode sugerir outros vídeos do mesmo canal.</p>}
+    {kids && <p>Aprove vídeos do catálogo e do acervo nos detalhes de cada título ou no painel administrativo. Ative a opção acima para exibir vídeos aprovados do YouTube. O player pode sugerir outros vídeos do mesmo canal.</p>}
     {kids && <button className="secondary" data-focusable onClick={() => switchProfile(kids.id)}>Entrar no Kids</button>}
     {error && <p role="alert">{error}</p>}
   </div>;

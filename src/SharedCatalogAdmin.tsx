@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { apiFetch } from "./apiBase";
 import CatalogBatchImport from "./CatalogBatchImport";
 import { cleanSynopsis } from "./catalogSynopsis";
@@ -45,7 +45,7 @@ async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<Sha
   return parseSharedCatalog(data);
 }
 
-export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: SharedCatalog) => void }) {
+export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { standalone?: boolean; onUpdate: (catalog: SharedCatalog) => void }) {
   const [key, setKey] = useState("");
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const [selected, select] = useState("");
@@ -53,6 +53,20 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
   const items = catalog?.items ?? [];
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("Todos");
+  const stats = useMemo(() => ({
+    films: items.filter(item => item.kind === "Filme").length,
+    series: new Set(items.map(item => item.seriesId).filter(Boolean)).size,
+    kids: items.filter(item => item.kidsApproved).length,
+  }), [items]);
+  const matches = useMemo(() => {
+    const term = seriesName(query);
+    return items.filter(item => (filter === "Todos" || filter === item.kind ||
+      (filter === "Kids" && item.kidsApproved)) &&
+      seriesName([item.seriesTitle, item.title, item.genre, item.season && "T" + item.season,
+        item.episode && "E" + item.episode].filter(Boolean).join(" ")).includes(term));
+  }, [items, query, filter]);
   const episodic = draft.kind !== "Filme";
   const series = Array.from(new Set(items.filter(item => item.kind === draft.kind).flatMap(item => item.seriesTitle || [])));
 
@@ -150,26 +164,43 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
     setDraft(previous => ({ ...previous, [name]: value }));
   }
 
-  return <details className="catalog-editor">
+  return <details className="catalog-editor studio" open={standalone || undefined}>
     <summary data-focusable>Painel administrativo do catálogo</summary>
     {!catalog ? <form onSubmit={event => { event.preventDefault(); void refresh(); }}>
       <label>Chave de administração<input data-focusable type="password" autoComplete="off" required
         value={key} disabled={busy} onChange={event => setKey(event.target.value)}/></label>
       <button data-focusable disabled={busy}>Abrir painel</button>
     </form> : <>
-      <p>Os títulos publicados ficam disponíveis para quem acessa o Velyon.</p>
+      <div className="studio-stats">
+        <div><strong>{items.length}</strong>Vídeos</div>
+        <div><strong>{stats.films}</strong>Filmes e curtas</div>
+        <div><strong>{stats.series}</strong>Séries e animes</div>
+        <div><strong>{stats.kids}</strong>Aprovados no Kids</div>
+      </div>
+      <p>Catálogo compartilhado · Revisão {catalog.revision}</p>
       <div className="catalog-editor-actions">
         <button data-focusable disabled={busy} onClick={() => {
           if (window.confirm("Atualizar a lista e descartar alterações do formulário?")) void refresh();
         }}>Atualizar lista</button>
         <button data-focusable disabled={busy} onClick={() => {
-          setKey(""); setCatalog(null); choose("");
+          setKey(""); setCatalog(null); setQuery(""); setFilter("Todos"); choose("");
         }}>Sair do painel</button>
       </div>
       <CatalogBatchImport adminKey={key.trim()} items={items} busy={busy} publish={publish}/>
+      <h3>Biblioteca</h3>
+      <div className="studio-search">
+        <label>Buscar na biblioteca<input data-focusable type="search" value={query}
+          onChange={event => setQuery(event.target.value)} placeholder="Título, série, gênero ou T1 E2"/></label>
+        <label>Filtrar por<select data-focusable value={filter} onChange={event => setFilter(event.target.value)}>
+          {["Todos", "Filme", "Série", "Anime", "Kids"].map(name => <option key={name}>{name}</option>)}
+        </select></label>
+      </div>
+      <small>{matches.length} de {items.length} vídeos encontrados</small>
       <label>Título cadastrado<select data-focusable value={selected} disabled={busy} onChange={event => choose(event.target.value)}>
         <option value="">Novo título</option>
-        {items.map(item => <option key={item.id} value={item.id}>
+        {selected && !matches.some(item => item.id === selected) &&
+          <option value={selected}>Em edição · {draft.title}</option>}
+        {matches.map(item => <option key={item.id} value={item.id}>
           {item.seriesTitle ? item.seriesTitle + " · T" + item.season + " E" + item.episode + " · " : ""}{item.title}
         </option>)}
       </select></label>
@@ -195,7 +226,11 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
           <small id="shared-video-help">Use um vídeo do YouTube com incorporação permitida ou um link direto HTTPS, como MP4, WebM ou HLS.</small>
           <label>Link da capa<input data-focusable type="url" value={draft.image}
             placeholder="Opcional para vídeos do YouTube" onChange={event => update("image", event.target.value)}/></label>
-          <label>Gênero<input data-focusable value={draft.genre} onChange={event => update("genre", event.target.value)}/></label>
+          <label>Gênero<input data-focusable list="studio-genres" value={draft.genre} onChange={event => update("genre", event.target.value)}/></label>
+          <datalist id="studio-genres">
+            {["Dorama", "Musical", "Animação", "Drama", "Comédia", "Aventura", "Documentário"].map(name => <option key={name} value={name}/>)}
+          </datalist>
+          <small>Use o gênero Dorama para séries asiáticas ou Musical para clipes. Filmes com menos de 40 minutos entram em Curtas.</small>
           <label>Sinopse<textarea data-focusable value={draft.description} onChange={event => update("description", event.target.value)}/></label>
           {selected && draft.description && <button data-focusable type="button" onClick={() => {
             const cleaned = cleanSynopsis(draft.description);

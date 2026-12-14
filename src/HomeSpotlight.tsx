@@ -1,10 +1,12 @@
-import { ChevronLeft, ChevronRight, Info, Pause, Play } from "lucide-react";
+import { Check, Plus, ChevronLeft, ChevronRight, Info, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Item } from "./catalog";
 import type { SpotlightSettings } from "./spotlightSettings";
 import SpotlightArt from "./SpotlightArt";
 
 type Props = {
+  favorites: string[];
+  onFavorite: (item: Item) => void;
   items: Item[];
   suspended: boolean;
   settings: SpotlightSettings;
@@ -13,7 +15,7 @@ type Props = {
   onDetails: (item: Item) => void;
 };
 
-export default function HomeSpotlight({ items, suspended, settings, onRotation, onPlay, onDetails }: Props) {
+export default function HomeSpotlight({ favorites, onFavorite, items, suspended, settings, onRotation, onPlay, onDetails }: Props) {
   const [active, setActive] = useState(0);
   const [holding, setHolding] = useState(false);
   const [touching, setTouching] = useState(false);
@@ -50,6 +52,8 @@ export default function HomeSpotlight({ items, suspended, settings, onRotation, 
   }, [active, settings.seconds, rotate, suspended, holding, touching, visible, items.length]);
 
   if (!featured) return null;
+  const saved = favorites.includes(featured.id);
+  const action = saved ? "Remover da minha lista" : "Adicionar à minha lista";
 
   return <section className="hero" aria-label="Destaques"
     onTouchStart={event => {
@@ -79,7 +83,7 @@ export default function HomeSpotlight({ items, suspended, settings, onRotation, 
     }}>
     <SpotlightArt key={featured.id + ":" + featured.youtubeId + ":" + featured.image} item={featured}/>
     <div className="hero-content">
-      <div className="eyebrow">Em destaque</div>
+      <div className="eyebrow">{featured.kind} em destaque</div>
       <h1>{featured.title}</h1>
       <div className="hero-metadata">
         {[featured.genre, featured.year, featured.durationMinutes && Math.round(featured.durationMinutes) + " min",
@@ -94,6 +98,8 @@ export default function HomeSpotlight({ items, suspended, settings, onRotation, 
       }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHolding(false); }}>
         <button data-focusable className="primary" onClick={() => onPlay(featured)}><Play size={19} fill="currentColor"/> Assistir agora</button>
         <button data-focusable className="secondary" onClick={() => onDetails(featured)}><Info size={18}/> Mais informações</button>
+        <button data-focusable className="secondary save-hero" title={action} aria-label={action}
+          onClick={() => onFavorite(featured)}>{saved ? <Check size={20}/> : <Plus size={20}/>}</button>
       </div>
     </div>
     {items.length > 1 && <div className="spotlight-controls">
