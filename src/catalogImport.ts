@@ -17,6 +17,8 @@ export type ImportDraft = {
   description: string;
   image: string;
   durationMinutes?: number;
+  year?: number;
+  trailerId?: string;
   playlistPosition?: number;
   notice?: string;
   blocked?: boolean;
@@ -238,7 +240,7 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
     entries.push({
       ...source, ...coordinates, id: "shared-" + newId(), title, kind: draft.kind, image: image!,
       genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
-      durationMinutes: draft.durationMinutes, license: license.trim(),
+      durationMinutes: draft.durationMinutes, year: draft.year, trailerId: draft.trailerId, license: license.trim(),
     });
   }
   return { entries, updates, duplicates };

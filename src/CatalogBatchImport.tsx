@@ -32,6 +32,69 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   const groups = new Set(selected.filter(draft => draft.kind !== "Filme" && draft.seriesTitle.trim())
     .map(draft => JSON.stringify([draft.kind, seriesName(draft.seriesTitle)])));
 
+  async function enrichBatch(batch: typeof drafts, warnings: Set<string>) {
+    const enriched = new Map<string, Partial<ImportDraft>>();
+    const queried = new Set<string>();
+    const deadline = AbortSignal.timeout(15000);
+    const identity = (draft: ImportDraft) => {
+      const type = draft.kind === "Filme" ? "movie" : "tv";
+      const title = (type === "movie" ? draft.title : draft.seriesTitle).trim();
+      return { type, title, key: type + ":" + seriesName(title) };
+    };
+    async function request(type: string, query: Record<string, string>) {
+      const response = await apiFetch("/api/catalog-tmdb?" + new URLSearchParams({ type, ...query }), {
+        headers: { Authorization: "Bearer " + adminKey }, signal: deadline,
+      });
+      if (!response.ok) throw new Error("TMDB indisponível. Revise os dados importados dos vídeos.");
+      return response.json();
+    }
+    for (const draft of batch) {
+      if (!draft.selected || draft.blocked || draft.genre === "Musical") continue;
+      const {type, title, key} = identity(draft);
+      if (title.length < 2 || queried.has(key)) continue;
+      if (queried.size >= 12) {
+        warnings.add("Até 12 obras consultadas por análise. Selecione as obras restantes antes de usar Atualizar com TMDB.");
+        break;
+      }
+      queried.add(key);
+      try {
+        const {matches} = await request(type, {title});
+        const exact = matches.filter((match: {title: string}) => seriesName(match.title) === seriesName(title));
+        if (exact.length !== 1 || matches.length >= 6) continue;
+        const data = await request(type, {id: String(exact[0].id)});
+        enriched.set(key, {
+          image: data.image || undefined,
+          description: type === "movie" ? data.description || undefined : undefined,
+          year: Number(data.year) || undefined,
+          trailerId: data.trailerId,
+          durationMinutes: type === "movie" && data.duration > 0 ? data.duration : undefined,
+        });
+      } catch (error) {
+        warnings.add((error as Error).message);
+        break;
+      }
+    }
+    return batch.map(draft => {
+      const data = draft.selected && !draft.blocked && draft.genre !== "Musical" && enriched.get(identity(draft).key);
+      return data ? {
+        ...draft,
+        image: data.image || draft.image,
+        description: data.description || draft.description,
+        year: draft.year || data.year,
+        trailerId: draft.trailerId || data.trailerId,
+        durationMinutes: draft.durationMinutes || data.durationMinutes,
+        notice: [draft.notice, "Metadados do TMDB. Confira antes de publicar."].filter(Boolean).join(" "),
+      } : draft;
+    });
+  }
+
+  async function enrichSelection() {
+    setWorking(true);
+    const warnings = new Set<string>();
+    try { setDrafts(await enrichBatch(drafts, warnings)); }
+    finally { setWorking(false); setMessages([...warnings]); }
+  }
+
   function edit(index: number, change: Partial<ImportDraft & { selected: boolean }>) {
     setDrafts(current => current.map((draft, i) => i === index ? { ...draft, ...change } : draft));
   }
@@ -87,10 +150,9 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
         setPagesLoaded(++loaded);
       } while (whole && token && loaded < 25);
     } catch (error) { warnings.add((error as Error).message); }
-    finally { setWorking(false); }
     if (loaded) {
       const importedDrafts = [...collected.values()];
-      setDrafts(importedDrafts.map(draft => {
+      const review = importedDrafts.map(draft => {
         const current = published.get(sourceKey(videoSource(draft.url)));
         const reclassify = canReclassifyImport(draft, current);
         const musicalRefresh = !!current && draft.genre === "Musical" && current.kind === "Série" &&
@@ -100,11 +162,13 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
           notice: [draft.notice, reclassify ? "Publicado como filme. Ao salvar, será movido para a série."
             : musicalRefresh ? "Atualizar gênero musical e aprovação Kids."
             : current ? "Este vídeo já está publicado." : ""].filter(Boolean).join(" ") };
-      }));
+      });
+      setDrafts(await enrichBatch(review, warnings));
       if (importedDrafts.some(draft => draft.genre === "Musical")) setApproveKids(true);
       setNext(token && !seen.has(token) ? { link: links[0], page: token } : undefined);
       if (!collected.size) warnings.add("Nenhum link reconhecido neste lote.");
     }
+    setWorking(false);
     setMessages([...warnings]);
   }
 
@@ -202,11 +266,17 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
           <label>Gênero<input data-focusable value={draft.genre} onChange={event => edit(index, { genre: event.target.value })}/></label>
           <label>Sinopse<textarea data-focusable value={draft.description} placeholder="Preencha se a descrição do vídeo não trouxer uma sinopse"
             onChange={event => edit(index, { description: event.target.value })}/></label>
+          <label>Ano de lançamento<input data-focusable type="number" min="1888" max="2100" value={draft.year ?? ""}
+            onChange={event => edit(index, { year: event.target.valueAsNumber || undefined })}/></label>
+          {draft.trailerId && <button data-focusable type="button" onClick={() => edit(index, { trailerId: undefined })}>Remover trailer</button>}
           <label>Duração em minutos<input data-focusable type="number" min="0.01" step="any" value={draft.durationMinutes ?? ""}
             onChange={event => edit(index, { durationMinutes: event.target.valueAsNumber || undefined })}/></label>
         </details>
       </fieldset>;
       })}
+      <button data-focusable type="button" disabled={disabled || !selected.length} onClick={() => void enrichSelection()}>
+        Atualizar com TMDB
+      </button>
       {needsLicense && <label>Licença ou autorização do lote<input data-focusable value={authorization} disabled={disabled}
         onChange={event => authorize(event.target.value)}/></label>}
       <button data-focusable type="button" disabled={disabled || !selected.length || needsLicense && !authorization.trim()} onClick={() => void save()}>

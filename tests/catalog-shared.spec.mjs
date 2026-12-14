@@ -64,6 +64,16 @@ test("reviews and publishes several links as one series", async ({ page }) => {
       })),
     } });
   });
+  let searches = 0;
+  await page.route("**/api/catalog-tmdb?*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (!query.has("id")) {
+      searches++;
+      expect(query.get("title")).toBe("Dorama de Teste");
+      return route.fulfill({json:{matches:[{id:10,title:"Dorama de Teste",year:"2024"}]}});
+    }
+    return route.fulfill({json:{year:"2024", image:"https://example.test/tmdb.jpg", trailerId:"aqz-KE-bpKQ"}});
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
   await page.getByRole("navigation", { name: "Categorias das configurações" })
@@ -79,6 +89,9 @@ test("reviews and publishes several links as one series", async ({ page }) => {
   await page.getByLabel("Aprovar para o Kids os vídeos publicados neste lote").check();
   await page.getByRole("button", { name: "Publicar selecionados" }).click();
   await expect(page.getByText("2 itens publicados.")).toBeVisible();
+  expect(searches).toBe(1);
+  expect(catalog.items.every(item => item.year === 2024 && item.image === "https://example.test/tmdb.jpg" &&
+    item.trailerId === "aqz-KE-bpKQ")).toBe(true);
   expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
   expect(catalog.items.every(item => item.kidsApproved)).toBe(true);
   expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
