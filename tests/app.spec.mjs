@@ -1137,3 +1137,25 @@ test("controle de TV troca canais com player do YouTube incorporado", async ({pa
   await page.keyboard.press("ArrowUp");
   await expect(player(page).locator("iframe")).toHaveAttribute("src", /embed\/aaaaaaaaaaa/);
 });
+
+test("miniplayer de música mantém o mesmo vídeo ao navegar e expandir", async ({page}) => {
+  const song = {...directTitle,id:"musica-teste",kind:"Filme",genre:"Musical",title:"Música de Teste",durationMinutes:4};
+  await page.route("**/catalog.json", route => route.fulfill({json:{version:1,items:[...directFixtures,song]}}));
+  await page.goto("/");
+  await nav(page,"Música").click();
+  await card(page,song.title).click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
+  await media(page).evaluate(video => video.dataset.persisted = "yes");
+  await player(page).getByRole("button",{name:"Minimizar música"}).click();
+  const dock = page.getByRole("complementary",{name:"Miniplayer de música"});
+  await expect(dock).toBeVisible();
+  await nav(page,"Início").click();
+  await expect(dock).toBeVisible();
+  await expect(media(page)).toHaveAttribute("data-persisted","yes");
+  await dock.getByRole("button",{name:"Pausar",exact:true}).click();
+  await expect(media(page)).toHaveJSProperty("paused",true);
+  await dock.getByRole("button",{name:"Expandir"}).click();
+  await expect(dock).toHaveCount(0);
+  await expect(media(page)).toHaveAttribute("data-persisted","yes");
+});

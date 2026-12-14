@@ -231,8 +231,27 @@ function openDetail(item: Item) {
   setDetail(item);
 }
 const [radioMounted, setRadioMounted] = useState(false);
+const [musicMinimized, setMusicMinimized] = useState(false);
+const [musicPaused, setMusicPaused] = useState(true);
+const musicDock = useRef<HTMLDivElement>(null);
+const musicPlaying = !!playing && !kids && isMusic(playing);
+const miniPlayer = musicPlaying && musicMinimized;
+
+function stopPlayback() {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  setPlaying(null);
+  setMusicMinimized(false);
+  playbackQueueRef.current = null;
+  setPlaybackQueue(null);
+}
+
+function minimizeMusic() {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  setMusicMinimized(true);
+  requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".music-dock-expand")?.focus());
+}
 const [scheduleView, setScheduleView] = useState(() => !!tvPlatform());
-const [channelScope,setChannelScope]=useState<ChannelScope>("tested");const [channelGenre,setChannelGenre]=useState("Todos");const [channelLimit,setChannelLimit]=useState(()=>tvPlatform()?24:48);useEffect(()=>setChannelLimit(tvPlatform()?24:48),[channelScope,channelGenre,query,page]);const [genreFilter,setGenreFilter]=useState("Todos");const [yearFilter,setYearFilter]=useState("Todos");const [sortOrder,setSortOrder]=useState("default");const [contentLimit,setContentLimit]=useState(()=>tvPlatform()?24:48);useEffect(()=>{setGenreFilter("Todos");setYearFilter("Todos");setSortOrder("default")},[page]);useEffect(()=>setContentLimit(tvPlatform()?24:48),[page,query,genreFilter,yearFilter,sortOrder]);const [animeFilter,setAnimeFilter]=useState("Todos");const [infoOpen,setInfoOpen]=useState(false);useEffect(()=>setInfoOpen(false),[detail?.id]);const routeStack=useRef<string[]>([]);function setPage(next:string){if(kids&&!nav.some(item=>item.id===next))return;if(next!==page){routeStack.current.push(page);setPageState(next);window.scrollTo(0,0)}}function goBack(){if(playing){if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});setPlaying(null);playbackQueueRef.current=null;setPlaybackQueue(null)}else if(detail&&infoOpen)setInfoOpen(false);else if(detail)setDetail(null);else if(open)setOpen(false);else if(page!=="Início"){setPageState(routeStack.current.pop()||"Início");setQuery("");window.scrollTo(0,0)}else if(routeStack.current.length){routeStack.current=[]}}useEffect(()=>{if(!Capacitor.isNativePlatform())return;let disposed=false;const handle=NativeApp.addListener("backButton",()=>goBack());handle.then(h=>{if(disposed)void h.remove()});return()=>{disposed=true;void handle.then(h=>h.remove())}},[page,playing,detail,open,infoOpen]);useEffect(() => {
+const [channelScope,setChannelScope]=useState<ChannelScope>("tested");const [channelGenre,setChannelGenre]=useState("Todos");const [channelLimit,setChannelLimit]=useState(()=>tvPlatform()?24:48);useEffect(()=>setChannelLimit(tvPlatform()?24:48),[channelScope,channelGenre,query,page]);const [genreFilter,setGenreFilter]=useState("Todos");const [yearFilter,setYearFilter]=useState("Todos");const [sortOrder,setSortOrder]=useState("default");const [contentLimit,setContentLimit]=useState(()=>tvPlatform()?24:48);useEffect(()=>{setGenreFilter("Todos");setYearFilter("Todos");setSortOrder("default")},[page]);useEffect(()=>setContentLimit(tvPlatform()?24:48),[page,query,genreFilter,yearFilter,sortOrder]);const [animeFilter,setAnimeFilter]=useState("Todos");const [infoOpen,setInfoOpen]=useState(false);useEffect(()=>setInfoOpen(false),[detail?.id]);const routeStack=useRef<string[]>([]);function setPage(next:string){if(kids&&!nav.some(item=>item.id===next))return;if(next!==page){routeStack.current.push(page);setPageState(next);window.scrollTo(0,0)}}function goBack(){if(playing&&!miniPlayer){stopPlayback()}else if(detail&&infoOpen)setInfoOpen(false);else if(detail)setDetail(null);else if(open)setOpen(false);else if(page!=="Início"){setPageState(routeStack.current.pop()||"Início");setQuery("");window.scrollTo(0,0)}else if(routeStack.current.length){routeStack.current=[]}}useEffect(()=>{if(!Capacitor.isNativePlatform())return;let disposed=false;const handle=NativeApp.addListener("backButton",()=>goBack());handle.then(h=>{if(disposed)void h.remove()});return()=>{disposed=true;void handle.then(h=>h.remove())}},[page,playing,detail,open,infoOpen,miniPlayer]);useEffect(() => {
   if (!tvPlatform()) return;
   const active = document.querySelector<HTMLElement>(".sidebar .nav-item.active");
   if (document.activeElement === document.body || document.activeElement?.closest(".sidebar")) active?.focus();
@@ -246,7 +265,7 @@ useEffect(() => {
     const direction = remoteKey(event);
     const target = event.target instanceof HTMLElement ? event.target : null;
     const editing = !!target && (target.matches("input,textarea,select") || target.isContentEditable);
-    if (playing && playing.kind !== "Canal" && !editing &&
+    if (playing && !miniPlayer && playing.kind !== "Canal" && !editing &&
         ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", "[", "]"].includes(direction)) {
       const list = playbackQueueRef.current || (playing.seriesId ? episodesFor(items, playing.seriesId) : []);
       const index = list.findIndex(entry => entry.id === playing.id);
@@ -272,19 +291,21 @@ useEffect(() => {
       goBack();
       return;
     }
-    const selector = playing
+    const selector = playing && !miniPlayer
       ? ".player-overlay button,.player-overlay a[data-focusable],.player-overlay select,.player-overlay input,.samsung-player button,.samsung-player select"
       : detail ? ".detail [data-focusable]" : open ? ".sidebar [data-focusable]" : "[data-focusable]";
     moveDirectionalFocus(event, selector);
   };
   window.addEventListener("keydown", key, true);
   return () => window.removeEventListener("keydown", key, true);
-}, [playing, detail, page, open, infoOpen, channelScope, channelGenre, query, sortOrder, items, fullIds]);
+}, [playing, miniPlayer, detail, page, open, infoOpen, channelScope, channelGenre, query, sortOrder, items, fullIds]);
 const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuationGroups=new Set<string>();const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>{if(!i||i.kind==="Canal"||progressOf(i.id)<=0)return false;const group=i.seriesId?"series:"+i.seriesId:"item:"+i.id;if(continuationGroups.has(group))return false;continuationGroups.add(group);return true});const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
 if (radioMounted) flushSync(() => setRadioMounted(false));
+const useMusicDock = !kids && isMusic(item) && !samsungAvailable();
+if (!useMusicDock) setMusicMinimized(false);
 const embeddedVod = !!item.youtubeId && !item.driveId && item.kind !== "Canal" && !sourcesFor(item).length;
 const fullscreen = () => {if(!Capacitor.isNativePlatform()&&!((window as Window & {__TAURI__?:unknown}).__TAURI__)){try{if(!document.fullscreenElement)void document.documentElement.requestFullscreen?.().catch(()=>{})}catch{}}};
-if (!embeddedVod) fullscreen();
+if (!embeddedVod && !(useMusicDock && miniPlayer)) fullscreen();
 if(playbackQueueRef.current&&!playbackQueueRef.current.some(entry=>entry.id===item.id)){playbackQueueRef.current=null;setPlaybackQueue(null)}if(!playing&&!detail)focusOrigin.current=document.activeElement as HTMLElement;if(restart){try{localStorage.removeItem(profileKey("velyon-progress-" + item.id))}catch{}refreshProgress(n=>n+1)}if (embeddedVod) {
   // Commit the visible iframe and issue the audio/play commands before fullscreen consumes activation.
   const ready = isYouTubeReady(item.id);
@@ -295,7 +316,13 @@ if(playbackQueueRef.current&&!playbackQueueRef.current.some(entry=>entry.id===it
     setPlaying(item);
     refreshProgress(n => n + 1);
   });
-  fullscreen();
+  if (!(useMusicDock && miniPlayer)) fullscreen();
+  return;
+}
+if (useMusicDock) {
+  setDetail(null);
+  setHistory(history => [item.id, ...history.filter(id => id !== item.id)].slice(0, 30));
+  setPlaying(item);
   return;
 }
 nativeBusy.current=true;setDetail(null);setHistory(h=>[item.id,...h.filter(x=>x!==item.id)].slice(0,30));if(!Capacitor.isNativePlatform()&&!((window as Window & {__TAURI__?:unknown}).__TAURI__)&&(item.youtubeId||item.spallaLiveId)&&!sourcesFor(item).length){setPlaying(item);nativeBusy.current=false;refreshProgress(n=>n+1);return}try{const desktop=(window as Window & {__TAURI__?:{core:{invoke:(cmd:string,args:Record<string,string|number|boolean>)=>Promise<number|null>}}}).__TAURI__;if(desktop&&item.stream&&item.kind!=="Anime"&&!isAnimeBroadcast(item)&&!item.seriesId){setDesktopStatus("Reproduzindo em MPV. Feche a janela do player para retornar.");const sources=sourcesFor(item,"desktop");for(const url of sources){try{const position=await desktop.core.invoke("desktop_play",{url,title:item.title,position:item.kind==="Canal"?0:progressOf(item.id),live:item.kind==="Canal"&&!item.demo});try{const key=profileKey("velyon-progress-" + item.id);if(item.kind==="Canal"||position===0)localStorage.removeItem(key);else if(typeof position==="number"&&position>0)localStorage.setItem(key,String(position))}catch{}sourceWorked(item.id,"desktop",url);setDesktopStatus("");return}catch(e){if(String(e).includes("MPV indisponível"))break;sourceFailed(item.id,"desktop",url)}}setDesktopStatus("");setPlaying(item);return}let current=item;while(true){const nativeQueue=playbackQueueRef.current||(current.seriesId?episodesFor(items,current.seriesId):[]);const nativeIndex=nativeQueue.findIndex(entry=>entry.id===current.id);const result=await nativePlay(current.id,current.title,sourcesFor(current,"android"),current.kind==="Canal"&&!current.demo,nativeIndex>0,nativeIndex>=0&&nativeIndex<nativeQueue.length-1);if(result==="unavailable"||result==="failed"){setPlaying(current);break}if(result==="previous"||result==="next"){if(current.kind==="Canal"){const channels=channelQueue(current);const index=channels.findIndex(i=>i.id===current.id);if(index<0||channels.length<2)break;current=channels[(index+(result==="next"?1:-1)+channels.length)%channels.length]}else{const list=playbackQueueRef.current||(current.seriesId?episodesFor(items,current.seriesId):[]);const index=list.findIndex(entry=>entry.id===current.id);const target=index>=0?list[index+(result==="next"?1:-1)]:undefined;if(!target)break;current=target}setHistory(h=>[current.id,...h.filter(id=>id!==current.id)].slice(0,30));continue}if(result!=="completed")break;const queue=playbackQueueRef.current;if(queue){const index=queue.findIndex(entry=>entry.id===current.id);const next=queue[index+1];if(!next)break;current=next;setHistory(h=>[current.id,...h.filter(id=>id!==current.id)].slice(0,30));continue}if(!autoAdvance||!current.seriesId)break;const list=episodesFor(items,current.seriesId);const idx=list.findIndex(i=>i.id===current.id);const next=idx>=0?list[idx+1]:undefined;if(!next||next.id===current.id)break;current=next;const nextId=current.id;setHistory(h=>[nextId,...h.filter(x=>x!==nextId)].slice(0,30))}}finally{nativeBusy.current=false;refreshProgress(n=>n+1)}}
@@ -534,7 +561,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
 {!kids && (page === "Rádio" || radioMounted) &&
   <Suspense fallback={page === "Rádio" ? <p role="status">Carregando rádios…</p> : null}>
     <RadioScreen expanded={page === "Rádio"} onExpand={() => navigate("Rádio")}
-      onStart={() => setRadioMounted(true)} onDismiss={() => setRadioMounted(false)}/>
+      onStart={() => { if (musicPlaying) stopPlayback(); setRadioMounted(true); }} onDismiss={() => setRadioMounted(false)}/>
   </Suspense>}
 {desktopStatus&&<div role="status" className="desktop-status">{desktopStatus}<button onClick={()=>setDesktopStatus("")}>Fechar aviso</button></div>}</main><nav className="mobile-bottom" aria-label="Navegação principal">{nav.filter(n=>kids || ["Início","TV ao Vivo","Rádio","Pesquisar","Favoritos"].includes(n.id)).map(({id,icon:Icon})=><button key={id} aria-current={page===id?"page":undefined} className={page===id?"active":""} onClick={()=>{setPage(id);setQuery("");setOpen(false);window.scrollTo(0,0)}}><Icon size={21}/><span>{id==="TV ao Vivo"?"TV":id}</span></button>)}</nav>{detail&&canOpen(detail)&&<div className="modal-backdrop" onClick={()=>setDetail(null)}><div key={detail.id} className={detail.kind==="Canal"?"detail channel-detail":"detail title-dialog"} role="dialog" aria-modal="true" aria-label={detail.title} onClick={e=>e.stopPropagation()}><button autoFocus data-focusable className="close" onClick={()=>setDetail(null)} aria-label="Fechar"><X/></button>{detail.kind==="Canal"?<img src={detail.image} alt="" onError={e=>{if(!e.currentTarget.src.endsWith("/favicon.svg"))e.currentTarget.src=iconUrl}}/>:
   <TitleArt item={detail} progress={progressOf(detail.id)} duration={detail.durationMinutes ? formatDuration(detail.durationMinutes) : ""}/>}
@@ -548,14 +575,34 @@ return <div className={kids ? "app kids-mode" : "app"}>
   {approvalError && <p role="alert">{approvalError}</p>}
 </div>}{detail.seriesId && <EpisodeGuide item={detail} episodes={detailEpisodes} choose={openDetail} progressOf={progressOf}/>}
 {related.length>0 && <RelatedTitles items={related} genre={detail.genre} choose={openDetail}/>}
-</div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<Playback kids={kids} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
-  episodePicker={playing?.seriesId && episodeList.length > 1 ? <select data-focusable aria-label="Escolher episódio"
+</div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} className={miniPlayer ? "music-dock" : undefined}
+  onPlayCapture={() => setMusicPaused(false)} onPauseCapture={() => setMusicPaused(true)}
+  onEndedCapture={() => setMusicPaused(true)}>
+{miniPlayer && <aside className="music-dock-toolbar" aria-label="Miniplayer de música">
+  <span title={playing.title}>{playing.title}</span>
+  <button className="music-dock-expand" data-focusable onClick={() => {
+    setMusicMinimized(false);
+    requestAnimationFrame(() => musicDock.current?.querySelector<HTMLButtonElement>("header button")?.focus());
+  }}>Expandir</button>
+  {(!playing.youtubeId || !!sourcesFor(playing).length || !!playing.driveId) &&
+    <button data-focusable onClick={() => {
+      const media = musicDock.current?.querySelector("video");
+      if (media?.paused) void media.play().catch(() => {});
+      else media?.pause();
+    }}>{musicPaused ? "Tocar" : "Pausar"}</button>}
+  {playbackNext && <button data-focusable onClick={() => void play(playbackNext)}>Próxima</button>}
+  <button data-focusable aria-label="Fechar miniplayer de música" onClick={stopPlayback}><X size={18}/></button>
+</aside>}
+<Playback kids={kids} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
+  episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&
+    <button data-focusable onClick={minimizeMusic}>Minimizar música</button>}
+  {playing?.seriesId && episodeList.length > 1 ? <select data-focusable aria-label="Escolher episódio"
     className="player-episode-picker" value={playing.id} onChange={event => {
       const next = episodeList.find(entry => entry.id === event.target.value);
       if (next) void play(next);
-    }}>{episodeList.map(entry => <option key={entry.id} value={entry.id}>{episodeCode(entry)} · {entry.title}</option>)}</select> : undefined}
+    }}>{episodeList.map(entry => <option key={entry.id} value={entry.id}>{episodeCode(entry)} · {entry.title}</option>)}</select> : undefined}</>}
   onChannel={switchChannel}
   autoAdvance={autoAdvance || !!playbackQueue} nextTitle={playbackNext?.title}
   onPrevious={playbackPrevious?()=>{void play(playbackPrevious)}:undefined}
   onNext={playbackNext?()=>{void play(playbackNext)}:undefined}
-  onClose={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});setPlaying(null);playbackQueueRef.current=null;setPlaybackQueue(null);refreshProgress(n=>n+1)}}/>}</div>}
+  onClose={stopPlayback}/></div>}</div>}
