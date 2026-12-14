@@ -36,6 +36,18 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
     } catch {}
   }
 
+  useEffect(() => {
+    const element = video.current;
+    return () => {
+      // React may replay effects while the same node is still mounted.
+      if (!element || element.isConnected) return;
+      saveProgress(element);
+      element.pause();
+      element.removeAttribute("src");
+      element.load();
+    };
+  }, [attempt, source, progressKey]);
+
   return <div className={"player-overlay premium-player"+(controlsVisible?"":" controls-hidden")} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} onFocus={reveal}>
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>

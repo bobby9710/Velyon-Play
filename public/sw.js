@@ -4,7 +4,7 @@ const IMAGE_LIMIT = 80;
 let imageWrites = Promise.resolve();
 
 function cacheable(response) {
-  return response.ok && !/\b(?:no-store|private|no-cache)\b/i.test(response.headers.get("cache-control") ?? "");
+  return response.ok && !/\b(?:no-store|private)\b/i.test(response.headers.get("cache-control") ?? "");
 }
 
 const base = new URL(self.registration.scope);
@@ -53,9 +53,17 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const image = request.destination === "image";
       const cache = await caches.open(image ? IMAGES : CACHE);
-      const cached = await cache.match(request);
-      if (cached) return cached;
-      const response = await fetch(request);
+      const cached = await cache.match(request, {
+        ignoreVary: !image && request.url.startsWith(new URL("assets/", base).href),
+      });
+      if (cached && !/\bno-cache\b/i.test(cached.headers.get("cache-control") ?? "")) return cached;
+      let response;
+      try {
+        response = await fetch(request);
+      } catch (error) {
+        if (cached) return cached;
+        throw error;
+      }
       if (cacheable(response)) {
         const copy = response.clone();
         if (image) {
