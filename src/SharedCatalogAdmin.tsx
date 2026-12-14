@@ -1,5 +1,5 @@
 import CatalogStudio, { sourceLabel } from "./CatalogStudio";
-import { useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { apiFetch } from "./apiBase";
 import CatalogBatchImport from "./CatalogBatchImport";
 import { cleanSynopsis } from "./catalogSynopsis";
@@ -54,6 +54,8 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   const [selected, select] = useState("");
   const [draft, setDraft] = useState<Draft>(empty);
   const [matchesTmdb, setMatchesTmdb] = useState<{id: number; title: string; year: string}[]>([]);
+  const [tmdbStatus, setTmdbStatus] = useState("");
+  const lookup = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
   const items = catalog?.items ?? [];
@@ -79,6 +81,8 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
 
   function choose(id: string) {
     const item = items.find(entry => entry.id === id);
+    lookup.current?.abort();
+    setTmdbStatus("");
     select(id);
     setMatchesTmdb([]);
     report("");
@@ -93,33 +97,60 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
     } : empty);
   }
 
-  async function enrich(id?: number) {
-    setBusy(true);
-    report("");
-    try {
-      const params = new URLSearchParams({ type: episodic ? "tv" : "movie",
-        ...(id ? { id: String(id) } : { title: (episodic ? draft.series : draft.title).trim() }) });
-      const response = await apiFetch("/api/catalog-tmdb?" + params, { headers: { Authorization: "Bearer " + key.trim() } });
+  const lookupTitle = (episodic ? draft.series : draft.title).trim();
+  const lookupType = episodic ? "tv" : "movie";
+  const catalogOpen = catalog !== null;
+
+  async function enrich(type: string, title: string, adminKey: string, id?: number, automatic = false) {
+    lookup.current?.abort();
+    const controller = new AbortController();
+    lookup.current = controller;
+    setTmdbStatus("Consultando o TMDB…");
+    const request = async (params: Record<string, string>) => {
+      const response = await apiFetch("/api/catalog-tmdb?" + new URLSearchParams({ type, ...params }), {
+        headers: { Authorization: "Bearer " + adminKey }, signal: controller.signal,
+      });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) throw new Error(data?.error || "Consulta ao TMDB indisponível.");
+      return data;
+    };
+    try {
       if (!id) {
-        setMatchesTmdb(data.matches);
-        if (!data.matches.length) report("Nenhum título encontrado no TMDB.");
-      } else {
-        setDraft(previous => ({
-          ...previous,
-          image: previous.image || data.image || "",
-          year: previous.year || data.year || "",
-          description: previous.description || (!episodic ? data.description : "") || "",
-          duration: previous.duration || (data.duration > 0 ? String(data.duration) : ""),
-          trailerId: data.trailerId || previous.trailerId,
-        }));
-        setMatchesTmdb([]);
-        report("Dados do TMDB aplicados aos campos vazios. Revise antes de salvar.");
+        const { matches } = await request({ title });
+        if (controller.signal.aborted) return;
+        const exact = matches.filter((match: { title: string }) => seriesName(match.title) === seriesName(title));
+        if (automatic && exact.length === 1 && matches.length < 6) id = exact[0].id;
+        else {
+          setMatchesTmdb(matches);
+          setTmdbStatus(matches.length ? "Selecione a obra correspondente para preencher os dados." : "Nenhum título encontrado no TMDB.");
+          return;
+        }
       }
-    } catch (error) { report((error as Error).message); }
-    finally { setBusy(false); }
+      const data = await request({ id: String(id) });
+      if (controller.signal.aborted) return;
+      setDraft(previous => ({
+        ...previous,
+        image: previous.image || data.image || "",
+        year: previous.year || data.year || "",
+        description: previous.description || data.description || "",
+        duration: previous.duration || (data.duration > 0 ? String(data.duration) : ""),
+        trailerId: previous.trailerId || data.trailerId,
+      }));
+      setMatchesTmdb([]);
+      setTmdbStatus("Dados do TMDB preenchidos. Revise antes de salvar.");
+    } catch (error) {
+      if (!controller.signal.aborted) setTmdbStatus((error as Error).message);
+    }
   }
+
+  useEffect(() => {
+    if (!catalogOpen || selected || lookupTitle.length < 2) return;
+    const timer = window.setTimeout(() => void enrich(lookupType, lookupTitle, key.trim(), undefined, true), 650);
+    return () => {
+      window.clearTimeout(timer);
+      lookup.current?.abort();
+    };
+  }, [catalogOpen, selected, lookupType, lookupTitle, key]);
 
   async function refresh() {
     setBusy(true);
@@ -148,6 +179,8 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    lookup.current?.abort();
+    setTmdbStatus("");
     const addNext = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next";
     try {
       const source = videoSource(draft.video.trim());
@@ -201,7 +234,11 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   }
 
   function update<K extends keyof Draft>(name: K, value: Draft[K]) {
-    if (name === "title" || name === "series" || name === "kind") setMatchesTmdb([]);
+    if (name === "kind" || name === (episodic ? "series" : "title")) {
+      lookup.current?.abort();
+      setMatchesTmdb([]);
+      setTmdbStatus("");
+    }
     setDraft(previous => ({ ...previous, [name]: value }));
   }
 
@@ -272,9 +309,10 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
             onChange={event => setDraft(previous => ({ ...previous, video: event.target.value, kidsApproved: false }))}/></label>
           <small id="shared-video-help">Use um vídeo do YouTube com incorporação permitida ou um link direto HTTPS, como MP4, WebM ou HLS.</small>
           <button type="button" data-focusable disabled={!(episodic ? draft.series : draft.title).trim()}
-            onClick={() => void enrich()}>Buscar no TMDB</button>
+            onClick={() => void enrich(lookupType, lookupTitle, key.trim())}>Buscar no TMDB</button>
+          {tmdbStatus && <small role="status">{tmdbStatus}</small>}
           {matchesTmdb.map(match => <button type="button" data-focusable key={match.id}
-            onClick={() => void enrich(match.id)}>{match.title} {match.year && "(" + match.year + ")"}</button>)}
+            onClick={() => void enrich(lookupType, lookupTitle, key.trim(), match.id)}>{match.title} {match.year && "(" + match.year + ")"}</button>)}
           {draft.trailerId && <button type="button" data-focusable onClick={() => update("trailerId", undefined)}>Remover trailer</button>}
           <label>Link da capa<input data-focusable type="url" value={draft.image}
             placeholder="Opcional para vídeos do YouTube" onChange={event => update("image", event.target.value)}/></label>

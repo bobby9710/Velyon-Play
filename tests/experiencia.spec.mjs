@@ -164,3 +164,18 @@ test("admin confirma obra no TMDB e preserva os campos preenchidos", async ({pag
   await expect(page.getByLabel("Sinopse")).toHaveValue("Uma viagem");
   await expect(page.getByRole("button",{name:"Remover trailer"})).toBeVisible();
 });
+
+test("novo título recebe automaticamente capa e sinopse do TMDB", async ({page}) => {
+  await page.route("**/api/catalog-tmdb?*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    return route.fulfill({json: query.has("id")
+      ? {year:"2024", description:"Sinopse automática", image:"https://example.test/tmdb.jpg"}
+      : {matches:[{id:12,title:"Horizonte",year:"2024"}]}});
+  });
+  await menu(page,"Admin").click();
+  await page.getByLabel("Chave de administração").fill("fixture");
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByLabel("Título",{exact:true}).fill("Horizonte");
+  await expect(page.getByLabel("Sinopse")).toHaveValue("Sinopse automática");
+  await expect(page.getByLabel("Link da capa")).toHaveValue("https://example.test/tmdb.jpg");
+});
