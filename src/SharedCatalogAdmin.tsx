@@ -19,6 +19,7 @@ type Draft = {
   image: string;
   license: string;
   year: string;
+  trailerId?: string;
   duration: string;
   series: string;
   season: number;
@@ -52,6 +53,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const [selected, select] = useState("");
   const [draft, setDraft] = useState<Draft>(empty);
+  const [matchesTmdb, setMatchesTmdb] = useState<{id: number; title: string; year: string}[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
   const items = catalog?.items ?? [];
@@ -78,15 +80,45 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   function choose(id: string) {
     const item = items.find(entry => entry.id === id);
     select(id);
+    setMatchesTmdb([]);
     report("");
     setDraft(item && item.kind !== "Canal" ? {
       kind: item.kind, title: item.title, video: item.stream || item.sourcePage || "",
       genre: item.genre, description: item.description, image: item.image, license: item.license || "",
+      trailerId: item.trailerId,
       year: String(item.year ?? ""), duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
       season: item.season ?? 1, episode: item.episode ?? 1, audio: item.audioLanguages?.[0] || "",
       subtitles: item.subtitleLanguages?.includes("pt-BR") ?? false,
       kidsApproved: item.kidsApproved === true,
     } : empty);
+  }
+
+  async function enrich(id?: number) {
+    setBusy(true);
+    report("");
+    try {
+      const params = new URLSearchParams({ type: episodic ? "tv" : "movie",
+        ...(id ? { id: String(id) } : { title: (episodic ? draft.series : draft.title).trim() }) });
+      const response = await apiFetch("/api/catalog-tmdb?" + params, { headers: { Authorization: "Bearer " + key.trim() } });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) throw new Error(data?.error || "Consulta ao TMDB indisponível.");
+      if (!id) {
+        setMatchesTmdb(data.matches);
+        if (!data.matches.length) report("Nenhum título encontrado no TMDB.");
+      } else {
+        setDraft(previous => ({
+          ...previous,
+          image: previous.image || data.image || "",
+          year: previous.year || data.year || "",
+          description: previous.description || (!episodic ? data.description : "") || "",
+          duration: previous.duration || (data.duration > 0 ? String(data.duration) : ""),
+          trailerId: data.trailerId || previous.trailerId,
+        }));
+        setMatchesTmdb([]);
+        report("Dados do TMDB aplicados aos campos vazios. Revise antes de salvar.");
+      }
+    } catch (error) { report((error as Error).message); }
+    finally { setBusy(false); }
   }
 
   async function refresh() {
@@ -131,6 +163,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
         id: selected || "shared-" + crypto.randomUUID(), title, kind: draft.kind,
         genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
         image, ...source, license: draft.license.trim(),
+        trailerId: draft.trailerId,
         year: draft.year ? Number(draft.year) : undefined,
         durationMinutes: draft.duration ? Number(draft.duration) : undefined,
         audioLanguages: draft.audio ? [draft.audio] : undefined,
@@ -148,7 +181,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
           const last = Math.max(draft.episode, ...updated.filter(item => item.seriesId === seriesId &&
             item.season === draft.season).map(item => item.episode ?? 0));
           select("");
-          setDraft({ ...draft, title: "", video: "", image: "", description: "", duration: "", episode: last + 1, kidsApproved: false });
+          setDraft({ ...draft, title: "", video: "", image: "", description: "", duration: "", trailerId: undefined, episode: last + 1, kidsApproved: false });
         } else {
           select(entry.id);
         }
@@ -168,6 +201,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   }
 
   function update<K extends keyof Draft>(name: K, value: Draft[K]) {
+    if (name === "title" || name === "series" || name === "kind") setMatchesTmdb([]);
     setDraft(previous => ({ ...previous, [name]: value }));
   }
 
@@ -237,6 +271,11 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
           <label>Link do vídeo<input data-focusable required type="url" value={draft.video} aria-describedby="shared-video-help"
             onChange={event => setDraft(previous => ({ ...previous, video: event.target.value, kidsApproved: false }))}/></label>
           <small id="shared-video-help">Use um vídeo do YouTube com incorporação permitida ou um link direto HTTPS, como MP4, WebM ou HLS.</small>
+          <button type="button" data-focusable disabled={!(episodic ? draft.series : draft.title).trim()}
+            onClick={() => void enrich()}>Buscar no TMDB</button>
+          {matchesTmdb.map(match => <button type="button" data-focusable key={match.id}
+            onClick={() => void enrich(match.id)}>{match.title} {match.year && "(" + match.year + ")"}</button>)}
+          {draft.trailerId && <button type="button" data-focusable onClick={() => update("trailerId", undefined)}>Remover trailer</button>}
           <label>Link da capa<input data-focusable type="url" value={draft.image}
             placeholder="Opcional para vídeos do YouTube" onChange={event => update("image", event.target.value)}/></label>
           <label>Gênero<input data-focusable list="studio-genres" value={draft.genre} onChange={event => update("genre", event.target.value)}/></label>

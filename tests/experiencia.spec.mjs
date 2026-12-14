@@ -146,3 +146,21 @@ test("início separa sugestões por histórico e lançamentos por ano", async ({
   await page.getByLabel("Título cadastrado").selectOption("shared-new");
   await expect(page.getByLabel("Ano de lançamento")).toHaveValue(String(year));
 });
+
+test("admin confirma obra no TMDB e preserva os campos preenchidos", async ({page}) => {
+  await page.route("**/api/catalog-tmdb?*", route => {
+    const query = new URL(route.request().url()).searchParams;
+    return route.fulfill({json: query.has("id")
+      ? {year:"2024", description:"Sinopse externa", trailerId:"aqz-KE-bpKQ"}
+      : {matches:[{id:12,title:"Horizonte",year:"2024"}]}});
+  });
+  await menu(page,"Admin").click();
+  await page.getByLabel("Chave de administração").fill("fixture");
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByLabel("Título cadastrado").selectOption("shared-film");
+  await page.getByRole("button",{name:"Buscar no TMDB"}).click();
+  await page.getByRole("button",{name:"Horizonte (2024)",exact:true}).click();
+  await expect(page.getByLabel("Ano de lançamento")).toHaveValue("2024");
+  await expect(page.getByLabel("Sinopse")).toHaveValue("Uma viagem");
+  await expect(page.getByRole("button",{name:"Remover trailer"})).toBeVisible();
+});

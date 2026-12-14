@@ -423,3 +423,13 @@
   .radio-page .radio-station { min-height: 62px; padding: 8px 12px; }
   .radio-page .radio-status { margin: 6px 0 0; }
 }
+
+.player-episode-picker {
+  min-width: 0;
+  max-width: min(260px, 40vw);
+  padding: 7px 9px;
+  border: 1px solid #ffffff45;
+  border-radius: 8px;
+  background: #191728;
+  color: white;
+}

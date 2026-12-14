@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { profileKey } from "./profiles";
 import VideoTools, { toggleVideoScreen } from "./VideoTools";
 import NextEpisodePrompt from "./NextEpisodePrompt";
@@ -7,8 +8,9 @@ import type { Item } from "./catalog";
 import { apiUrl } from "./apiBase";
 import { useTouchSwipe } from "./useTouchSwipe";
 
-export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTitle, autoAdvance }: {
+export default function DrivePlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, autoAdvance }: {
   item: Item;
+  episodePicker?: ReactNode;
   onClose: () => void;
   onPrevious?: () => void;
   onNext?: () => void;
@@ -54,7 +56,7 @@ export default function DrivePlayer({ item, onClose, onPrevious, onNext, nextTit
     <header>
       <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
       <strong>{item.title}</strong>
-      {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
+{episodePicker}      {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
       <VideoTools key={attempt} video={video}/>
       <button data-focusable onClick={() => toggleVideoScreen(root.current)}>{document.fullscreenElement ? "Sair da tela cheia" : "Tela cheia"}</button>

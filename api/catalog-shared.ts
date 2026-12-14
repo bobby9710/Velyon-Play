@@ -16,7 +16,7 @@ const empty: SharedCatalog = { version: 1, revision: 0, items: [] };
 const appOrigins = new Set(["https://localhost", "http://localhost", "capacitor://localhost"]);
 
 const optionalStoredFields = new Set([
-  "stream", "youtubeId", "year", "durationMinutes", "seriesId", "seriesTitle",
+  "stream", "youtubeId", "trailerId", "year", "durationMinutes", "seriesId", "seriesTitle",
   "season", "episode", "audioLanguages", "subtitleLanguages", "kidsApproved",
 ]);
 

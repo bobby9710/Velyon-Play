@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
@@ -79,8 +80,9 @@ function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 
-export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, nextTitle, onChannel, kids, autoAdvance = false, preloadOnly = false, onYoutubeReady }: {
+export default function EmbeddedPlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, onChannel, kids, autoAdvance = false, preloadOnly = false, onYoutubeReady }: {
   item: Item;
+  episodePicker?: ReactNode;
   onClose: () => void;
   onPrevious?: () => void;
   onNext?: () => void;
@@ -250,7 +252,7 @@ export default function EmbeddedPlayer({ item, onClose, onPrevious, onNext, next
       <strong title={item.title}>{catalogTitle(item)}</strong>
       {needsSound && <button data-focusable onClick={enableSound}>Reproduzir com som</button>}
       {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}
-      {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
+{episodePicker}      {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
       <button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement || fallbackFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
