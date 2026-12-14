@@ -1,4 +1,18 @@
+import { addAbortListener } from "node:events";
 import { sign } from "node:crypto";
+
+// Cancel only the wait. Other callers may still need the shared OAuth request.
+async function waitForToken(promise, signal) {
+  signal.throwIfAborted();
+  let listener;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      listener = addAbortListener(signal, () => reject(signal.reason));
+    })]);
+  } finally {
+    listener?.[Symbol.dispose]();
+  }
+}
 
 export const idPattern = /^[A-Za-z0-9_-]{10,150}$/;
 const folderType = "application/vnd.google-apps.folder";
@@ -17,7 +31,7 @@ export function parseFolders(value = "") {
 });
 }
 
-const fields = "id,name,mimeType,thumbnailLink,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
+const fields = "size,id,name,mimeType,thumbnailLink,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
 const seasonEpisodePattern = /(?:^|[^a-z0-9])(S(\d{1,3})[ ._-]*E(\d{1,4}))(?![a-z0-9])/i;
 const numberedEpisodePattern = /(?:^|[^a-z0-9])((?:EP(?:IS[ÓO]DIO)?|E)[ ._-]*(\d{1,4}))(?![a-z0-9])/i;
 const seasonFolderPattern = /^(?:season|temporada|s)[ ._-]*(\d+)$/i;
@@ -101,17 +115,21 @@ export function createGoogleDrive(credentials, { allowShortcuts = true } = {}) {
     return tokenRequest;
   }
 
-  async function drive(url, { keys = [], range, signal, redirect } = {}) {
-    const headers = { Authorization: "Bearer " + await token() };
+  async function drive(url, { keys = [], range, signal, redirect, streaming = false } = {}) {
+    const timeout = streaming && signal ? signal : AbortSignal.timeout(25000);
+    const requestSignal = signal && signal !== timeout ? AbortSignal.any([signal, timeout]) : timeout;
+    requestSignal.throwIfAborted();
+    const headers = { Authorization: "Bearer " + await waitForToken(token(), requestSignal) };
     const resources = keys.filter(item => item.key && idPattern.test(item.key)).map(item => item.id + "/" + item.key);
     if (resources.length) headers["X-Goog-Drive-Resource-Keys"] = resources.join(",");
     if (range) headers.Range = range;
-    return fetch(url, { headers, redirect, signal: signal || AbortSignal.timeout(25000) });
+    return fetch(url, { headers, redirect, signal: requestSignal });
   }
 
-  async function scan(root, visited, files) {
+  async function scan(root, visited, files, signal) {
     const queue = [root];
     while (queue.length) {
+      signal?.throwIfAborted();
       const current = queue.shift();
       if (visited.has(current.id)) continue;
       if (visited.size >= 2000 || files.size >= 5000) throw new Error("Limite do acervo atingido. Configure uma pasta menor.");
@@ -124,7 +142,7 @@ export function createGoogleDrive(credentials, { allowShortcuts = true } = {}) {
           fields: "nextPageToken,files(" + fields + ")", supportsAllDrives: "true", includeItemsFromAllDrives: "true",
           ...(pageToken && { pageToken }),
         });
-        const response = await drive(url, { keys: [current] });
+        const response = await drive(url, { keys: [current], signal });
         if (!response.ok) {
           await response.body?.cancel();
           if (current !== root && [403, 404].includes(response.status)) break;
@@ -138,7 +156,7 @@ export function createGoogleDrive(credentials, { allowShortcuts = true } = {}) {
             if (!idPattern.test(target?.targetId || "")) continue;
             if (target.targetMimeType !== folderType) {
               const metadata = await drive(api + "/" + target.targetId + "?supportsAllDrives=true&fields=" + encodeURIComponent(fields),
-                { keys: [{ id: target.targetId, key: target.targetResourceKey }] });
+                { keys: [{ id: target.targetId, key: target.targetResourceKey }], signal });
               if (!metadata.ok) { await metadata.body?.cancel(); continue; }
               file = await metadata.json();
             } else {
