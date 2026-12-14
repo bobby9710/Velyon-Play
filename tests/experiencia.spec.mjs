@@ -42,3 +42,38 @@ test("admin pesquisa episódios e mantém edição ao filtrar", async ({ page })
   await expect(page.getByLabel("Título cadastrado")).toHaveValue("shared-ep2");
   await expect(page.getByLabel("Título", { exact: true })).toHaveValue("Capítulo 2");
 });
+
+test("admin ordena destaques e restaura o carrossel automático sem excluir vídeos", async ({ page }) => {
+  let data = { version: 1, revision: 4, items };
+  await page.route("**/api/catalog-shared", route => {
+    if (route.request().method() === "POST") {
+      data = { ...route.request().postDataJSON(), revision: data.revision + 1 };
+    }
+    return route.fulfill({ json: data });
+  });
+  const open = async () => {
+    await menu(page, "Admin").click();
+    await page.getByLabel("Chave de administração").fill("fixture");
+    await page.getByRole("button", { name: "Abrir painel" }).click();
+  };
+  await open();
+  await page.getByRole("combobox", { name: "Fonte de vídeo" }).selectOption("YouTube");
+  await expect(page.getByText("0 de 4 vídeos encontrados")).toBeVisible();
+  await page.getByRole("combobox", { name: "Fonte de vídeo" }).selectOption("Link direto");
+  const studio = page.locator(".curation");
+  for (const title of ["Horizonte", "Ritmo"]) {
+    await studio.locator("article").filter({ hasText: title }).getByText("Destacar").click();
+  }
+  await studio.getByLabel("Subir Ritmo").click();
+  await studio.getByText("Salvar destaques").click();
+  await expect(studio.getByText("Destaques salvos.")).toBeVisible();
+  expect(data.featuredIds).toEqual(["shared-clip", "shared-film"]);
+  await menu(page, "Início").click();
+  await expect(page.getByRole("region", { name: "Destaques", exact: true }).locator("h1")).toHaveText("Ritmo");
+  await open();
+  await studio.getByText("Usar automático").click();
+  await studio.getByText("Salvar destaques").click();
+  await expect(studio.getByText("Destaques salvos.")).toBeVisible();
+  expect(data.featuredIds).toEqual([]);
+  expect(data.items).toHaveLength(4);
+});

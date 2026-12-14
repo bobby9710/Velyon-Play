@@ -1,7 +1,7 @@
 import type { Item } from "./catalog";
 import { httpsUrl, parseCatalog } from "./catalogValidation.ts";
 
-export type SharedCatalog = { version: 1; revision: number; items: Item[] };
+export type SharedCatalog = { version: 1; revision: number; items: Item[]; featuredIds?: string[] };
 export function seriesName(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
 }
@@ -26,7 +26,12 @@ export function parseSharedCatalog(value: unknown): SharedCatalog {
   const data = value as SharedCatalog | null;
   if (!data || !Number.isSafeInteger(data.revision) || data.revision < 0) throw new Error("Revisão inválida.");
   const items = parseCatalog(data, "https://localhost/");
+  const ids = data.featuredIds;
+  if (ids !== undefined && (!Array.isArray(ids) || ids.length > 8 ||
+    ids.some(id => typeof id !== "string" || !/^shared-[\w-]{1,128}$/.test(id)) ||
+    new Set(ids).size !== ids.length)) throw new Error("Selecione até oito destaques diferentes.");
   return {
+    ...(ids && { featuredIds: ids.filter(id => items.some(item => item.id === id)) }),
     version: 1,
     revision: data.revision,
     items: items.map(item => {

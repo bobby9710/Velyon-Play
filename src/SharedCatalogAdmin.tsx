@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import CatalogStudio, { sourceLabel } from "./CatalogStudio";
+import { useMemo, useState, useRef } from "react";
 import { apiFetch } from "./apiBase";
 import CatalogBatchImport from "./CatalogBatchImport";
 import { cleanSynopsis } from "./catalogSynopsis";
@@ -55,6 +56,9 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   const items = catalog?.items ?? [];
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Todos");
+  const [source, setSource] = useState("Todas");
+  const [refreshId, setRefreshId] = useState(0);
+  const editor = useRef<HTMLFormElement>(null);
   const stats = useMemo(() => ({
     films: items.filter(item => item.kind === "Filme").length,
     series: new Set(items.map(item => item.seriesId).filter(Boolean)).size,
@@ -62,11 +66,11 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   }), [items]);
   const matches = useMemo(() => {
     const term = seriesName(query);
-    return items.filter(item => (filter === "Todos" || filter === item.kind ||
+    return items.filter(item => (source === "Todas" || source === sourceLabel(item)) && (filter === "Todos" || filter === item.kind ||
       (filter === "Kids" && item.kidsApproved)) &&
       seriesName([item.seriesTitle, item.title, item.genre, item.season && "T" + item.season,
         item.episode && "E" + item.episode].filter(Boolean).join(" ")).includes(term));
-  }, [items, query, filter]);
+  }, [items, query, filter, source]);
   const episodic = draft.kind !== "Filme";
   const series = Array.from(new Set(items.filter(item => item.kind === draft.kind).flatMap(item => item.seriesTitle || [])));
 
@@ -88,6 +92,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
     setBusy(true);
     try {
       const updated = await catalogRequest(key.trim());
+      setRefreshId(id => id + 1);
       setCatalog(updated);
       onUpdate(updated);
       choose("");
@@ -96,9 +101,9 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
     finally { setBusy(false); }
   }
 
-  async function publish(entries: Item[]) {
+  async function publish(entries: Item[], featuredIds = catalog?.featuredIds) {
     if (!catalog) return false;
-    const validated = parseSharedCatalog({ ...catalog, items: entries });
+    const validated = parseSharedCatalog({ ...catalog, items: entries, featuredIds });
     setBusy(true);
     try {
       const updated = await catalogRequest(key.trim(), validated);
@@ -180,10 +185,10 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
       <p>Catálogo compartilhado · Revisão {catalog.revision}</p>
       <div className="catalog-editor-actions">
         <button data-focusable disabled={busy} onClick={() => {
-          if (window.confirm("Atualizar a lista e descartar alterações do formulário?")) void refresh();
+          if (window.confirm("Atualizar a lista e descartar alterações pendentes?")) void refresh();
         }}>Atualizar lista</button>
         <button data-focusable disabled={busy} onClick={() => {
-          setKey(""); setCatalog(null); setQuery(""); setFilter("Todos"); choose("");
+          setKey(""); setCatalog(null); setQuery(""); setFilter("Todos"); setSource("Todas"); choose("");
         }}>Sair do painel</button>
       </div>
       <CatalogBatchImport adminKey={key.trim()} items={items} busy={busy} publish={publish}/>
@@ -194,8 +199,14 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
         <label>Filtrar por<select data-focusable value={filter} onChange={event => setFilter(event.target.value)}>
           {["Todos", "Filme", "Série", "Anime", "Kids"].map(name => <option key={name}>{name}</option>)}
         </select></label>
+        <label>Fonte de vídeo<select data-focusable value={source} onChange={event => setSource(event.target.value)}>
+          {["Todas", "YouTube", "HLS", "Link direto"].map(name => <option key={name}>{name}</option>)}
+        </select></label>
       </div>
       <small>{matches.length} de {items.length} vídeos encontrados</small>
+      <CatalogStudio key={refreshId} items={items} matches={matches} busy={busy} saved={catalog.featuredIds ?? []}
+        edit={id => { choose(id); editor.current?.scrollIntoView({ block: "start" }); editor.current?.focus({ preventScroll: true }); }}
+        save={ids => publish(items, ids)}/>
       <label>Título cadastrado<select data-focusable value={selected} disabled={busy} onChange={event => choose(event.target.value)}>
         <option value="">Novo título</option>
         {selected && !matches.some(item => item.id === selected) &&
@@ -204,7 +215,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
           {item.seriesTitle ? item.seriesTitle + " · T" + item.season + " E" + item.episode + " · " : ""}{item.title}
         </option>)}
       </select></label>
-      <form onSubmit={save}>
+      <form ref={editor} tabIndex={-1} onSubmit={save}>
         <fieldset disabled={busy}>
           <legend>{selected ? "Editar título" : "Cadastrar título"}</legend>
           <label>Tipo<select data-focusable value={draft.kind} onChange={event => update("kind", event.target.value as Kind)}>

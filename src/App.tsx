@@ -233,7 +233,9 @@ const [channelScope,setChannelScope]=useState<ChannelScope>("tested");const [cha
   const active = document.querySelector<HTMLElement>(".sidebar .nav-item.active");
   if (document.activeElement === document.body || document.activeElement?.closest(".sidebar")) active?.focus();
 }, [page]);
-const highlights = items.filter(item => !kids && item.kind === "Filme" && (item.durationMinutes || 0) >= 40).slice(0, 8);
+const curated = kids ? [] : sharedCatalog?.featuredIds?.flatMap(id =>
+  sharedCatalog.items.find(item => item.id === id) ?? []) ?? [];
+const highlights = curated.length ? curated : items.filter(item => !kids && item.kind === "Filme" && (item.durationMinutes || 0) >= 40).slice(0, 8);
 useEffect(()=>saveList(profileKey("velyon-favorites"),favorites),[favorites]);useEffect(()=>saveList(profileKey("velyon-history"),history),[history]);
 useEffect(() => {
   const key = (event: KeyboardEvent) => {

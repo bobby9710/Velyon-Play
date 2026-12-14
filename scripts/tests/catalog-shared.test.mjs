@@ -60,7 +60,11 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   assert.equal((await request("GET", null, "Bearer wrong")).status, 401);
   assert.equal((await request("POST", { ...draft, items: [{ ...item, episode: 0 }] }, authorization)).status, 400);
   assert.equal((await request("POST", { ...draft, items: [{ ...item, kidsApproved: "true" }] }, authorization)).status, 400);
-  const saved = await request("POST", draft, authorization);
+  for (const featuredIds of [[item.id, item.id], [42], "invalid", Array.from({length: 9}, (_, i) => "shared-" + i)]) {
+    assert.equal((await request("POST", { ...draft, featuredIds }, authorization)).status, 400);
+  }
+  const saved = await request("POST", { ...draft, featuredIds: [item.id, "shared-removed"] }, authorization);
+  assert.deepEqual((await request("GET")).data.featuredIds, [item.id]);
   assert.equal(saved.status, 200);
   assert.equal(saved.data.revision, 1);
   assert.equal((await request("GET")).data.items[0].seriesTitle, "Série curta");
