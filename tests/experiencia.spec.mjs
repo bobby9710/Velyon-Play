@@ -77,3 +77,44 @@ test("admin ordena destaques e restaura o carrossel automático sem excluir víd
   expect(data.featuredIds).toEqual([]);
   expect(data.items).toHaveLength(4);
 });
+
+test("detalhes paginam episódios, trocam temporada e abrem obras relacionadas no celular", async ({page}) => {
+  const entries = Array.from({length: 15}, (_, i) => ({
+    ...episode, id: "shared-long-" + i, title: "Viagem " + (i+1),
+    season: i === 14 ? 2 : 1, episode: i === 14 ? 1 : i+1
+  }));
+  entries.push({...episode, id:"shared-other", seriesId:"shared-series-other",
+    seriesTitle:"Noites de verão", title:"O retorno", episode:1});
+  await page.route("**/api/catalog-shared", route => route.fulfill({json:{version:1, revision:5, items:entries}}));
+  await page.reload();
+  await menu(page, "Doramas").click();
+  await page.locator(".media-card").filter({hasText:"Estação Azul"}).click();
+  await page.setViewportSize({width:360,height:740});
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".episode-row")).toHaveCount(12);
+  await dialog.getByLabel("Próxima página").click();
+  await expect(dialog.locator(".episode-row")).toHaveCount(2);
+  await dialog.getByText("E14 — Viagem 14").click();
+  await expect(dialog.locator("h2")).toHaveText("Viagem 14");
+  await expect(dialog.locator(".episode-row[aria-current=true]")).toContainText("Viagem 14");
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+  await dialog.getByRole("combobox",{name:"Temporada"}).selectOption("2");
+  await expect(dialog.locator(".episode-row")).toHaveCount(1);
+  await dialog.locator(".episode-row").click();
+  await expect(dialog.locator("h2")).toHaveText("Viagem 15");
+  await dialog.getByRole("button",{name:"Noites de verão"}).click();
+  await expect(dialog.locator("h2")).toHaveText("O retorno");
+  await expect(dialog.locator(".season-select")).toHaveValue("1");
+});
+
+test("TV permite sair do seletor de temporada com as setas", async ({page}) => {
+  await page.goto("/?tv=1");
+  await menu(page, "Doramas").click();
+  await page.locator(".media-card").filter({hasText:"Estação Azul"}).click();
+  const dialog = page.getByRole("dialog");
+  const season = dialog.getByRole("combobox", {name:"Temporada"});
+  await season.press("ArrowDown");
+  await expect(dialog.locator(".episode-row").first()).toBeFocused();
+  await season.press("ArrowUp");
+  await expect(dialog.getByRole("button", {name:"Assistir", exact:true})).toBeFocused();
+});
