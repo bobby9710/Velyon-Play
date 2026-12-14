@@ -1,3 +1,4 @@
+import { recordPlayback, sourceHostname } from "./playbackMetrics";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pause, Play, Radio, SkipBack, SkipForward, X, Volume2, VolumeX } from "lucide-react";
 import { stations } from "./radioCatalog";
@@ -99,6 +100,7 @@ export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: 
       onWaiting={e => { if (!e.currentTarget.paused) setStatus("Conectando…"); }}
       onEnded={() => { setPlaying(false); setStatus("Transmissão encerrada"); }}
       onError={e => { if (e.currentTarget.error && e.currentTarget.hasAttribute("src")) {
+        recordPlayback({kind:"falha", source:"Rádio · " + sourceHostname(e.currentTarget.currentSrc || e.currentTarget.src)});
         setPlaying(false); setStatus("Sinal indisponível");
       } }}/>
     {expanded ? <section className="listing radio-page">

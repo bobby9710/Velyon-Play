@@ -179,3 +179,29 @@ test("novo título recebe automaticamente capa e sinopse do TMDB", async ({page}
   await expect(page.getByLabel("Sinopse")).toHaveValue("Sinopse automática");
   await expect(page.getByLabel("Link da capa")).toHaveValue("https://example.test/tmdb.jpg");
 });
+
+test("admin agrupa falhas por fonte e salva a visibilidade das prateleiras", async ({page}) => {
+  let catalog = {version:1, revision:4, items};
+  await page.route("**/api/catalog-shared", route => {
+    if (route.request().method() === "POST") catalog = {...route.request().postDataJSON(), revision:catalog.revision+1};
+    return route.fulfill({json:catalog});
+  });
+  await page.evaluate(() => localStorage.setItem("velyon-playback-metrics", JSON.stringify([
+    {kind:"início",source:"media.example.test",milliseconds:600},
+    {kind:"falha",source:"media.example.test"},
+    {kind:"início",source:"Drive local"},
+  ])));
+  await menu(page,"Admin").click();
+  await page.getByLabel("Chave de administração").fill("fixture");
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByText("Monitoramento de fontes",{exact:true}).click();
+  await expect(page.getByRole("row",{name:/media.example.test/})).toContainText("600 ms");
+  await expect(page.getByRole("row",{name:/Drive local/})).toContainText("Sem medições");
+  await page.getByText("Prateleiras da página inicial",{exact:true}).click();
+  await page.getByRole("checkbox",{name:"Filmes em destaque",exact:true}).uncheck();
+  await page.getByRole("button",{name:"Salvar prateleiras"}).click();
+  await expect(page.getByText("Prateleiras atualizadas.")).toBeVisible();
+  await menu(page,"Início").click();
+  await expect(page.getByRole("region",{name:"Filmes em destaque",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Séries",exact:true})).toBeVisible();
+});

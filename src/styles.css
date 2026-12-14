@@ -433,3 +433,8 @@
   background: #191728;
   color: white;
 }
+
+.source-monitor { width:100%; border-collapse:collapse; margin:12px 0 }
+.source-monitor th,.source-monitor td { padding:10px; text-align:left; border-bottom:1px solid #ffffff26 }
+.source-monitor thead { background:#ffffff0c }
+.source-monitor tbody th { overflow-wrap:anywhere }

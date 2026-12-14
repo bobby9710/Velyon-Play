@@ -1094,3 +1094,46 @@ test("temporizador de rádio interrompe o áudio durante a navegação", async (
   await page.getByLabel("Fechar rádio").click();
   await expect(page.locator("audio")).toHaveCount(0);
 });
+
+test("player no celular oculta controles, troca episódio por gesto e acompanha a rotação", async ({page}) => {
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; });
+  await page.goto("/");
+  await nav(page, "Séries").click();
+  await card(page, "Série de Teste").click();
+  await dialog(page).getByRole("button", {name:"Assistir", exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
+  await expect(player(page)).toHaveClass(/controls-hidden/, {timeout:6500});
+
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("Input.dispatchTouchEvent", {type:"touchStart", touchPoints:[{x:305,y:400}]});
+    await cdp.send("Input.dispatchTouchEvent", {type:"touchMove", touchPoints:[{x:165,y:402}]});
+    await cdp.send("Input.dispatchTouchEvent", {type:"touchEnd", touchPoints:[]});
+  } finally {
+    await cdp.detach();
+  }
+  await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
+  await page.setViewportSize({width:844,height:390});
+  await expect.poll(() => player(page).boundingBox()).toMatchObject({x:0,y:0,width:844,height:390});
+  await page.mouse.move(350,150);
+  await expect(player(page)).not.toHaveClass(/controls-hidden/);
+  await player(page).getByRole("combobox",{name:"Escolher episódio"}).selectOption("serie-teste-3");
+  await expect(player(page).locator("header strong")).toHaveText("Terceiro episódio");
+});
+
+test("controle de TV troca canais com player do YouTube incorporado", async ({page}) => {
+  const channels = ["YouTube Teste Sul Um", "YouTube Teste Sul Dois"].map((title, index) => ({
+    ...directTitle, stream:undefined, title, id:"yt-live-"+index, kind:"Canal",
+    youtubeId: index ? "bbbbbbbbbbb" : "aaaaaaaaaaa",
+  }));
+  await page.route("**/catalog.json", route => route.fulfill({json:{version:1,items:[...directFixtures,...channels]}}));
+  await page.goto("/?tv=1");
+  await nav(page,"Pesquisar").click();
+  await page.getByLabel("Pesquisar no catálogo").fill("YouTube Teste Sul");
+  await card(page,channels[0].title).press("Enter");
+  await expect(player(page).locator("iframe")).toHaveAttribute("src", /embed\/aaaaaaaaaaa/);
+  await page.keyboard.press("ArrowDown");
+  await expect(player(page).locator("iframe")).toHaveAttribute("src", /embed\/bbbbbbbbbbb/);
+  await page.keyboard.press("ArrowUp");
+  await expect(player(page).locator("iframe")).toHaveAttribute("src", /embed\/aaaaaaaaaaa/);
+});

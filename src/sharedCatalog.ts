@@ -1,7 +1,10 @@
 import type { Item } from "./catalog";
 import { httpsUrl, parseCatalog } from "./catalogValidation.ts";
 
-export type SharedCatalog = { version: 1; revision: number; items: Item[]; featuredIds?: string[] };
+export type SharedCatalog = { version: 1; revision: number; items: Item[]; featuredIds?: string[]; hiddenShelves?: string[] };
+export const homeShelves = ["Ao vivo no RS", "Lançamentos recentes", "Curtas", "Doramas", "Música",
+  "Filmes em destaque", "Séries", "Animes", "TV ao Vivo"] as const;
+
 export function seriesName(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
 }
@@ -30,7 +33,13 @@ export function parseSharedCatalog(value: unknown): SharedCatalog {
   if (ids !== undefined && (!Array.isArray(ids) || ids.length > 8 ||
     ids.some(id => typeof id !== "string" || !/^shared-[\w-]{1,128}$/.test(id)) ||
     new Set(ids).size !== ids.length)) throw new Error("Selecione até oito destaques diferentes.");
+  const hidden = data.hiddenShelves;
+  if (hidden !== undefined && (!Array.isArray(hidden) || hidden.length > homeShelves.length ||
+    new Set(hidden).size !== hidden.length || hidden.some(value => !homeShelves.some(name => name === value)))) {
+    throw new Error("Seleção de prateleiras inválida.");
+  }
   return {
+    ...(hidden && { hiddenShelves: hidden }),
     ...(ids && { featuredIds: ids.filter(id => items.some(item => item.id === id)) }),
     version: 1,
     revision: data.revision,

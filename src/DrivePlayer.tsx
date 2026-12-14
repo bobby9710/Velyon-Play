@@ -1,3 +1,4 @@
+import { recordPlayback } from "./playbackMetrics";
 import type { ReactNode } from "react";
 import { profileKey } from "./profiles";
 import VideoTools, { toggleVideoScreen } from "./VideoTools";
@@ -28,6 +29,8 @@ export default function DrivePlayer({ item, episodePicker, onClose, onPrevious, 
   useEffect(() => { reveal(); return () => clearTimeout(hideTimer.current); }, [item.id]);
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const observed = useRef<HTMLVideoElement | null>(null);
+  const sourceLabel = item.cloudDrive ? "Acervo na nuvem" : "Drive local";
   const source = item.cloudDrive ? apiUrl("/api/acervo?id=" + encodeURIComponent(item.driveId!))
     : apiUrl("/api/drive/video/" + encodeURIComponent(item.driveId!) + (convert ? "?convert=1" : ""));
   const progressKey = profileKey("velyon-progress-" + item.id);
@@ -75,9 +78,18 @@ export default function DrivePlayer({ item, episodePicker, onClose, onPrevious, 
         onTimeUpdate={event => saveProgress(event.currentTarget)}
         onError={() => {
           if (!item.cloudDrive && !convert) setConvert(true);
-          else setError(true);
+          else {
+            recordPlayback({kind:"falha", source:sourceLabel});
+            setError(true);
+          }
         }}
-        onPlaying={() => setError(false)} />
+        onPlaying={event => {
+          if (observed.current !== event.currentTarget) {
+            observed.current = event.currentTarget;
+            recordPlayback({kind:"início", source:sourceLabel});
+          }
+          setError(false);
+        }} />
     </div>
     {showNext && onNext && <NextEpisodePrompt title={nextTitle || "Próximo episódio"} onNext={onNext} onCancel={() => setShowNext(false)}/>}
     {error && <div className="player-empty">

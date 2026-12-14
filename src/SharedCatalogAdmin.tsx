@@ -1,3 +1,4 @@
+import PlaybackDiagnostics from "./PlaybackDiagnostics";
 import CatalogStudio, { sourceLabel } from "./CatalogStudio";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { apiFetch } from "./apiBase";
@@ -6,7 +7,7 @@ import { cleanSynopsis } from "./catalogSynopsis";
 import type { FormEvent } from "react";
 import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation";
-import { parseSharedCatalog, seriesName, sharedCatalogUrl, videoSource } from "./sharedCatalog";
+import { homeShelves, parseSharedCatalog, seriesName, sharedCatalogUrl, videoSource } from "./sharedCatalog";
 import type { SharedCatalog } from "./sharedCatalog";
 
 type Kind = Exclude<Item["kind"], "Canal">;
@@ -56,6 +57,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   const [matchesTmdb, setMatchesTmdb] = useState<{id: number; title: string; year: string}[]>([]);
   const [tmdbStatus, setTmdbStatus] = useState("");
   const lookup = useRef<AbortController | null>(null);
+  const [shelfDraft, setShelfDraft] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
   const items = catalog?.items ?? [];
@@ -78,6 +80,16 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
   }, [items, query, filter, source]);
   const episodic = draft.kind !== "Filme";
   const series = Array.from(new Set(items.filter(item => item.kind === draft.kind).flatMap(item => item.seriesTitle || [])));
+
+  const hidden = shelfDraft ?? catalog?.hiddenShelves ?? [];
+  async function saveShelves() {
+    try {
+      if (await publish(items, catalog?.featuredIds, hidden)) {
+        setShelfDraft(null);
+        report("Prateleiras atualizadas.");
+      }
+    } catch (error) { report((error as Error).message); }
+  }
 
   function choose(id: string) {
     const item = items.find(entry => entry.id === id);
@@ -157,6 +169,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
     try {
       const updated = await catalogRequest(key.trim());
       setRefreshId(id => id + 1);
+      setShelfDraft(null);
       setCatalog(updated);
       onUpdate(updated);
       choose("");
@@ -165,9 +178,9 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
     finally { setBusy(false); }
   }
 
-  async function publish(entries: Item[], featuredIds = catalog?.featuredIds) {
+  async function publish(entries: Item[], featuredIds = catalog?.featuredIds, hiddenShelves = catalog?.hiddenShelves) {
     if (!catalog) return false;
-    const validated = parseSharedCatalog({ ...catalog, items: entries, featuredIds });
+    const validated = parseSharedCatalog({ ...catalog, items: entries, featuredIds, hiddenShelves });
     setBusy(true);
     try {
       const updated = await catalogRequest(key.trim(), validated);
@@ -255,13 +268,26 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
         <div><strong>{stats.series}</strong>Séries e animes</div>
         <div><strong>{stats.kids}</strong>Aprovados no Kids</div>
       </div>
+      {standalone && <PlaybackDiagnostics/>}
+      {standalone && <details className="catalog-editor">
+        <summary data-focusable>Prateleiras da página inicial</summary>
+        <fieldset disabled={busy}>
+          <legend>Exibir na página inicial</legend>
+          {homeShelves.map(name => <label key={name}>
+            <input type="checkbox" data-focusable checked={!hidden.includes(name)}
+              onChange={event => setShelfDraft(event.target.checked ? hidden.filter(value => value !== name) : [...hidden, name])}/>
+            {" " + name}
+          </label>)}
+          <button data-focusable disabled={!shelfDraft} onClick={() => void saveShelves()}>Salvar prateleiras</button>
+        </fieldset>
+      </details>}
       <p>Catálogo compartilhado · Revisão {catalog.revision}</p>
       <div className="catalog-editor-actions">
         <button data-focusable disabled={busy} onClick={() => {
           if (window.confirm("Atualizar a lista e descartar alterações pendentes?")) void refresh();
         }}>Atualizar lista</button>
         <button data-focusable disabled={busy} onClick={() => {
-          setKey(""); setCatalog(null); setQuery(""); setFilter("Todos"); setSource("Todas"); choose("");
+          setKey(""); setCatalog(null); setShelfDraft(null); setQuery(""); setFilter("Todos"); setSource("Todas"); choose("");
         }}>Sair do painel</button>
       </div>
       <CatalogBatchImport adminKey={key.trim()} items={items} busy={busy} publish={publish}/>

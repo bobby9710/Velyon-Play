@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect,useRef,useState,useMemo } from "react";
 import type { SettingsSection } from "./SettingsScreen";
 import { readSpotlightSettings, saveSpotlightSettings, type SpotlightSettings } from "./spotlightSettings";
-import { recordPlayback } from "./playbackMetrics";
+import { recordPlayback, sourceHostname } from "./playbackMetrics";
 import { activeProfile, kidsYoutubeAllowed, profileKey, profiles, switchProfile } from "./profiles";
 import { eligibleForKids, kidsItems, kidsMediaKey, kidsMusicalItems, kidsMusicMix, shuffleMusicQueue, readKidsApprovals, saveKidsApprovals } from "./kidsCatalog";
 import KidsExit from "./KidsExit";
@@ -78,13 +78,13 @@ function rememberTrack(kind: "audio" | "subtitle", track: TrackPreference | "off
   try { localStorage.setItem(profileKey("velyon-track-" + kind), JSON.stringify(preference)); } catch {}
 }
 function Player({item,episodePicker,onClose,onPrevious,onNext,nextTitle,autoAdvance,onChannel,refresh}:{item:Item;episodePicker?:ReactNode;onClose:()=>void;onPrevious?:()=>void;onNext?:()=>void;nextTitle?:string;autoAdvance:boolean;onChannel?:(delta:number)=>void;refresh?:()=>Promise<void>}){const live=item.kind==="Canal"&&!item.demo;const swipe=useTouchSwipe(live?()=>onChannel?.(-1):onPrevious,live?()=>onChannel?.(1):onNext);const ref=useRef<HTMLVideoElement>(null);const [showNext,setShowNext]=useState(false);const nextEpisodeAction=useRef(onNext);nextEpisodeAction.current=autoAdvance ? onNext : undefined;const {source,attempt,confirm,reject,retry,refreshing}=usePlaybackSource(item,"web",refresh);const [status,setStatus]=useState("Carregando…");const engine=useRef<Hls|null>(null),frame=useRef<HTMLDivElement>(null);const [clock,setClock]=useState(0),[duration,setDuration]=useState(0),[paused,setPaused]=useState(true),[muted,setMuted]=useState(false),[audio,setAudio]=useState<{id:number;name:string}[]>([]),[subs,setSubs]=useState<{id:number;name:string}[]>([]),[levels,setLevels]=useState<{id:number;name:string}[]>([]),[audioId,setAudioId]=useState(-1),[subId,setSubId]=useState(-1),[quality,setQuality]=useState(-1);const [resolution,setResolution]=useState(0);const [controlsVisible,setControlsVisible]=useState(true);const [fit,setFit]=useState<"contain"|"cover">("contain");const hideTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);function reveal(){setControlsVisible(true);clearTimeout(hideTimer.current);if(!paused&&!status)hideTimer.current=setTimeout(()=>{if(!frame.current?.querySelector("select:focus,input:focus"))setControlsVisible(false)},3000)}function toggleFullscreen(){const node=frame.current;if(document.fullscreenElement){void document.exitFullscreen().catch(()=>{});return}if(node?.requestFullscreen)void node.requestFullscreen().catch(()=>{try{void document.documentElement.requestFullscreen?.().catch(()=>{})}catch{}})}useEffect(()=>{reveal();return()=>clearTimeout(hideTimer.current)},[paused,status]);useEffect(()=>{if(!tvPlatform())return;const key=(e:KeyboardEvent)=>{const k=remoteKey(e),v=ref.current;if(!v)return;if(k==="MediaPlayPause"){e.preventDefault();togglePlayback()}else if(k==="MediaPlay"){e.preventDefault();void v.play().catch(()=>{})}else if(k==="MediaPause"){e.preventDefault();v.pause()}else if(k==="MediaStop"){e.preventDefault();onClose()}else if(k==="MediaRewind"||k==="MediaFastForward"){e.preventDefault();seek(k==="MediaRewind"?-10:10)}else return;reveal()};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key)},[paused,status,onClose]);const fmt=(n:number)=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");function seek(delta:number){const v=ref.current;if(v&&Number.isFinite(v.duration))v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+delta))}function togglePlayback(){const v=ref.current;if(v){if(v.paused)void v.play().catch(()=>setStatus("Não foi possível iniciar."));else v.pause()}}useEffect(()=>{const v=ref.current;if(!v||!source)return;let hls:Hls|undefined;let timer:ReturnType<typeof setTimeout>|undefined;let failures=0;let startup:ReturnType<typeof setTimeout>|undefined;let failed=false;let disposed=false;let started=false;let buffering=false;const attemptStarted=performance.now();const key=profileKey("velyon-progress-" + item.id);const save=(preserve=false)=>{if(live)return;if(Number.isFinite(v.duration)&&v.currentTime>0)try{if(v.ended||!preserve&&v.duration-v.currentTime<5)localStorage.removeItem(key);else localStorage.setItem(key,String(v.currentTime))}catch{}};const restore=()=>{if(live)return;try{const t=Number(localStorage.getItem(key));if(Number.isFinite(v.duration)&&t>0&&t<v.duration-5)v.currentTime=t}catch{}};const ready=()=>{if(failed)return;
-if(!started) recordPlayback({kind:"início",milliseconds:Math.round(performance.now()-attemptStarted)});
+if(!started) recordPlayback({kind:"início",source:sourceHostname(source),milliseconds:Math.round(performance.now()-attemptStarted)});
 started=true;
 buffering=false;clearTimeout(startup);startup=undefined;confirm(source);setStatus("")};const waiting=()=>{if(failed)return;
 if(started && !buffering && !v.seeking && !v.paused) {
   buffering=true;
-  recordPlayback({kind:"interrupção"});
-}setStatus("Carregando…");startup??=setTimeout(error,15000)};const error=()=>{if(disposed||failed)return;failed=true;recordPlayback({kind:"falha"});clearTimeout(startup);save(true);if(reject(source))setStatus("Carregando…");else setStatus("Fonte indisponível. Verifique a conexão ou tente novamente.")};startup=setTimeout(error,15000);const saveProgress=()=>save();v.addEventListener("loadedmetadata",restore);v.addEventListener("timeupdate",saveProgress);v.addEventListener("ended",saveProgress);const next=()=>{if(nextEpisodeAction.current)setShowNext(true)};v.addEventListener("ended",next);v.addEventListener("playing",ready);v.addEventListener("waiting",waiting);v.addEventListener("error",error);setStatus("Carregando…");
+  recordPlayback({kind:"interrupção",source:sourceHostname(source)});
+}setStatus("Carregando…");startup??=setTimeout(error,15000)};const error=()=>{if(disposed||failed)return;failed=true;recordPlayback({kind:"falha",source:sourceHostname(source)});clearTimeout(startup);save(true);if(reject(source))setStatus("Carregando…");else setStatus("Fonte indisponível. Verifique a conexão ou tente novamente.")};startup=setTimeout(error,15000);const saveProgress=()=>save();v.addEventListener("loadedmetadata",restore);v.addEventListener("timeupdate",saveProgress);v.addEventListener("ended",saveProgress);const next=()=>{if(nextEpisodeAction.current)setShowNext(true)};v.addEventListener("ended",next);v.addEventListener("playing",ready);v.addEventListener("waiting",waiting);v.addEventListener("error",error);setStatus("Carregando…");
 setAudio([]); setSubs([]); setLevels([]); setQuality(-1); setResolution(0);
 const start = async () => {
   const isHls = /\.m3u8(?:$|[?#])/i.test(source);
@@ -469,26 +469,26 @@ return <div className={kids ? "app kids-mode" : "app"}>
     {cards(homeCollections.saved.slice(0, 16))}
   </BrowseShelf>}
   {!!homeCollections?.recommended.length && <BrowseShelf title="Para você">{cards(homeCollections.recommended)}</BrowseShelf>}
-  {regionalChannels.length > 0 && <BrowseShelf title="Ao vivo no RS" live>{cards(regionalChannels)}</BrowseShelf>}
-  {!!homeCollections?.releases.length && <BrowseShelf title="Lançamentos recentes">{cards(homeCollections.releases)}</BrowseShelf>}
-  {!!homeCollections?.shorts.length && <BrowseShelf title="Curtas" onBrowse={() => navigate("Curtas")}>{cards(homeCollections.shorts.slice(0, 24))}</BrowseShelf>}
-  {!!homeCollections?.doramas.length && <BrowseShelf title="Doramas" onBrowse={() => navigate("Doramas")}>{cards(groupTitles(homeCollections.doramas).slice(0, 24))}</BrowseShelf>}
-  {!!homeCollections?.music.length && <BrowseShelf title="Música" onBrowse={() => navigate("Música")}>{cards(groupTitles(homeCollections.music).slice(0, 24))}</BrowseShelf>}
-  <BrowseShelf title="Filmes em destaque" onBrowse={() => navigate("Filmes")}>
+  {!sharedCatalog?.hiddenShelves?.includes("Ao vivo no RS") && regionalChannels.length > 0 && <BrowseShelf title="Ao vivo no RS" live>{cards(regionalChannels)}</BrowseShelf>}
+  {!sharedCatalog?.hiddenShelves?.includes("Lançamentos recentes") && !!homeCollections?.releases.length && <BrowseShelf title="Lançamentos recentes">{cards(homeCollections.releases)}</BrowseShelf>}
+  {!sharedCatalog?.hiddenShelves?.includes("Curtas") && !!homeCollections?.shorts.length && <BrowseShelf title="Curtas" onBrowse={() => navigate("Curtas")}>{cards(homeCollections.shorts.slice(0, 24))}</BrowseShelf>}
+  {!sharedCatalog?.hiddenShelves?.includes("Doramas") && !!homeCollections?.doramas.length && <BrowseShelf title="Doramas" onBrowse={() => navigate("Doramas")}>{cards(groupTitles(homeCollections.doramas).slice(0, 24))}</BrowseShelf>}
+  {!sharedCatalog?.hiddenShelves?.includes("Música") && !!homeCollections?.music.length && <BrowseShelf title="Música" onBrowse={() => navigate("Música")}>{cards(groupTitles(homeCollections.music).slice(0, 24))}</BrowseShelf>}
+  {!sharedCatalog?.hiddenShelves?.includes("Filmes em destaque") && <BrowseShelf title="Filmes em destaque" onBrowse={() => navigate("Filmes")}>
     {cards(items.filter(item => item.kind === "Filme").slice(0, 24))}
-  </BrowseShelf>
-  <BrowseShelf title="Séries" onBrowse={() => navigate("Séries")}>
+  </BrowseShelf>}
+  {!sharedCatalog?.hiddenShelves?.includes("Séries") && <BrowseShelf title="Séries" onBrowse={() => navigate("Séries")}>
     {cards(groupTitles(items.filter(item => item.kind === "Série")).slice(0, 24))}
     {!items.some(item => item.kind === "Série") && <p className="empty">Catálogo de séries autorizadas em preparação.</p>}
-  </BrowseShelf>
-  <BrowseShelf title="Animes" onBrowse={() => navigate("Animes")}>
+  </BrowseShelf>}
+  {!sharedCatalog?.hiddenShelves?.includes("Animes") && <BrowseShelf title="Animes" onBrowse={() => navigate("Animes")}>
     {cards(groupTitles(items.filter(item => item.kind === "Anime")).slice(0, 24))}
     {!items.some(item => item.kind === "Anime") && <p className="empty">Catálogo de animes autorizados em preparação.</p>}
-  </BrowseShelf>
-  <BrowseShelf title="TV ao Vivo" live onBrowse={() => navigate("TV ao Vivo")}>
+  </BrowseShelf>}
+  {!sharedCatalog?.hiddenShelves?.includes("TV ao Vivo") && <BrowseShelf title="TV ao Vivo" live onBrowse={() => navigate("TV ao Vivo")}>
     {cards(items.filter(item => item.kind === "Canal" && !item.demo).slice(0, 24))}
     {!items.some(item => item.kind === "Canal" && !item.demo) && <p className="empty">{iptvStatus}</p>}
-  </BrowseShelf>
+  </BrowseShelf>}
 </>:page==="Rádio"&&!kids?null:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
