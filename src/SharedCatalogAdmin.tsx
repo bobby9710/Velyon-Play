@@ -18,6 +18,7 @@ type Draft = {
   description: string;
   image: string;
   license: string;
+  year: string;
   duration: string;
   series: string;
   season: number;
@@ -29,7 +30,7 @@ type Draft = {
 
 const empty: Draft = {
   kind: "Filme", title: "", video: "", genre: "", description: "", image: "", license: "",
-  duration: "", series: "", season: 1, episode: 1, audio: "", subtitles: false, kidsApproved: false,
+  year: "", duration: "", series: "", season: 1, episode: 1, audio: "", subtitles: false, kidsApproved: false,
 };
 
 async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<SharedCatalog> {
@@ -81,7 +82,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
     setDraft(item && item.kind !== "Canal" ? {
       kind: item.kind, title: item.title, video: item.stream || item.sourcePage || "",
       genre: item.genre, description: item.description, image: item.image, license: item.license || "",
-      duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
+      year: String(item.year ?? ""), duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
       season: item.season ?? 1, episode: item.episode ?? 1, audio: item.audioLanguages?.[0] || "",
       subtitles: item.subtitleLanguages?.includes("pt-BR") ?? false,
       kidsApproved: item.kidsApproved === true,
@@ -130,6 +131,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
         id: selected || "shared-" + crypto.randomUUID(), title, kind: draft.kind,
         genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
         image, ...source, license: draft.license.trim(),
+        year: draft.year ? Number(draft.year) : undefined,
         durationMinutes: draft.duration ? Number(draft.duration) : undefined,
         audioLanguages: draft.audio ? [draft.audio] : undefined,
         subtitleLanguages: draft.subtitles ? ["pt-BR"] : undefined,
@@ -242,6 +244,8 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
             {["Dorama", "Musical", "Animação", "Drama", "Comédia", "Aventura", "Documentário"].map(name => <option key={name} value={name}/>)}
           </datalist>
           <small>Use o gênero Dorama para séries asiáticas ou Musical para clipes. Filmes com menos de 40 minutos entram em Curtas.</small>
+          <label>Ano de lançamento<input data-focusable type="number" min="1888" max="2100" placeholder="Opcional"
+            value={draft.year} onChange={event => update("year", event.target.value)}/></label>
           <label>Sinopse<textarea data-focusable value={draft.description} onChange={event => update("description", event.target.value)}/></label>
           {selected && draft.description && <button data-focusable type="button" onClick={() => {
             const cleaned = cleanSynopsis(draft.description);

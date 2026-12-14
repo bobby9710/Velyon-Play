@@ -1,3 +1,5 @@
+import { discover } from "./discovery";
+import KidsWelcome from "./KidsWelcome";
 import { TitleArt, EpisodeGuide, RelatedTitles } from "./TitleDetails";
 import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect,useRef,useState,useMemo } from "react";
@@ -304,12 +306,13 @@ const homeCollections = useMemo(() => {
   if (kids || page !== "Início") return null;
   const savedIds = new Set(favorites);
   return {
+    ...discover(items, history, favorites, new Date().getFullYear()),
     shorts: items.filter(isShort),
     doramas: items.filter(isDorama),
     music: items.filter(isMusic),
     saved: items.filter(item => savedIds.has(item.id)),
   };
-}, [items, favorites, page, kids]);
+}, [items, favorites, history, page, kids]);
 const historyOrder = new Map(history.map((id, index) => [id, index]));
 const [searchKind, setSearchKind] = useState("Todos");
 const [kidsGenre, setKidsGenre] = useState("");
@@ -441,11 +444,9 @@ return <div className={kids ? "app kids-mode" : "app"}>
       </button>
     </header>{draftPreview && <div className="catalog-preview-banner" role="status">Prévia do catálogo
   <button data-focusable onClick={()=>setDraftPreview(null)}>Encerrar prévia</button></div>}{kids && page==="Início"?<section className="kids-home listing">
-  <div className="kids-welcome">
-    <span className="kids-symbol" aria-hidden="true"><Sparkles size={38}/></span>
-    <h1>Velyon Kids</h1>
-  </div>
-  {kidsMusicCollections.length > 0 && <div className="kids-music-shelf"><div><span className="eyebrow">PLAYLISTS APROVADAS</span><h2>Musicais</h2></div><button data-focusable className="primary" onClick={() => startMusicMix(kidsMusicMixQueue)}><Shuffle size={18}/> Tocar mix aleatório</button>{cards(kidsMusicCollections)}<button data-focusable className="secondary" onClick={() => navigate("Musicais")}>Ver Musicais</button></div>}
+  <KidsWelcome resume={continuing[0]} play={item => void play(item)} favorites={() => navigate("Favoritos")}
+    music={kidsMusicCollections.length ? () => navigate("Musicais") : undefined}/>
+  {kidsMusicCollections.length > 0 && <div className="kids-music-shelf"><div><span className="eyebrow">PLAYLISTS APROVADAS</span><h2>Musicais</h2></div><button data-focusable className="primary" onClick={() => startMusicMix(kidsMusicMixQueue)}><Shuffle size={18}/> Tocar mix aleatório</button>{cards(kidsMusicCollections)}</div>}
   {kidsGenres.length > 1 && <div className="anime-filters" role="group" aria-label="Categorias do Kids">
     {["", ...kidsGenres].map(genre => <button key={genre} data-focusable aria-pressed={kidsGenre === genre}
       onClick={() => { setKidsGenre(genre); setContentLimit(48); }}>{genre || "Tudo"}</button>)}
@@ -466,7 +467,9 @@ return <div className={kids ? "app kids-mode" : "app"}>
   {!!homeCollections?.saved.length && <BrowseShelf title="Minha lista" onBrowse={() => navigate("Favoritos")}>
     {cards(homeCollections.saved.slice(0, 16))}
   </BrowseShelf>}
+  {!!homeCollections?.recommended.length && <BrowseShelf title="Para você">{cards(homeCollections.recommended)}</BrowseShelf>}
   {regionalChannels.length > 0 && <BrowseShelf title="Ao vivo no RS" live>{cards(regionalChannels)}</BrowseShelf>}
+  {!!homeCollections?.releases.length && <BrowseShelf title="Lançamentos recentes">{cards(homeCollections.releases)}</BrowseShelf>}
   {!!homeCollections?.shorts.length && <BrowseShelf title="Curtas" onBrowse={() => navigate("Curtas")}>{cards(homeCollections.shorts.slice(0, 24))}</BrowseShelf>}
   {!!homeCollections?.doramas.length && <BrowseShelf title="Doramas" onBrowse={() => navigate("Doramas")}>{cards(groupTitles(homeCollections.doramas).slice(0, 24))}</BrowseShelf>}
   {!!homeCollections?.music.length && <BrowseShelf title="Música" onBrowse={() => navigate("Música")}>{cards(groupTitles(homeCollections.music).slice(0, 24))}</BrowseShelf>}

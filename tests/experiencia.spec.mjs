@@ -118,3 +118,31 @@ test("TV permite sair do seletor de temporada com as setas", async ({page}) => {
   await season.press("ArrowUp");
   await expect(dialog.getByRole("button", {name:"Assistir", exact:true})).toBeFocused();
 });
+
+test("início separa sugestões por histórico e lançamentos por ano", async ({page}) => {
+  const year = await page.evaluate(() => new Date().getFullYear());
+  const entries = [...items,
+    {...film, id:"shared-new", title:"Estreia", year},
+    {...film, id:"shared-last", title:"Temporada anterior", year:year-1},
+    {...film, id:"shared-old", title:"Reencontro", year:year-5},
+    {...film, id:"shared-future", title:"Futuro", year:year+1, genre:"Música"},
+  ];
+  await page.route("**/api/catalog-shared", route => route.fulfill({json:{version:1,revision:5,items:entries}}));
+  await page.evaluate(() => localStorage.setItem("velyon-history", JSON.stringify(["shared-film"])));
+  await page.reload();
+  const recent = page.getByRole("region",{name:"Lançamentos recentes"});
+  await expect(recent.locator(".media-title")).toHaveText(["Estreia","Temporada anterior"]);
+  const suggestions = page.getByRole("region",{name:"Para você",exact:true});
+  await expect(suggestions).toContainText("Reencontro");
+  await expect(suggestions).not.toContainText("Horizonte");
+  await expect(suggestions).not.toContainText("Estreia");
+  await page.evaluate(() => localStorage.removeItem("velyon-history"));
+  await page.reload();
+  await expect(recent).toBeVisible();
+  await expect(suggestions).toHaveCount(0);
+  await menu(page,"Admin").click();
+  await page.getByLabel("Chave de administração").fill("fixture");
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByLabel("Título cadastrado").selectOption("shared-new");
+  await expect(page.getByLabel("Ano de lançamento")).toHaveValue(String(year));
+});

@@ -46,7 +46,7 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
     return { status, data };
   }
   const item = {
-    id: "shared-one", kind: "Série", title: "Primeiro", genre: "Drama", description: "Teste",
+    id: "shared-one", year: 2025, kind: "Série", title: "Primeiro", genre: "Drama", description: "Teste",
     image: "https://example.org/capa.png", ...videoSource("https://youtu.be/aqz-KE-bpKQ"), license: "Teste",
     durationMinutes: 7, season: 1, episode: 1, seriesId: "shared-series-test", seriesTitle: "Série curta", kidsApproved: true,
   };
@@ -67,6 +67,7 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   assert.deepEqual((await request("GET")).data.featuredIds, [item.id]);
   assert.equal(saved.status, 200);
   assert.equal(saved.data.revision, 1);
+  assert.equal((await request("GET")).data.items[0].year, 2025);
   assert.equal((await request("GET")).data.items[0].seriesTitle, "Série curta");
   const [storedId, stored] = collection.entries().next().value;
   assert.equal(Object.hasOwn(stored.items[0], "audioLanguages"), false);

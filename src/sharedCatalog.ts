@@ -36,7 +36,7 @@ export function parseSharedCatalog(value: unknown): SharedCatalog {
     revision: data.revision,
     items: items.map(item => {
       const { id, title, kind, genre, description, image, stream, youtubeId, sourcePage, license,
-        durationMinutes, seriesId, seriesTitle, season, episode, audioLanguages, subtitleLanguages, kidsApproved } = item;
+        year, durationMinutes, seriesId, seriesTitle, season, episode, audioLanguages, subtitleLanguages, kidsApproved } = item;
       if (!/^shared-[\w-]{1,128}$/.test(id) || kind === "Canal") throw new Error("Título inválido.");
       if (kind !== "Filme" && (!seriesId?.startsWith("shared-series-") || !seriesTitle || !season || !episode)) {
         throw new Error("Informe a série, a temporada e o número do episódio.");
@@ -44,7 +44,7 @@ export function parseSharedCatalog(value: unknown): SharedCatalog {
       if (!stream && !youtubeId) throw new Error("Informe uma fonte de vídeo.");
       if (stream && videoSource(stream).youtubeId) throw new Error("Use o identificador do vídeo para fontes do YouTube.");
       return { id, title, kind, genre, description, image, stream, youtubeId, sourcePage, license,
-        durationMinutes, seriesId, seriesTitle, season, episode, audioLanguages, subtitleLanguages, kidsApproved };
+        year, durationMinutes, seriesId, seriesTitle, season, episode, audioLanguages, subtitleLanguages, kidsApproved };
     }),
   };
 }
