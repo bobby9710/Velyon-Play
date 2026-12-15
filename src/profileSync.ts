@@ -1,13 +1,12 @@
 import { useEffect } from "react";
 import { exportProfile, importProfile } from "./profileTransfer";
-import { currentAccount } from "./account";
+import { accountPreview, currentAccount } from "./account";
 import { activeProfile, profileKey } from "./profiles";
 import { mergeSyncData, syncKey, validateSyncData, type SyncSnapshot } from "./syncData";
 
 type Link = SyncSnapshot & { code:string };
 const linkKey = () => profileKey("velyon-sync-link");
-export const syncAvailable = import.meta.env.VITE_PROFILE_SYNC === "1" ||
-  /-git-preview-v2-[a-z0-9-]+\.vercel\.app$/i.test(location.hostname);
+export const syncAvailable = accountPreview;
 
 export function accountSyncActive() {
   return activeProfile().id === "default" && !!currentAccount();

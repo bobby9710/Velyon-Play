@@ -1,4 +1,4 @@
-import { accountOrigin, readAccount } from "../scripts/account-session.ts";
+import { isAccountOrigin, readAccount } from "../scripts/account-session.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { MongoClient } from "mongodb";
 import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
@@ -13,7 +13,7 @@ export default async function handler(req: any, res: any) {
   const auth = req.headers.authorization;
   const admin = process.env.VELYON_CATALOG_ADMIN_KEY;
   const account = !auth ? readAccount(req.headers.cookie) : null;
-  if (account && req.method === "PUT" && req.headers.origin !== accountOrigin) return res.status(403).end();
+  if (account && req.method === "PUT" && !isAccountOrigin(req.headers.origin, req.headers.host)) return res.status(403).end();
   const creating = req.method === "POST";
   const code = typeof auth === "string" ? /^Bearer ([A-Za-z0-9_-]{43})$/.exec(auth)?.[1] : undefined;
   if (creating ? !admin || admin.length < 32 || !catalogAdminAuthorized(auth, admin) : !code && !account) {

@@ -1,7 +1,7 @@
-import { accountAction, accountPreview, currentAccount, readAccountStatus } from "./account";
+import { accountAction, currentAccount } from "./account";
 import { pairProfile, readLink, syncAvailable, unlink } from "./profileSync";
 import { exportProfile, importProfile } from "./profileTransfer";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { activeProfile, createProfile, profiles, switchProfile } from "./profiles";
 
 export default function ProfileSettings() {
@@ -11,18 +11,9 @@ export default function ProfileSettings() {
   const [ownerKey, setOwnerKey] = useState("");
   const [showCode, setShowCode] = useState(false);
   const [working, setWorking] = useState(false);
-  const [available, setAvailable] = useState(false);
   const [accountNotice, setAccountNotice] = useState("");
   const account = currentAccount();
   const principal = activeProfile().id === "default";
-  useEffect(() => {
-    if (accountPreview && principal) void readAccountStatus().then(response => {
-      setAvailable(response.available);
-      if (response.account && !account) {
-        setAccountNotice("Há uma sessão ativa em outra aba. Entre novamente para carregar a conta aqui.");
-      }
-    }).catch(() => {});
-  }, [principal, account]);
   async function runAccountAction(action: "logout" | "import") {
     setWorking(true);
     setError("");
@@ -93,17 +84,14 @@ export default function ProfileSettings() {
         }
       }}/></label>
     </details>
-    {accountPreview && principal && <details className="catalog-editor" open={new URLSearchParams(location.search).get("conta") === "erro" || undefined}>
+    {account && <details className="catalog-editor">
       <summary data-focusable>Conta Velyon</summary>
-      {new URLSearchParams(location.search).get("conta") === "erro" && <p role="alert">Não foi possível entrar com Google. Tente novamente.</p>}
-      {account ? <>
-        <p>Conta Google conectada ao perfil Principal.</p>
+      {principal && <>
         <label>Código do perfil pareado<input data-focusable type="password" autoComplete="off" value={pairing}
           maxLength={43} onChange={event => setPairing(event.target.value)}/></label>
         <button data-focusable disabled={working || pairing.trim().length !== 43} onClick={() => void runAccountAction("import")}>Importar dados pareados</button>
-        <button data-focusable disabled={working} onClick={() => void runAccountAction("logout")}>Sair da conta</button>
-      </> : available ? <a data-focusable href="/api/account?action=login">Entrar com Google</a>
-        : <p>Login Google indisponível nesta prévia.</p>}
+      </>}
+      <button data-focusable disabled={working} onClick={() => void runAccountAction("logout")}>Sair da conta</button>
       {accountNotice && <p role="status">{accountNotice}</p>}
     </details>}
     {syncAvailable && !(account && principal) && !activeProfile().kids && <details className="catalog-editor">

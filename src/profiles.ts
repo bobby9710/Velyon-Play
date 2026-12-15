@@ -20,16 +20,21 @@ const parentKey = "velyon-kids-return-profile";
 const pinKey = "velyon-kids-pin";
 const youtubeKey = "velyon-kids-youtube";
 
+function accountKey(key: string) {
+  const account = currentAccount();
+  return account ? "velyon-account:" + account + ":" + key : key;
+}
+
 export function profiles(): Profile[] {
   let main: Profile = base;
   try {
-    const saved = JSON.parse(localStorage.getItem(basePreferencesKey) || "null");
+    const saved = JSON.parse(localStorage.getItem(accountKey(basePreferencesKey)) || "null");
     if (typeof saved?.name === "string" && saved.name.trim()) {
       main = { ...base, name: saved.name, avatar: readAvatar(saved.avatar) };
     }
   } catch {}
   try {
-    const saved = JSON.parse(localStorage.getItem(rosterKey) || "[]");
+    const saved = JSON.parse(localStorage.getItem(accountKey(rosterKey)) || "[]");
     if (Array.isArray(saved)) return [main, ...saved.filter(p =>
       typeof p?.name === "string" && typeof p.id === "string" && /^[a-f0-9-]{36}$/.test(p.id))
       .map(p => ({ ...p, avatar: readAvatar(p.avatar, p.kids === true) }))];
@@ -40,31 +45,29 @@ export function profiles(): Profile[] {
 export function activeProfile(): Profile {
   try {
     const available = profiles();
-    return available.find(profile => profile.id === localStorage.getItem(activeKey)) ?? available[0];
+    return available.find(profile => profile.id === localStorage.getItem(accountKey(activeKey))) ?? available[0];
   } catch { return base; }
 }
 
 export function profileKey(key: string) {
   const id = activeProfile().id;
-  const account = currentAccount();
-  if (id === base.id && account) return "velyon-account:" + account + ":" + key;
-  return id === base.id ? key : "velyon-profile:" + id + ":" + key;
+  return accountKey(id === base.id ? key : "velyon-profile:" + id + ":" + key);
 }
 
 export function shouldChooseProfile() {
   if (activeProfile().kids === true || profiles().length < 2) return false;
-  try { return sessionStorage.getItem(chosenKey) !== "1"; } catch { return true; }
+  try { return sessionStorage.getItem(accountKey(chosenKey)) !== "1"; } catch { return true; }
 }
 
 export function rememberProfileChoice() {
-  try { sessionStorage.setItem(chosenKey, "1"); } catch {}
+  try { sessionStorage.setItem(accountKey(chosenKey), "1"); } catch {}
 }
 
 export function switchProfile(id: string) {
   const next = profiles().find(profile => profile.id === id);
   if (!next || activeProfile().kids === true) return;
-  if (next.kids === true) localStorage.setItem(parentKey, activeProfile().id);
-  localStorage.setItem(activeKey, id);
+  if (next.kids === true) localStorage.setItem(accountKey(parentKey), activeProfile().id);
+  localStorage.setItem(accountKey(activeKey), id);
   rememberProfileChoice();
   location.reload();
 }
@@ -86,27 +89,27 @@ export async function setKidsPin(pin: string) {
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
   const hash = await pinHash(pin, salt);
   if (activeProfile().kids === true) return;
-  localStorage.setItem(pinKey, salt + ":" + hash);
+  localStorage.setItem(accountKey(pinKey), salt + ":" + hash);
 }
 
 export async function exitKids(pin: string) {
   if (activeProfile().kids !== true) return;
-  const [salt, hash] = (localStorage.getItem(pinKey) || "").split(":");
+  const [salt, hash] = (localStorage.getItem(accountKey(pinKey)) || "").split(":");
   if (!salt || !hash || !/^\d{4,6}$/.test(pin) || await pinHash(pin, salt) !== hash) {
     throw new Error("PIN incorreto.");
   }
-  const parent = profiles().find(profile => profile.id === localStorage.getItem(parentKey) && profile.kids !== true);
-  localStorage.setItem(activeKey, parent?.id ?? base.id);
-  try { sessionStorage.removeItem(chosenKey); } catch {}
+  const parent = profiles().find(profile => profile.id === localStorage.getItem(accountKey(parentKey)) && profile.kids !== true);
+  localStorage.setItem(accountKey(activeKey), parent?.id ?? base.id);
+  try { sessionStorage.removeItem(accountKey(chosenKey)); } catch {}
   location.reload();
 }
 
 export function kidsYoutubeAllowed() {
-  try { return localStorage.getItem(youtubeKey) !== "off"; } catch { return true; }
+  try { return localStorage.getItem(accountKey(youtubeKey)) !== "off"; } catch { return true; }
 }
 
 export function setKidsYoutubeAllowed(allowed: boolean) {
-  if (activeProfile().kids !== true) localStorage.setItem(youtubeKey, allowed ? "on" : "off");
+  if (activeProfile().kids !== true) localStorage.setItem(accountKey(youtubeKey), allowed ? "on" : "off");
 }
 
 function validateProfileName(name: string, except?: string) {
@@ -126,9 +129,9 @@ export function editProfile(id: string, name: string, avatar: ProfileAvatar) {
   const value = validateProfileName(name, id);
   if (!readAvatar(avatar, profile.kids)) throw new Error("Avatar indisponível.");
   if (id === base.id) {
-    localStorage.setItem(basePreferencesKey, JSON.stringify({ name: value, avatar }));
+    localStorage.setItem(accountKey(basePreferencesKey), JSON.stringify({ name: value, avatar }));
   } else {
-    localStorage.setItem(rosterKey, JSON.stringify(existing.slice(1).map(entry =>
+    localStorage.setItem(accountKey(rosterKey), JSON.stringify(existing.slice(1).map(entry =>
       entry.id === id ? { ...entry, name: value, avatar } : entry)));
   }
 }
@@ -137,7 +140,7 @@ export function createProfile(name: string, kids = false, options?: { avatar: Pr
   const existing = profiles();
   if (activeProfile().kids === true) return;
   const value = validateProfileName(name);
-  if (kids && (!localStorage.getItem(pinKey) || existing.some(profile => profile.kids === true))) {
+  if (kids && (!localStorage.getItem(accountKey(pinKey)) || existing.some(profile => profile.kids === true))) {
     throw new Error("Configure o PIN e use o perfil Kids existente, se já tiver criado um.");
   }
   if (!kids && existing.filter(profile => profile.kids !== true).length >= 8) {
@@ -150,6 +153,6 @@ export function createProfile(name: string, kids = false, options?: { avatar: Pr
   const uuid = hex(bytes);
   const id = uuid.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
   const profile = { id, name: value, ...(kids && { kids: true }), avatar: options?.avatar };
-  localStorage.setItem(rosterKey, JSON.stringify([...existing.slice(1), profile]));
+  localStorage.setItem(accountKey(rosterKey), JSON.stringify([...existing.slice(1), profile]));
   if (!kids && options?.activate !== false) switchProfile(id);
 }

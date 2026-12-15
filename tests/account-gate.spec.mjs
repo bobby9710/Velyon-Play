@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+
+test.skip(process.env.VITE_PROFILE_SYNC !== "1", "Requer build da prévia com VITE_PROFILE_SYNC=1.");
+
+test("bloqueia o catálogo até o login e restaura a sessão ao reabrir", async ({ page }) => {
+  let signedIn = false;
+  await page.route("**/api/account", route => route.fulfill({
+    json: {available: true, account: signedIn ? "a".repeat(64) : null},
+  }));
+  await page.route("**/api/account?action=login", async route => {
+    expect(route.request().method()).toBe("POST");
+    const {email, password} = route.request().postDataJSON();
+    expect(email).toBe("teste@example.com");
+    signedIn = password === "senha-de-homologacao";
+    return signedIn ? route.fulfill({status:204}) :
+      route.fulfill({status:401, json:{error:"E-mail ou senha incorretos."}});
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", {name:"Entrar"})).toBeVisible();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.getByLabel("E-mail").fill("teste@example.com");
+  await page.getByLabel("Senha").fill("incorreta");
+  await page.getByRole("button", {name:"Entrar", exact:true}).click();
+  await expect(page.getByRole("alert")).toHaveText("E-mail ou senha incorretos.");
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.getByLabel("Senha").fill("senha-de-homologacao");
+  await page.getByRole("button", {name:"Entrar", exact:true}).click();
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+  await expect(page.getByRole("heading", {name:"Entrar"})).toHaveCount(0);
+
+  await page.route("**/api/account?action=logout", route => {
+    expect(route.request().method()).toBe("POST");
+    signedIn = false;
+    return route.fulfill({status:204});
+  });
+  await page.getByRole("button", {name:"Configurações", exact:true}).click();
+  await page.getByRole("button", {name:"Perfis", exact:true}).click();
+  await page.getByText("Conta Velyon", {exact:true}).click();
+  await page.getByRole("button", {name:"Sair da conta"}).click();
+  await expect(page.getByRole("heading", {name:"Entrar"})).toBeVisible();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+});
+
+test("mantém o catálogo fechado quando a API de conta está indisponível", async ({ page }) => {
+  await page.route("**/api/account", route => route.fulfill({status:503}));
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toHaveText("O login está indisponível nesta prévia.");
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+});

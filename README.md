@@ -30,3 +30,18 @@ A aba **TV ao Vivo** carrega a lista brasileira do IPTV-org. As transmissões v�
 - [Catálogo e atribuições](docs/CATALOG.md)
 
 A compilação automatizada confirma a geração dos pacotes. A homologação de instalação, controle remoto e reprodução depende de testes no dispositivo de destino.
+
+### Conta por e-mail na prévia
+
+A prévia web da branch `preview/v2` exige uma sessão antes de abrir os perfis e o catálogo. Para homologar em outra implantação Preview, configure `VITE_PROFILE_SYNC=1` antes da compilação. Configure também `VELYON_MONGODB_URI` e `VELYON_ACCOUNT_SESSION_SECRET` (segredo aleatório com pelo menos 32 caracteres) no ambiente Preview.
+
+As contas de teste são criadas pelo administrador. Com o URI da prévia carregado no ambiente local, execute no Bash:
+
+```bash
+read -rs -p "Senha da conta de teste: " velyon_preview_password
+printf '\n'
+printf '%s\n' "$velyon_preview_password" | node scripts/create-preview-account.mjs pessoa@example.com
+unset velyon_preview_password
+```
+
+O perfil Principal sincroniza favoritos, progresso e histórico após o login. Dados de um perfil pareado podem ser copiados para a conta pela opção de importação nas configurações.

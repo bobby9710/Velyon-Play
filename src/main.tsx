@@ -1,8 +1,15 @@
-import { restoreAccount } from "./account";
 import { Capacitor } from "@capacitor/core";
-import React from "react";import{createRoot}from"react-dom/client";import Velyon from "./Velyon";import "./styles.css";void restoreAccount().finally(() => {
-  createRoot(document.getElementById("root")!).render(<React.StrictMode><Velyon/></React.StrictMode>);
-});
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { accountPreview } from "./account";
+import AccountGate from "./AccountGate";
+import Velyon from "./Velyon";
+import "./styles.css";
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>{accountPreview ? <AccountGate/> : <Velyon/>}</StrictMode>,
+);
+
 if (!Capacitor.isNativePlatform() && import.meta.env.PROD && /^https?:$/.test(location.protocol) &&
     !location.hostname.endsWith(".localhost") && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
