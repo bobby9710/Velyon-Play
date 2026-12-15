@@ -74,32 +74,7 @@ export default function ProfileSettings() {
       <p>Transfira favoritos, histórico, progresso e preferências para outro dispositivo.</p>
       <button data-focusable onClick={() => {
         const url = URL.createObjectURL(new Blob([exportProfile()],{type:"application/json"}));
-        const [available, setAvailable] = useState(false);
-  const [accountNotice, setAccountNotice] = useState("");
-  const account = currentAccount();
-  const principal = activeProfile().id === "default";
-  useEffect(() => {
-    if (accountPreview && principal) void readAccountStatus().then(response => {
-      setAvailable(response.available);
-      if (response.account && !account) {
-        setAccountNotice("Há uma sessão ativa em outra aba. Entre novamente para carregar a conta aqui.");
-      }
-    }).catch(() => {});
-  }, [principal, account]);
-  async function runAccountAction(action: "logout" | "import") {
-    setWorking(true);
-    setError("");
-    try {
-      await accountAction(action,pairing.trim());
-      if (action === "logout") location.reload();
-      else {
-        setPairing("");
-        setAccountNotice("Dados copiados para a conta. A sincronização aplicará as alterações ao perfil.");
-      }
-    } catch (cause) { setError((cause as Error).message); }
-    finally { setWorking(false); }
-  }
-  const link = document.createElement("a");
+        const link = document.createElement("a");
         link.href = url;
         link.download = "velyon-perfil.json";
         link.click();
