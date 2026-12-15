@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 import {MongoClient} from "mongodb";
-import {cookieName, isAccountOrigin, readAccount, secureCookie, signSession} from "../scripts/account-session.ts";
+import {accountEnabled, cookieName, isAccountOrigin, readAccount, secureCookie, signSession} from "../scripts/account-session.ts";
 import {validateSyncData, type SyncSnapshot} from "../src/syncData.ts";
 
 import {normalizeEmail, verifyPassword} from "../scripts/account-password.mjs";
@@ -14,7 +14,7 @@ const accountDatabase = (uri: string) => (client ??= new MongoClient(uri, {serve
 export default async function handler(req: any, res: any) {
   res.setHeader("Cache-Control","no-store");
   res.setHeader("Referrer-Policy","no-referrer");
-  if (process.env.VERCEL_ENV !== "preview") return res.status(404).end();
+  if (!accountEnabled()) return res.status(404).end();
   const signing = process.env.VELYON_ACCOUNT_SESSION_SECRET;
   const uri = process.env.VELYON_MONGODB_URI?.trim();
   const available = !!(uri && signing && signing.length >= 32);

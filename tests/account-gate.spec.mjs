@@ -47,6 +47,6 @@ test("bloqueia o catálogo até o login e restaura a sessão ao reabrir", async 
 test("mantém o catálogo fechado quando a API de conta está indisponível", async ({ page }) => {
   await page.route("**/api/account", route => route.fulfill({status:503}));
   await page.goto("/");
-  await expect(page.getByRole("alert")).toHaveText("O login está indisponível nesta prévia.");
+  await expect(page.getByRole("alert")).toHaveText("O login está indisponível no momento.");
   await expect(page.getByRole("navigation")).toHaveCount(0);
 });

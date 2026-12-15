@@ -1,4 +1,4 @@
-import { isAccountOrigin, readAccount } from "../scripts/account-session.ts";
+import { accountEnabled, isAccountOrigin, readAccount } from "../scripts/account-session.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { MongoClient } from "mongodb";
 import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
@@ -8,7 +8,7 @@ let client: MongoClient | undefined;
 
 export default async function handler(req: any, res: any) {
   res.setHeader("Cache-Control", "no-store");
-  if (process.env.VERCEL_ENV !== "preview") return res.status(404).end();
+  if (!accountEnabled()) return res.status(404).end();
   if (!["GET", "POST", "PUT"].includes(req.method)) return res.status(405).end();
   const auth = req.headers.authorization;
   const admin = process.env.VELYON_CATALOG_ADMIN_KEY;

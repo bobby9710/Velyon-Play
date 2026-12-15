@@ -51,7 +51,7 @@ export default function AccountGate() {
       <h1 id="account-title">Entrar</h1>
       {status === "checking" && <p role="status">Verificando sua sessão…</p>}
       {status === "unavailable" && <>
-        <p role="alert">O login está indisponível nesta prévia.</p>
+        <p role="alert">O login está indisponível no momento.</p>
         <button type="button" onClick={() => { setStatus("checking"); void checkSession(); }}>Tentar novamente</button>
       </>}
       {status === "ready" && <form onSubmit={submit} aria-busy={submitting}>
