@@ -1,6 +1,7 @@
 import {createHash, randomBytes} from "node:crypto";
 import {MongoClient, MongoServerError} from "mongodb";
 import {accountEnabled, cookieName, isAccountOrigin, readAccount, secureCookie, signSession} from "../scripts/account-session.ts";
+import {readProfileIdentity, type ProfileIdentity} from "../src/profileIdentity.ts";
 import {validateSyncData, type SyncSnapshot} from "../src/syncData.ts";
 
 import {normalizeEmail, passwordHash, verifyPassword} from "../scripts/account-password.mjs";
@@ -8,7 +9,7 @@ import {normalizeEmail, passwordHash, verifyPassword} from "../scripts/account-p
 const attemptWindow = 15 * 60 * 1000;
 const hash = (value: string) => createHash("sha256").update(value);
 const empty = {"velyon-favorites":"[]","velyon-history":"[]"};
-type Credentials = {_id: string; accountId: string; salt: string; hash: string};
+type Credentials = {_id: string; accountId: string; salt: string; hash: string; profile?: ProfileIdentity};
 let client: MongoClient | undefined;
 let attemptsIndex: Promise<string> | undefined;
 const accountDatabase = (uri: string) => (client ??= new MongoClient(uri, {serverSelectionTimeoutMS:5000,maxPoolSize:3})).db("velyon_play");
@@ -22,13 +23,40 @@ export default async function handler(req: any, res: any) {
   const available = !!(uri && signing && signing.length >= 32);
   const account = available ? readAccount(req.headers.cookie) : null;
   const action = req.query.action;
-  if (req.method === "GET" && !action) return res.json({available, account});
+  if (req.method === "GET" && !action) {
+    if (!account) return res.json({available, account:null, profile:null});
+    try {
+      const user = await accountDatabase(uri!).collection<Credentials>("preview_accounts")
+        .findOne({accountId:account}, {projection:{profile:1}});
+      return res.json({available, account:user ? account : null, profile:readProfileIdentity(user?.profile)});
+    } catch {
+      return res.status(503).json({error:"Não foi possível carregar a conta agora."});
+    }
+  }
   if (req.method === "POST" && !isAccountOrigin(req.headers.origin, req.headers.host)) return res.status(403).end();
   if (action === "logout" && req.method === "POST") {
     res.setHeader("Set-Cookie",secureCookie(cookieName,"",0));
     return res.status(204).end();
   }
   if (!available) return res.status(503).json({error:"Login indisponível nesta prévia."});
+  if (action === "profile" && req.method === "POST") {
+    if (!account) return res.status(401).json({error:"Entre na sua conta para salvar o perfil."});
+    const profile = readProfileIdentity(req.body?.profile);
+    if (!profile) return res.status(400).json({error:"Escolha um nome e um avatar válidos."});
+    try {
+      const accounts = accountDatabase(uri!).collection<Credentials>("preview_accounts");
+      const onlyIfMissing = req.body?.onlyIfMissing === true;
+      const filter = onlyIfMissing ? {accountId:account, profile:{$exists:false}} : {accountId:account};
+      const updated = await accounts.findOneAndUpdate(filter, {$set:{profile}},
+        {returnDocument:"after", projection:{profile:1}});
+      const user = updated ?? (onlyIfMissing ? await accounts.findOne({accountId:account}, {projection:{profile:1}}) : null);
+      const saved = readProfileIdentity(user?.profile);
+      if (!saved) return res.status(404).json({error:"Perfil da conta indisponível."});
+      return res.json(saved);
+    } catch {
+      return res.status(503).json({error:"Não foi possível salvar o perfil agora. Tente novamente."});
+    }
+  }
   const registering = action === "register";
   if ((action === "login" || registering) && req.method === "POST") {
     const email = normalizeEmail(req.body?.email);

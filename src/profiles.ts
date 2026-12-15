@@ -1,15 +1,8 @@
-import { currentAccount } from "./account";
-import { characterFor } from "./profileCharacters";
+import { currentAccount, saveAccountProfile } from "./account";
 
-export const avatarOptions = ["violeta", "oceano", "menta", "coral", "solar", "rosa"] as const;
-export type AvatarSymbol = (typeof avatarOptions)[number];
-export type ProfileAvatar = AvatarSymbol | { characterId: string };
+import { readAvatar, readProfileIdentity, type ProfileAvatar, type ProfileIdentity } from "./profileIdentity";
+export { avatarOptions, type ProfileAvatar } from "./profileIdentity";
 
-function readAvatar(value: unknown, kids?: boolean): ProfileAvatar | undefined {
-  if (typeof value === "object" && value && "characterId" in value &&
-      typeof value.characterId === "string" && characterFor(value.characterId, kids)) return { characterId: value.characterId };
-  return avatarOptions.find(avatar => avatar === value);
-}
 export type Profile = { id: string; name: string; kids?: true; avatar?: ProfileAvatar };
 const rosterKey = "velyon-profiles";
 const basePreferencesKey = "velyon-main-profile";
@@ -52,6 +45,16 @@ export function activeProfile(): Profile {
 export function profileKey(key: string) {
   const id = activeProfile().id;
   return accountKey(id === base.id ? key : "velyon-profile:" + id + ":" + key);
+}
+
+export async function restoreMainProfile(remote: ProfileIdentity | null) {
+  const account = currentAccount();
+  if (!account) return;
+  const local = readProfileIdentity(profiles()[0]);
+  const profile = remote ?? (local ? await saveAccountProfile(local, true) : null);
+  if (profile && currentAccount() === account) {
+    localStorage.setItem(accountKey(basePreferencesKey), JSON.stringify(profile));
+  }
 }
 
 export function needsMainProfileSetup() {
@@ -130,7 +133,7 @@ function validateProfileName(name: string, except?: string) {
   return value;
 }
 
-export function editProfile(id: string, name: string, avatar: ProfileAvatar) {
+export async function editProfile(id: string, name: string, avatar: ProfileAvatar) {
   if (activeProfile().kids === true) throw new Error("Abra um perfil adulto para editar perfis.");
   const existing = profiles();
   const profile = existing.find(entry => entry.id === id);
@@ -138,7 +141,9 @@ export function editProfile(id: string, name: string, avatar: ProfileAvatar) {
   const value = validateProfileName(name, id);
   if (!readAvatar(avatar, profile.kids)) throw new Error("Avatar indisponível.");
   if (id === base.id) {
-    localStorage.setItem(accountKey(basePreferencesKey), JSON.stringify({ name: value, avatar }));
+    const identity = {name: value, avatar};
+    const saved = currentAccount() ? await saveAccountProfile(identity) : identity;
+    localStorage.setItem(accountKey(basePreferencesKey), JSON.stringify(saved));
   } else {
     localStorage.setItem(accountKey(rosterKey), JSON.stringify(existing.slice(1).map(entry =>
       entry.id === id ? { ...entry, name: value, avatar } : entry)));

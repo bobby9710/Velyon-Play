@@ -25,6 +25,7 @@ export default function ProfileChooser({ initiallyManaging, setup, onSetupComple
   const [name, setName] = useState(() => setup && entries[0].name !== "Principal" ? entries[0].name : "");
   const [avatar, setAvatar] = useState<Avatar>("violeta");
   const [avatarChosen, setAvatarChosen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const root = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -39,7 +40,7 @@ export default function ProfileChooser({ initiallyManaging, setup, onSetupComple
   }
 
   function back() {
-    if (setup) return;
+    if (setup || saving) return;
     if (editing) setEditing(undefined);
     else if (managing) setManaging(false);
     else onResume?.();
@@ -66,27 +67,30 @@ export default function ProfileChooser({ initiallyManaging, setup, onSetupComple
       window.removeEventListener("keydown", keys);
       void native?.then(listener => listener.remove());
     };
-  }, [editing, managing, onResume, setup]);
+  }, [editing, managing, onResume, setup, saving]);
 
   return <main className="profiles-screen" ref={root}>
     <div className="profiles-brand"><img src={icon} alt=""/> Velyon <b>Play</b></div>
     <div className="profiles-content">
       <h1 tabIndex={-1} ref={title}>{setup ? "Configure seu perfil" : editing === "new" ? "Adicionar perfil" : editing ? "Editar perfil" :
         managing ? "Gerenciar perfis" : "Quem vai assistir?"}</h1>
-      {editing ? <form className="profile-editor" onSubmit={event => {
+      {editing ? <form className="profile-editor" onSubmit={async event => {
         event.preventDefault();
+        if (saving) return;
         if (setup && !avatarChosen) {
           setError("Escolha um avatar para continuar.");
           return;
         }
         setError("");
+        setSaving(true);
         try {
           if (editing === "new") createProfile(name, false, { avatar, activate: false });
-          else editProfile(editing.id, name, avatar);
+          else await editProfile(editing.id, name, avatar);
           setEntries(profiles());
           setEditing(undefined);
           if (setup) onSetupComplete?.();
         } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar o perfil."); }
+        finally { setSaving(false); }
       }}>
         <label>Nome do perfil<input data-focusable required maxLength={32} value={name} onChange={event => setName(event.target.value)}/></label>
         <ProfileAvatarPicker name={name} kids={editing === "new" ? undefined : editing.kids} avatar={avatar} onChange={choice => {
@@ -96,7 +100,7 @@ export default function ProfileChooser({ initiallyManaging, setup, onSetupComple
         }}/>
         {error && <p className="profile-error" role="alert">{error}</p>}
         <div className="profile-actions">
-          <button data-focusable type="submit" className="primary">Salvar perfil</button>
+          <button data-focusable type="submit" className="primary" disabled={saving}>{saving ? "Salvando…" : "Salvar perfil"}</button>
           {!setup && <button data-focusable type="button" className="secondary" onClick={back}>Cancelar</button>}
         </div>
       </form> : <>

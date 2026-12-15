@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { authenticate, currentAccount, restoreAccount } from "./account";
-import { clearProfileChoice } from "./profiles";
+import { clearProfileChoice, restoreMainProfile } from "./profiles";
 import Velyon from "./Velyon";
 import "./account.css";
 
@@ -13,6 +13,7 @@ export default function AccountGate() {
   async function checkSession() {
     try {
       const result = await restoreAccount();
+      if (result.account) await restoreMainProfile(result.profile);
       setStatus(result.account ? "signed-in" : result.available ? "ready" : "unavailable");
     } catch {
       setStatus("unavailable");
@@ -36,7 +37,8 @@ export default function AccountGate() {
     setSubmitting(true);
     setError("");
     try {
-      await authenticate(registering ? "register" : "login", String(data.get("email")), String(data.get("password")));
+      const result = await authenticate(registering ? "register" : "login", String(data.get("email")), String(data.get("password")));
+      await restoreMainProfile(result.profile);
       clearProfileChoice();
       form.reset();
       setStatus("signed-in");
