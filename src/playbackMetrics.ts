@@ -1,3 +1,4 @@
+import { queuePlaybackMetric } from "./centralPlaybackMetrics";
 export type PlaybackEvent = { kind: "início" | "interrupção" | "falha"; milliseconds?: number; source?: string };
 export function sourceHostname(url: string) {
   try { return new URL(url).hostname; } catch { return "Fonte desconhecida"; }
@@ -14,6 +15,7 @@ export function readPlaybackMetrics(): PlaybackEvent[] {
 }
 
 export function recordPlayback(event: PlaybackEvent) {
+  queuePlaybackMetric(event);
   try { localStorage.setItem(key, JSON.stringify([...readPlaybackMetrics(), event].slice(-100))); }
   catch {}
 }

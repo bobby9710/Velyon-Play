@@ -20,6 +20,8 @@ export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: 
   const [status, setStatus] = useState("Escolha uma estação para ouvir.");
   const [sleepMinutes, setSleepMinutes] = useState(0);
   const attempt = useRef(0);
+  const observedAttempt = useRef(0);
+  const requestedAt = useRef(0);
 
   useEffect(() => {
     if (player.current) player.current.volume = volume;
@@ -62,6 +64,7 @@ export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: 
     const audio = player.current;
     if (!audio) return;
     const request = ++attempt.current;
+    requestedAt.current = performance.now();
     onStart();
     setSelected(station);
     setStarted(true);
@@ -95,7 +98,16 @@ export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: 
 
   return <>
     <audio ref={player} preload="none" muted={muted}
-      onPlaying={e => { if (!e.currentTarget.paused) { setPlaying(true); setStatus("Ao vivo"); } }}
+      onPlaying={e => {
+        if (e.currentTarget.paused || !e.currentTarget.hasAttribute("src")) return;
+        if (observedAttempt.current !== attempt.current) {
+          observedAttempt.current = attempt.current;
+          recordPlayback({kind:"início", source:"Rádio · " + sourceHostname(e.currentTarget.currentSrc || e.currentTarget.src),
+            milliseconds:Math.min(120000,Math.round(performance.now() - requestedAt.current))});
+        }
+        setPlaying(true);
+        setStatus("Ao vivo");
+      }}
       onPause={e => { if (e.currentTarget.paused) setPlaying(false); }}
       onWaiting={e => { if (!e.currentTarget.paused) setStatus("Conectando…"); }}
       onEnded={() => { setPlaying(false); setStatus("Transmissão encerrada"); }}

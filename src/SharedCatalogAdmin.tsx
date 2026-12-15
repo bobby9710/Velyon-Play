@@ -268,7 +268,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
         <div><strong>{stats.series}</strong>Séries e animes</div>
         <div><strong>{stats.kids}</strong>Aprovados no Kids</div>
       </div>
-      {standalone && <PlaybackDiagnostics/>}
+      {standalone && <PlaybackDiagnostics adminKey={key.trim()}/>}
       {standalone && <details className="catalog-editor">
         <summary data-focusable>Prateleiras da página inicial</summary>
         <fieldset disabled={busy}>

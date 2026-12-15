@@ -243,3 +243,18 @@ test("perfil pareado envia favoritos ao segundo aparelho", async ({page, browser
     await expect(receiver.getByRole("region",{name:"Minha lista",exact:true})).toBeVisible({timeout:35000});
   } finally { await other.close(); }
 });
+
+test("admin exibe métricas centralizadas por plataforma", async ({page}) => {
+  test.skip(process.env.VITE_SOURCE_MONITOR !== "1", "Ative o monitor no build de teste.");
+  await page.route("**/api/source-monitor", route => {
+    expect(route.request().headers().authorization).toBe("Bearer fixture");
+    return route.fulfill({json:{rows:[{source:"media.example.com",platform:"TV",starts:4,failures:2,stalls:1,timingCount:2,timingTotal:1500}]}});
+  });
+  await menu(page,"Admin").click();
+  await page.getByLabel("Chave de administração").fill("fixture");
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByText("Monitoramento de fontes",{exact:true}).click();
+  const row = page.getByRole("row",{name:/media.example.com/});
+  await expect(row).toContainText("TV");
+  await expect(row).toContainText("750 ms");
+});
