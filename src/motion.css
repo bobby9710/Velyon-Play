@@ -1,4 +1,4 @@
-.velyon-intro, .profile-arrival {
+.velyon-intro, .profile-arrival, .profile-departure {
   position: fixed;
   inset: 0;
   z-index: 10000;
@@ -7,21 +7,21 @@
   justify-items: center;
   gap: 16px;
   pointer-events: none;
-  background: #090916;
+  background: radial-gradient(ellipse at center, #27164a 0%, #100d22 44%, #060610 78%);
   color: #fff;
-  font-size: clamp(22px, 3vw, 36px);
+  font-size: clamp(32px, 5vw, 54px);
   font-weight: 750;
   letter-spacing: -.04em;
 }
 .velyon-intro b { color: #bd99ff; }
-.profile-arrival { font-size: 21px; }
-.profile-arrival strong { max-width: 80vw; overflow-wrap: anywhere; text-align: center; }
+.profile-arrival, .profile-departure { font-size: 28px; }
+.profile-arrival strong, .profile-departure strong { max-width: 80vw; overflow-wrap: anywhere; text-align: center; }
 .playback-loader {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 68px;
-  height: 68px;
+  width: 86px;
+  height: 86px;
   z-index: 2;
   pointer-events: none;
   border-radius: 50%;
@@ -51,23 +51,70 @@
 @keyframes velyon-spin { to { transform: rotate(360deg); } }
 @keyframes velyon-buffer { from { opacity: 0; } to { opacity: 1; } }
 
-@media (prefers-reduced-motion: no-preference) {
-  .velyon-intro { animation: velyon-fade 190ms 470ms ease-out both; }
-  .velyon-intro img { animation: velyon-mark 390ms ease-out both; }
-  .velyon-intro span { animation: velyon-reveal 275ms 90ms ease-out both; }
-  .profile-arrival { animation: velyon-fade 175ms 225ms ease-out both; }
-  .profile-arrival .profile-avatar { animation: velyon-mark 230ms ease-out both; }
-  .profile-arrival strong { animation: velyon-reveal 175ms 45ms ease-out both; }
-  .profiles-content h1, .profile-grid, .profile-editor, .account-card, .modal-backdrop .detail {
-    animation: velyon-reveal 210ms ease-out backwards;
-  }
-  .profile-grid { animation-delay: 45ms; }
-  .profile-tile .profile-avatar-wrap { transition: transform 150ms ease-out; }
-  .profile-tile:is(:hover, :focus-visible) .profile-avatar-wrap { transform: scale(1.06); }
-  .profile-tile:active .profile-avatar-wrap { transform: scale(.95); }
-  .playback-loader { animation: velyon-buffer 130ms 160ms ease-out backwards; }
-  .playback-loader::before { animation: velyon-spin 850ms linear infinite; }
+
+.profile-arrival .profile-avatar, .profile-departure .profile-avatar {
+  width: 112px;
+  height: 112px;
+  box-shadow: 0 0 0 3px #b999ff, 0 0 32px #854aff55;
 }
+.velyon-intro::after {
+  content: "";
+  width: 100%;
+  height: 3px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, transparent, #3ad6ff, #9653ff, #f76ed3, transparent);
+}
+@keyframes velyon-light {
+  from { opacity: 0; transform: scaleX(.05); }
+  60% { opacity: 1; }
+  to { opacity: .8; transform: scaleX(1); }
+}
+@keyframes velyon-leave {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: translateY(-24px) scale(.6); }
+}
+@keyframes velyon-player-start {
+  0% { opacity: 0; transform: scaleX(.04); }
+  35% { opacity: 1; }
+  75% { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
+.velyon-intro { animation: velyon-fade 350ms 1250ms ease-out both; }
+.velyon-intro img { animation: velyon-mark 760ms ease-out both; }
+.velyon-intro span { animation: velyon-reveal 520ms 300ms ease-out both; }
+.velyon-intro::after { animation: velyon-light 720ms 410ms ease-out both; }
+.profile-arrival { animation: velyon-fade 320ms 680ms ease-out both; }
+.profile-arrival .profile-avatar { animation: velyon-mark 510ms ease-out both; }
+.profile-arrival strong { animation: velyon-reveal 360ms 150ms ease-out both; }
+.profile-departure { animation: velyon-fade 300ms 240ms ease-out both; }
+.profile-departure > * { animation: velyon-leave 380ms 75ms ease-in both; }
+.profiles-content h1, .profile-grid, .profile-editor, .account-card, .modal-backdrop .detail {
+  animation: velyon-reveal 360ms ease-out backwards;
+}
+.profile-grid { animation-delay: 80ms; }
+.profile-departure + .profiles-screen .profile-grid { animation-delay: 360ms; }
+.profile-tile .profile-avatar-wrap { transition: transform 150ms ease-out; }
+.profile-tile:is(:hover, :focus-visible) .profile-avatar-wrap { transform: scale(1.06); }
+.profile-tile:active .profile-avatar-wrap { transform: scale(.95); }
+.playback-loader { animation: velyon-buffer 100ms ease-out backwards; }
+.playback-loader::before { animation: velyon-spin 800ms linear infinite; }
+.premium-player:not(.embedded-preload)::after, .samsung-player::after {
+  content: "";
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #00d6ff, #854bff, #f975e7);
+  animation: velyon-player-start 950ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .velyon-intro, .profile-arrival { display: none; }
+  .velyon-intro, .profile-arrival, .profile-departure,
+  .premium-player:not(.embedded-preload)::after, .samsung-player::after { display: none; }
+  .profiles-content h1, .profile-grid, .profile-editor, .account-card, .modal-backdrop .detail,
+  .playback-loader, .playback-loader::before { animation: none; }
 }

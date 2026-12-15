@@ -15,6 +15,7 @@ export default function Velyon() {
     return "catalog";
   });
 
+  const [leaving, setLeaving] = useState(false);
   const [arriving, setArriving] = useState(pendingProfileArrival);
   useEffect(() => {
     clearProfileArrival();
@@ -40,9 +41,10 @@ export default function Velyon() {
   if (screen === "catalog") return <>
     <App onProfiles={manage => {
       setArriving(false);
+      setLeaving(true);
       setScreen(manage ? "manage" : "choose");
     }}/>
-    {arriving && window.matchMedia("(prefers-reduced-motion: no-preference)").matches &&
+    {arriving && !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
       <div className="profile-arrival" aria-hidden="true" onAnimationEnd={event => {
         if (event.target === event.currentTarget) setArriving(false);
       }}>
@@ -50,12 +52,20 @@ export default function Velyon() {
         <strong>{activeProfile().name}</strong>
       </div>}
   </>;
-  return <ProfileChooser initiallyManaging={screen === "manage"}
+  return <>
+    {leaving && !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      <div className="profile-departure" aria-hidden="true" onAnimationEnd={event => {
+        if (event.target === event.currentTarget) setLeaving(false);
+      }}>
+        <ProfileAvatar profile={activeProfile()}/>
+        <strong>{activeProfile().name}</strong>
+      </div>}
+    <ProfileChooser initiallyManaging={screen === "manage"}
     setup={screen === "setup"} onSetupComplete={() => setScreen("entry")}
     onResume={screen === "entry" || screen === "setup" ? undefined : resume}
     onSelect={id => {
       if (id !== activeProfile().id) return switchProfile(id);
       setArriving(true);
       resume();
-    }}/>;
+    }}/></>;
 }

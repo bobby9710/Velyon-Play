@@ -76,6 +76,15 @@ export function clearProfileChoice() {
 }
 
 const arrivalKey = "velyon-profile-arrival";
+const switchingKey = "velyon-switching-profile";
+
+export function consumeProfileSwitch() {
+  try {
+    const switching = sessionStorage.getItem(switchingKey) === "1";
+    sessionStorage.removeItem(switchingKey);
+    return switching;
+  } catch { return false; }
+}
 
 export function pendingProfileArrival() {
   try { return sessionStorage.getItem(accountKey(arrivalKey)) === activeProfile().id; }
@@ -92,7 +101,10 @@ export function switchProfile(id: string) {
   if (next.kids === true) localStorage.setItem(accountKey(parentKey), activeProfile().id);
   localStorage.setItem(accountKey(activeKey), id);
   rememberProfileChoice();
-  try { sessionStorage.setItem(accountKey(arrivalKey), id); } catch {}
+  try {
+    sessionStorage.setItem(accountKey(arrivalKey), id);
+    sessionStorage.setItem(switchingKey, "1");
+  } catch {}
   location.reload();
 }
 

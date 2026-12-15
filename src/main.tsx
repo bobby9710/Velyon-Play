@@ -2,21 +2,23 @@ import { Capacitor } from "@capacitor/core";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { accountPreview } from "./account";
+import { consumeProfileSwitch } from "./profiles";
 import AccountGate from "./AccountGate";
 import Velyon from "./Velyon";
 import "./styles.css";
 import "./motion.css";
 
+const switchingProfile = consumeProfileSwitch();
+
 function Opening() {
   const [visible, setVisible] = useState(() =>
-    window.matchMedia("(prefers-reduced-motion: no-preference)").matches &&
-    (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type !== "reload"
+    !switchingProfile && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
   if (!visible) return null;
   return <div className="velyon-intro" aria-hidden="true" onAnimationEnd={event => {
     if (event.target === event.currentTarget) setVisible(false);
   }}>
-    <img src={import.meta.env.BASE_URL + "favicon.svg"} width="88" height="88" alt=""/>
+    <img src={import.meta.env.BASE_URL + "favicon.svg"} width="112" height="112" alt=""/>
     <span>Velyon <b>Play</b></span>
   </div>;
 }
