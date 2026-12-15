@@ -54,13 +54,22 @@ export function profileKey(key: string) {
   return accountKey(id === base.id ? key : "velyon-profile:" + id + ":" + key);
 }
 
+export function needsMainProfileSetup() {
+  const main = profiles()[0];
+  return !!currentAccount() && !main.avatar && activeProfile().kids !== true;
+}
+
 export function shouldChooseProfile() {
-  if (activeProfile().kids === true || profiles().length < 2) return false;
+  if (activeProfile().kids === true || (!currentAccount() && profiles().length < 2)) return false;
   try { return sessionStorage.getItem(accountKey(chosenKey)) !== "1"; } catch { return true; }
 }
 
 export function rememberProfileChoice() {
   try { sessionStorage.setItem(accountKey(chosenKey), "1"); } catch {}
+}
+
+export function clearProfileChoice() {
+  try { sessionStorage.removeItem(accountKey(chosenKey)); } catch {}
 }
 
 export function switchProfile(id: string) {
@@ -100,7 +109,7 @@ export async function exitKids(pin: string) {
   }
   const parent = profiles().find(profile => profile.id === localStorage.getItem(accountKey(parentKey)) && profile.kids !== true);
   localStorage.setItem(accountKey(activeKey), parent?.id ?? base.id);
-  try { sessionStorage.removeItem(accountKey(chosenKey)); } catch {}
+  clearProfileChoice();
   location.reload();
 }
 

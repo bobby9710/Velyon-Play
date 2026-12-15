@@ -26,7 +26,7 @@ test("bloqueia o catálogo até o login e restaura a sessão ao reabrir", async 
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await page.getByLabel("Senha").fill("senha-de-homologacao");
   await page.getByRole("button", {name:"Entrar", exact:true}).click();
-  await expect(page.getByRole("navigation").first()).toBeVisible();
+  await configureAndSelectProfile(page);
   await page.reload();
   await expect(page.getByRole("navigation").first()).toBeVisible();
   await expect(page.getByRole("heading", {name:"Entrar"})).toHaveCount(0);
@@ -42,6 +42,12 @@ test("bloqueia o catálogo até o login e restaura a sessão ao reabrir", async 
   await page.getByRole("button", {name:"Sair da conta"}).click();
   await expect(page.getByRole("heading", {name:"Entrar"})).toBeVisible();
   await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.getByLabel("E-mail").fill("teste@example.com");
+  await page.getByLabel("Senha").fill("senha-de-homologacao");
+  await page.getByRole("button", {name:"Entrar", exact:true}).click();
+  await expect(page.getByRole("heading", {name:"Quem vai assistir?"})).toBeVisible();
+  await expect(page.getByRole("button", {name:"Usar perfil Robert"})).toBeVisible();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
 });
 
 test("mantém o catálogo fechado quando a API de conta está indisponível", async ({ page }) => {
@@ -51,7 +57,7 @@ test("mantém o catálogo fechado quando a API de conta está indisponível", as
   await expect(page.getByRole("navigation")).toHaveCount(0);
 });
 
-test("permite criar conta na tela de entrada e abre o catálogo após o cadastro", async ({ page }) => {
+test("encaminha uma conta recém-criada à configuração de perfil", async ({ page }) => {
   let signedIn = false;
   let registrations = 0;
   await page.route("**/api/account", route => route.fulfill({
@@ -79,5 +85,21 @@ test("permite criar conta na tela de entrada e abre o catálogo após o cadastro
   await page.getByRole("button", {name:"Criar conta", exact:true}).click();
   await expect(page.getByRole("alert")).toHaveText("Este e-mail já foi usado.");
   await page.getByRole("button", {name:"Criar conta", exact:true}).click();
-  await expect(page.getByRole("navigation").first()).toBeVisible();
+  await configureAndSelectProfile(page);
 });
+
+async function configureAndSelectProfile(page) {
+  await expect(page.getByRole("heading", {name:"Configure seu perfil"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.getByLabel("Nome do perfil").fill("Robert");
+  await page.getByRole("button", {name:"Salvar perfil"}).click();
+  await expect(page.getByRole("alert")).toHaveText("Escolha um avatar para continuar.");
+  await page.getByRole("button", {name:"Ícones", exact:true}).click();
+  await page.getByRole("button", {name:"Avatar oceano"}).click();
+  await page.getByRole("button", {name:"Salvar perfil"}).click();
+  await expect(page.getByRole("heading", {name:"Quem vai assistir?"})).toBeVisible();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.getByRole("button", {name:"Usar perfil Robert"}).click();
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+}

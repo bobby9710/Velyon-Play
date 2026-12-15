@@ -12,16 +12,19 @@ const icon = import.meta.env.BASE_URL + "favicon.svg";
 
 type Props = {
   initiallyManaging: boolean;
-  onResume: () => void;
+  setup?: boolean;
+  onSetupComplete?: () => void;
+  onResume?: () => void;
   onSelect: (id: string) => void;
 };
 
-export default function ProfileChooser({ initiallyManaging, onResume, onSelect }: Props) {
+export default function ProfileChooser({ initiallyManaging, setup, onSetupComplete, onResume, onSelect }: Props) {
   const [entries, setEntries] = useState(profiles);
   const [managing, setManaging] = useState(initiallyManaging);
-  const [editing, setEditing] = useState<Profile | "new">();
-  const [name, setName] = useState("");
+  const [editing, setEditing] = useState<Profile | "new" | undefined>(() => setup ? entries[0] : undefined);
+  const [name, setName] = useState(() => setup && entries[0].name !== "Principal" ? entries[0].name : "");
   const [avatar, setAvatar] = useState<Avatar>("violeta");
+  const [avatarChosen, setAvatarChosen] = useState(false);
   const [error, setError] = useState("");
   const root = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -36,9 +39,10 @@ export default function ProfileChooser({ initiallyManaging, onResume, onSelect }
   }
 
   function back() {
+    if (setup) return;
     if (editing) setEditing(undefined);
     else if (managing) setManaging(false);
-    else onResume();
+    else onResume?.();
   }
 
   useEffect(() => {
@@ -62,29 +66,38 @@ export default function ProfileChooser({ initiallyManaging, onResume, onSelect }
       window.removeEventListener("keydown", keys);
       void native?.then(listener => listener.remove());
     };
-  }, [editing, managing, onResume]);
+  }, [editing, managing, onResume, setup]);
 
   return <main className="profiles-screen" ref={root}>
     <div className="profiles-brand"><img src={icon} alt=""/> Velyon <b>Play</b></div>
     <div className="profiles-content">
-      <h1 tabIndex={-1} ref={title}>{editing === "new" ? "Adicionar perfil" : editing ? "Editar perfil" :
+      <h1 tabIndex={-1} ref={title}>{setup ? "Configure seu perfil" : editing === "new" ? "Adicionar perfil" : editing ? "Editar perfil" :
         managing ? "Gerenciar perfis" : "Quem vai assistir?"}</h1>
       {editing ? <form className="profile-editor" onSubmit={event => {
         event.preventDefault();
+        if (setup && !avatarChosen) {
+          setError("Escolha um avatar para continuar.");
+          return;
+        }
         setError("");
         try {
           if (editing === "new") createProfile(name, false, { avatar, activate: false });
           else editProfile(editing.id, name, avatar);
           setEntries(profiles());
           setEditing(undefined);
+          if (setup) onSetupComplete?.();
         } catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar o perfil."); }
       }}>
         <label>Nome do perfil<input data-focusable required maxLength={32} value={name} onChange={event => setName(event.target.value)}/></label>
-        <ProfileAvatarPicker name={name} kids={editing === "new" ? undefined : editing.kids} avatar={avatar} onChange={setAvatar}/>
+        <ProfileAvatarPicker name={name} kids={editing === "new" ? undefined : editing.kids} avatar={avatar} onChange={choice => {
+          setAvatar(choice);
+          setAvatarChosen(true);
+          setError("");
+        }}/>
         {error && <p className="profile-error" role="alert">{error}</p>}
         <div className="profile-actions">
           <button data-focusable type="submit" className="primary">Salvar perfil</button>
-          <button data-focusable type="button" className="secondary" onClick={back}>Cancelar</button>
+          {!setup && <button data-focusable type="button" className="secondary" onClick={back}>Cancelar</button>}
         </div>
       </form> : <>
         <div className="profile-grid">{entries.map(profile =>
@@ -104,7 +117,7 @@ export default function ProfileChooser({ initiallyManaging, onResume, onSelect }
           <button data-focusable type="button" className={managing ? "primary" : "secondary"} onClick={() => setManaging(!managing)}>
             {managing ? "Concluir" : "Gerenciar perfis"}
           </button>
-          <button data-focusable type="button" className="profile-back" onClick={onResume}><ArrowLeft size={17}/> Voltar ao Velyon</button>
+          {onResume && <button data-focusable type="button" className="profile-back" onClick={onResume}><ArrowLeft size={17}/> Voltar ao Velyon</button>}
         </div>
       </>}
     </div>

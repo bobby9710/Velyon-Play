@@ -1,13 +1,18 @@
 import { confirmAndroidUpdate } from "./androidUpdates";
 import { useEffect, useState } from "react";
 import App from "./App";
+import { currentAccount } from "./account";
 import ProfileChooser from "./ProfileChooser";
-import { activeProfile, rememberProfileChoice, shouldChooseProfile, switchProfile } from "./profiles";
+import { activeProfile, needsMainProfileSetup, rememberProfileChoice, shouldChooseProfile, switchProfile } from "./profiles";
 
-type Screen = "catalog" | "choose" | "manage";
+type Screen = "catalog" | "choose" | "manage" | "setup" | "entry";
 
 export default function Velyon() {
-  const [screen, setScreen] = useState<Screen>(() => shouldChooseProfile() ? "choose" : "catalog");
+  const [screen, setScreen] = useState<Screen>(() => {
+    if (needsMainProfileSetup()) return "setup";
+    if (shouldChooseProfile()) return currentAccount() ? "entry" : "choose";
+    return "catalog";
+  });
 
   useEffect(() => { void confirmAndroidUpdate(); }, []);
 
@@ -28,6 +33,8 @@ export default function Velyon() {
   }
 
   if (screen === "catalog") return <App onProfiles={manage => setScreen(manage ? "manage" : "choose")}/>;
-  return <ProfileChooser initiallyManaging={screen === "manage"} onResume={resume}
+  return <ProfileChooser initiallyManaging={screen === "manage"}
+    setup={screen === "setup"} onSetupComplete={() => setScreen("entry")}
+    onResume={screen === "entry" || screen === "setup" ? undefined : resume}
     onSelect={id => id === activeProfile().id ? resume() : switchProfile(id)}/>;
 }
