@@ -1,14 +1,16 @@
-import {createHash} from "node:crypto";
-import {MongoClient} from "mongodb";
+import {createHash, randomBytes} from "node:crypto";
+import {MongoClient, MongoServerError} from "mongodb";
 import {accountEnabled, cookieName, isAccountOrigin, readAccount, secureCookie, signSession} from "../scripts/account-session.ts";
 import {validateSyncData, type SyncSnapshot} from "../src/syncData.ts";
 
-import {normalizeEmail, verifyPassword} from "../scripts/account-password.mjs";
+import {normalizeEmail, passwordHash, verifyPassword} from "../scripts/account-password.mjs";
 
 const attemptWindow = 15 * 60 * 1000;
 const hash = (value: string) => createHash("sha256").update(value);
 const empty = {"velyon-favorites":"[]","velyon-history":"[]"};
+type Credentials = {_id: string; accountId: string; salt: string; hash: string};
 let client: MongoClient | undefined;
+let attemptsIndex: Promise<string> | undefined;
 const accountDatabase = (uri: string) => (client ??= new MongoClient(uri, {serverSelectionTimeoutMS:5000,maxPoolSize:3})).db("velyon_play");
 
 export default async function handler(req: any, res: any) {
@@ -27,19 +29,31 @@ export default async function handler(req: any, res: any) {
     return res.status(204).end();
   }
   if (!available) return res.status(503).json({error:"Login indisponível nesta prévia."});
-  if (action === "login" && req.method === "POST") {
+  const registering = action === "register";
+  if ((action === "login" || registering) && req.method === "POST") {
     const email = normalizeEmail(req.body?.email);
     const password = req.body?.password;
     if (!email || typeof password !== "string" || !password || password.length > 128) {
       return res.status(400).json({error:"Informe um e-mail e uma senha válidos."});
     }
+    if (registering && password.length < 15) {
+      return res.status(400).json({error:"Escolha uma senha de 15 a 128 caracteres."});
+    }
     try {
       const db = accountDatabase(uri!);
       const attempts = db.collection<{_id: string; count: number; expiresAt: Date}>("preview_login_attempts");
+      attemptsIndex ??= attempts.createIndex({expiresAt:1}, {expireAfterSeconds:0}).catch(error => {
+        attemptsIndex = undefined;
+        throw error;
+      });
+      if (registering) await attemptsIndex;
+      else void attemptsIndex.catch(() => {});
       const window = Math.floor(Date.now() / attemptWindow);
       const ip = req.headers["x-forwarded-for"] || "unknown";
       const expiresAt = new Date((window + 1) * attemptWindow);
-      for (const [scope, limit] of [["ip:" + ip, 30], ["email:" + email, 10]] as const) {
+      const limits: [string, number][] = registering ? [["register:ip:" + ip, 5]] :
+        [["ip:" + ip, 30], ["email:" + email, 10]];
+      for (const [scope, limit] of limits) {
         const _id = hash(window + ":" + scope).digest("hex");
         const attempt = await attempts.findOneAndUpdate({_id}, {$inc:{count:1}, $setOnInsert:{expiresAt}},
           {upsert:true, returnDocument:"after"});
@@ -48,16 +62,29 @@ export default async function handler(req: any, res: any) {
           return res.status(429).json({error:"Muitas tentativas. Aguarde alguns minutos e tente novamente."});
         }
       }
-      const user = await db.collection<{_id: string; accountId: string; salt: string; hash: string}>("preview_accounts")
-        .findOne({_id:email});
-      if (!await verifyPassword(password, user) || !user) {
-        return res.status(401).json({error:"E-mail ou senha incorretos."});
+
+      const accounts = db.collection<Credentials>("preview_accounts");
+      let accountId: string;
+      if (registering) {
+        accountId = randomBytes(32).toString("hex");
+        const salt = randomBytes(16).toString("hex");
+        await accounts.insertOne({_id:email, accountId, salt, hash:await passwordHash(password, salt)});
+      } else {
+        const user = await accounts.findOne({_id:email});
+        if (!await verifyPassword(password, user) || !user) {
+          return res.status(401).json({error:"E-mail ou senha incorretos."});
+        }
+        accountId = user.accountId;
       }
       const ttl = 7 * 24 * 60 * 60;
-      res.setHeader("Set-Cookie", secureCookie(cookieName, signSession(user.accountId, Date.now() + ttl * 1000, signing!), ttl));
+      res.setHeader("Set-Cookie", secureCookie(cookieName, signSession(accountId, Date.now() + ttl * 1000, signing!), ttl));
       return res.status(204).end();
-    } catch {
-      return res.status(503).json({error:"Não foi possível entrar agora. Tente novamente."});
+    } catch (error) {
+      if (registering && error instanceof MongoServerError && error.code === 11000) {
+        return res.status(409).json({error:"Não foi possível criar a conta com este e-mail. Se já tem uma conta, entre com sua senha."});
+      }
+      return res.status(503).json({error:registering ? "Não foi possível criar a conta agora. Tente novamente." :
+        "Não foi possível entrar agora. Tente novamente."});
     }
   }
   if (action !== "import" || req.method !== "POST") return res.status(405).end();

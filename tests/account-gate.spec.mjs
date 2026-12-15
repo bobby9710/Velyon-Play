@@ -50,3 +50,34 @@ test("mantém o catálogo fechado quando a API de conta está indisponível", as
   await expect(page.getByRole("alert")).toHaveText("O login está indisponível no momento.");
   await expect(page.getByRole("navigation")).toHaveCount(0);
 });
+
+test("permite criar conta na tela de entrada e abre o catálogo após o cadastro", async ({ page }) => {
+  let signedIn = false;
+  let registrations = 0;
+  await page.route("**/api/account", route => route.fulfill({
+    json: {available:true, account:signedIn ? "b".repeat(64) : null},
+  }));
+  await page.route("**/api/account?action=register", route => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({
+      email:"nova@example.com", password:"senha-de-cadastro",
+    });
+    if (++registrations === 1) return route.fulfill({status:409, json:{error:"Este e-mail já foi usado."}});
+    signedIn = true;
+    return route.fulfill({status:204});
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", {name:"Criar conta", exact:true}).click();
+  await expect(page.getByRole("heading", {name:"Criar conta"})).toBeVisible();
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+  await page.getByRole("button", {name:"Voltar para entrar"}).click();
+  await expect(page.getByRole("heading", {name:"Entrar"})).toBeVisible();
+  await page.getByRole("button", {name:"Criar conta", exact:true}).click();
+  await page.getByLabel("E-mail").fill("nova@example.com");
+  await page.getByLabel("Senha").fill("senha-de-cadastro");
+  await page.getByRole("button", {name:"Criar conta", exact:true}).click();
+  await expect(page.getByRole("alert")).toHaveText("Este e-mail já foi usado.");
+  await page.getByRole("button", {name:"Criar conta", exact:true}).click();
+  await expect(page.getByRole("navigation").first()).toBeVisible();
+});

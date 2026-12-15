@@ -24,8 +24,8 @@ async function postAccount(action: string, details?: object) {
   }
 }
 
-export async function signIn(email: string, password: string) {
-  await postAccount("login", {email, password});
+export async function authenticate(action: "login" | "register", email: string, password: string) {
+  await postAccount(action, {email, password});
   if (!(await restoreAccount()).account) throw new Error("Não foi possível iniciar a sessão.");
 }
 

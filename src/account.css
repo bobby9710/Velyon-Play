@@ -35,6 +35,7 @@
 
 .account-card input { background: #0e0c15; color: inherit; width: 100%; }
 .account-card button { background: #c4a6ff; color: #1d112e; font-weight: 700; cursor: pointer; }
+.account-card .account-switch { background: transparent; color: #e2cfff; }
 .account-card button:disabled { opacity: .7; cursor: wait; }
 .account-card :focus-visible { outline: 3px solid #e2cfff; outline-offset: 3px; }
 .account-card [role="alert"] { margin: 0 0 .5rem; color: #ffb9ba; }
