@@ -2,8 +2,9 @@ import { confirmAndroidUpdate } from "./androidUpdates";
 import { useEffect, useState } from "react";
 import App from "./App";
 import { currentAccount } from "./account";
+import ProfileAvatar from "./ProfileAvatar";
 import ProfileChooser from "./ProfileChooser";
-import { activeProfile, needsMainProfileSetup, rememberProfileChoice, shouldChooseProfile, switchProfile } from "./profiles";
+import { activeProfile, clearProfileArrival, pendingProfileArrival, needsMainProfileSetup, rememberProfileChoice, shouldChooseProfile, switchProfile } from "./profiles";
 
 type Screen = "catalog" | "choose" | "manage" | "setup" | "entry";
 
@@ -14,7 +15,11 @@ export default function Velyon() {
     return "catalog";
   });
 
-  useEffect(() => { void confirmAndroidUpdate(); }, []);
+  const [arriving, setArriving] = useState(pendingProfileArrival);
+  useEffect(() => {
+    clearProfileArrival();
+    void confirmAndroidUpdate();
+  }, []);
 
   useEffect(() => {
     if (screen === "catalog") return;
@@ -32,9 +37,25 @@ export default function Velyon() {
     setScreen("catalog");
   }
 
-  if (screen === "catalog") return <App onProfiles={manage => setScreen(manage ? "manage" : "choose")}/>;
+  if (screen === "catalog") return <>
+    <App onProfiles={manage => {
+      setArriving(false);
+      setScreen(manage ? "manage" : "choose");
+    }}/>
+    {arriving && window.matchMedia("(prefers-reduced-motion: no-preference)").matches &&
+      <div className="profile-arrival" aria-hidden="true" onAnimationEnd={event => {
+        if (event.target === event.currentTarget) setArriving(false);
+      }}>
+        <ProfileAvatar profile={activeProfile()}/>
+        <strong>{activeProfile().name}</strong>
+      </div>}
+  </>;
   return <ProfileChooser initiallyManaging={screen === "manage"}
     setup={screen === "setup"} onSetupComplete={() => setScreen("entry")}
     onResume={screen === "entry" || screen === "setup" ? undefined : resume}
-    onSelect={id => id === activeProfile().id ? resume() : switchProfile(id)}/>;
+    onSelect={id => {
+      if (id !== activeProfile().id) return switchProfile(id);
+      setArriving(true);
+      resume();
+    }}/>;
 }

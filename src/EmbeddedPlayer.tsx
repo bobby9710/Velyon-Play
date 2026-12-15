@@ -1,3 +1,4 @@
+import PlaybackLoader from "./PlaybackLoader";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -93,6 +94,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   preloadOnly?: boolean;
   onYoutubeReady?: (id: string) => void;
 }) {
+  const [loadedFrame, setLoadedFrame] = useState("");
   const [attempt, setAttempt] = useState(0);
   const iframe = useRef<HTMLIFrameElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -257,7 +259,8 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
       <button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement || fallbackFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
       <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
     </header></>}
-    <iframe tabIndex={preloadOnly ? -1 : undefined} aria-hidden={preloadOnly} key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}
+    {!preloadOnly && loadedFrame !== item.id + ":" + attempt && <PlaybackLoader/>}
+    <iframe onLoad={() => setLoadedFrame(item.id + ":" + attempt)} tabIndex={preloadOnly ? -1 : undefined} aria-hidden={preloadOnly} key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
       allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen src={source.href} />

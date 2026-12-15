@@ -1,3 +1,4 @@
+import PlaybackLoader from "./PlaybackLoader";
 import { recordPlayback } from "./playbackMetrics";
 import type { ReactNode } from "react";
 import { profileKey } from "./profiles";
@@ -21,6 +22,7 @@ export default function DrivePlayer({ item, episodePicker, onClose, onPrevious, 
   const swipe = useTouchSwipe(onPrevious, onNext);
   const [showNext, setShowNext] = useState(false);
   const [convert, setConvert] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -66,7 +68,10 @@ export default function DrivePlayer({ item, episodePicker, onClose, onPrevious, 
     </header>
     
     <div className="premium-stage">
-      <video ref={video} key={attempt} crossOrigin={item.cloudDrive ? "use-credentials" : undefined} src={source} controls autoPlay playsInline onEnded={() => setShowNext(autoAdvance && !!onNext)} onPlay={() => setShowNext(false)}
+      {loading && !error && <PlaybackLoader/>}
+      <video onLoadStart={() => setLoading(true)} onWaiting={event => {
+        if (!event.currentTarget.paused) setLoading(true);
+      }} onCanPlay={() => setLoading(false)} onPause={() => setLoading(false)} ref={video} key={attempt} crossOrigin={item.cloudDrive ? "use-credentials" : undefined} src={source} controls autoPlay playsInline onEnded={() => setShowNext(autoAdvance && !!onNext)} onPlay={() => setShowNext(false)}
         onLoadedMetadata={event => {
           if (convert) return;
           const element = event.currentTarget;
@@ -84,6 +89,7 @@ export default function DrivePlayer({ item, episodePicker, onClose, onPrevious, 
           }
         }}
         onPlaying={event => {
+          setLoading(false);
           if (observed.current !== event.currentTarget) {
             observed.current = event.currentTarget;
             recordPlayback({kind:"início", source:sourceLabel});

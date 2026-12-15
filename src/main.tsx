@@ -1,13 +1,28 @@
 import { Capacitor } from "@capacitor/core";
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { accountPreview } from "./account";
 import AccountGate from "./AccountGate";
 import Velyon from "./Velyon";
 import "./styles.css";
+import "./motion.css";
+
+function Opening() {
+  const [visible, setVisible] = useState(() =>
+    window.matchMedia("(prefers-reduced-motion: no-preference)").matches &&
+    (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type !== "reload"
+  );
+  if (!visible) return null;
+  return <div className="velyon-intro" aria-hidden="true" onAnimationEnd={event => {
+    if (event.target === event.currentTarget) setVisible(false);
+  }}>
+    <img src={import.meta.env.BASE_URL + "favicon.svg"} width="88" height="88" alt=""/>
+    <span>Velyon <b>Play</b></span>
+  </div>;
+}
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>{accountPreview ? <AccountGate/> : <Velyon/>}</StrictMode>,
+  <StrictMode><Opening/>{accountPreview ? <AccountGate/> : <Velyon/>}</StrictMode>,
 );
 
 if (!Capacitor.isNativePlatform() && import.meta.env.PROD && /^https?:$/.test(location.protocol) &&

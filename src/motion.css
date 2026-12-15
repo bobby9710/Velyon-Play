@@ -1,0 +1,73 @@
+.velyon-intro, .profile-arrival {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  pointer-events: none;
+  background: #090916;
+  color: #fff;
+  font-size: clamp(22px, 3vw, 36px);
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+.velyon-intro b { color: #bd99ff; }
+.profile-arrival { font-size: 21px; }
+.profile-arrival strong { max-width: 80vw; overflow-wrap: anywhere; text-align: center; }
+.playback-loader {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 68px;
+  height: 68px;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 50%;
+  background: #090916ed;
+  display: grid;
+  place-items: center;
+}
+.playback-loader::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid #43345e;
+  border-top-color: #ca8eff;
+  border-right-color: #48d9ff;
+  border-radius: 50%;
+}
+@keyframes velyon-reveal {
+  from { opacity: 0; transform: translateY(9px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes velyon-mark {
+  from { opacity: 0; transform: scale(.64) rotate(-12deg); }
+  70% { opacity: 1; transform: scale(1.05); }
+  to { transform: none; }
+}
+@keyframes velyon-fade { to { opacity: 0; } }
+@keyframes velyon-spin { to { transform: rotate(360deg); } }
+@keyframes velyon-buffer { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .velyon-intro { animation: velyon-fade 190ms 470ms ease-out both; }
+  .velyon-intro img { animation: velyon-mark 390ms ease-out both; }
+  .velyon-intro span { animation: velyon-reveal 275ms 90ms ease-out both; }
+  .profile-arrival { animation: velyon-fade 175ms 225ms ease-out both; }
+  .profile-arrival .profile-avatar { animation: velyon-mark 230ms ease-out both; }
+  .profile-arrival strong { animation: velyon-reveal 175ms 45ms ease-out both; }
+  .profiles-content h1, .profile-grid, .profile-editor, .account-card, .modal-backdrop .detail {
+    animation: velyon-reveal 210ms ease-out backwards;
+  }
+  .profile-grid { animation-delay: 45ms; }
+  .profile-tile .profile-avatar-wrap { transition: transform 150ms ease-out; }
+  .profile-tile:is(:hover, :focus-visible) .profile-avatar-wrap { transform: scale(1.06); }
+  .profile-tile:active .profile-avatar-wrap { transform: scale(.95); }
+  .playback-loader { animation: velyon-buffer 130ms 160ms ease-out backwards; }
+  .playback-loader::before { animation: velyon-spin 850ms linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .velyon-intro, .profile-arrival { display: none; }
+}
