@@ -1,3 +1,4 @@
+import { currentAccount } from "./account";
 import { characterFor } from "./profileCharacters";
 
 export const avatarOptions = ["violeta", "oceano", "menta", "coral", "solar", "rosa"] as const;
@@ -45,6 +46,8 @@ export function activeProfile(): Profile {
 
 export function profileKey(key: string) {
   const id = activeProfile().id;
+  const account = currentAccount();
+  if (id === base.id && account) return "velyon-account:" + account + ":" + key;
   return id === base.id ? key : "velyon-profile:" + id + ":" + key;
 }
 

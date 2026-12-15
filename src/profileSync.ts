@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { exportProfile, importProfile } from "./profileTransfer";
-import { profileKey } from "./profiles";
+import { currentAccount } from "./account";
+import { activeProfile, profileKey } from "./profiles";
 import { mergeSyncData, syncKey, validateSyncData, type SyncSnapshot } from "./syncData";
 
 type Link = SyncSnapshot & { code:string };
@@ -8,9 +9,15 @@ const linkKey = () => profileKey("velyon-sync-link");
 export const syncAvailable = import.meta.env.VITE_PROFILE_SYNC === "1" ||
   /-git-preview-v2-[a-z0-9-]+\.vercel\.app$/i.test(location.hostname);
 
+export function accountSyncActive() {
+  return activeProfile().id === "default" && !!currentAccount();
+}
+
 export function readLink(): Link | null {
   try {
     const saved = JSON.parse(localStorage.getItem(linkKey()) || "null");
+    if (accountSyncActive()) return saved?.code === "@account" ? saved :
+      {code:"@account",revision:0,values:currentValues()};
     return saved && /^[\w-]{43}$/.test(saved.code) ? saved : null;
   } catch { return null; }
 }
@@ -38,7 +45,7 @@ function apply(values: SyncSnapshot["values"]) {
 async function request(method: string, token: string, body?: SyncSnapshot, signal?: AbortSignal) {
   const response = await fetch("/api/profile-sync", {
     method, signal: AbortSignal.any([AbortSignal.timeout(12000), ...(signal ? [signal] : [])]),
-    headers: {Authorization:"Bearer " + token, ...(body && {"Content-Type":"application/json"})},
+    headers: {...(token !== "@account" && {Authorization:"Bearer " + token}), ...(body && {"Content-Type":"application/json"})},
     body: body && JSON.stringify(body), cache:"no-store",
   });
   const data = await response.json().catch(() => null);
@@ -94,6 +101,7 @@ export function useProfileSync(suspended: boolean, enabled: boolean, refresh: ()
         // Local playback remains usable when offline; the next interval retries.
       } finally { working = false; }
     }
+    if (accountSyncActive()) void sync();
     const timer = window.setInterval(() => void sync(), 15000);
     return () => { controller.abort(); window.clearInterval(timer); };
   }, [enabled, suspended, refresh]);

@@ -258,3 +258,16 @@ test("admin exibe métricas centralizadas por plataforma", async ({page}) => {
   await expect(row).toContainText("TV");
   await expect(row).toContainText("750 ms");
 });
+
+test("conta restaura favoritos no Principal sem alterar os do convidado", async ({page}) => {
+  test.skip(process.env.VITE_PROFILE_SYNC !== "1", "Ative a integração simulada no build de teste.");
+  await page.route("**/api/account",r => r.fulfill({json:{available:true,account:"a".repeat(64)}}));
+  await page.route("**/api/profile-sync",r => {
+    expect(r.request().headers().authorization).toBeUndefined();
+    return r.fulfill({json:{revision:1,values:{"velyon-favorites":JSON.stringify(["shared-film"]),"velyon-history":"[]"}}});
+  });
+  await page.evaluate(() => localStorage.setItem("velyon-favorites",'["convidado"]'));
+  await page.goto("/?conta=ok");
+  await expect(page.getByRole("region",{name:"Minha lista",exact:true})).toContainText("Horizonte");
+  expect(await page.evaluate(() => localStorage.getItem("velyon-favorites"))).toBe('["convidado"]');
+});

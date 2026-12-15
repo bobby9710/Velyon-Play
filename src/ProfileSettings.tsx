@@ -1,6 +1,7 @@
+import { accountAction, accountPreview, currentAccount, readAccountStatus } from "./account";
 import { pairProfile, readLink, syncAvailable, unlink } from "./profileSync";
 import { exportProfile, importProfile } from "./profileTransfer";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { activeProfile, createProfile, profiles, switchProfile } from "./profiles";
 
 export default function ProfileSettings() {
@@ -10,6 +11,31 @@ export default function ProfileSettings() {
   const [ownerKey, setOwnerKey] = useState("");
   const [showCode, setShowCode] = useState(false);
   const [working, setWorking] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [accountNotice, setAccountNotice] = useState("");
+  const account = currentAccount();
+  const principal = activeProfile().id === "default";
+  useEffect(() => {
+    if (accountPreview && principal) void readAccountStatus().then(response => {
+      setAvailable(response.available);
+      if (response.account && !account) {
+        setAccountNotice("Há uma sessão ativa em outra aba. Entre novamente para carregar a conta aqui.");
+      }
+    }).catch(() => {});
+  }, [principal, account]);
+  async function runAccountAction(action: "logout" | "import") {
+    setWorking(true);
+    setError("");
+    try {
+      await accountAction(action,pairing.trim());
+      if (action === "logout") location.reload();
+      else {
+        setPairing("");
+        setAccountNotice("Dados copiados para a conta. A sincronização aplicará as alterações ao perfil.");
+      }
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setWorking(false); }
+  }
   const link = syncAvailable ? readLink() : null;
 
   async function connect(create: boolean) {
@@ -48,7 +74,32 @@ export default function ProfileSettings() {
       <p>Transfira favoritos, histórico, progresso e preferências para outro dispositivo.</p>
       <button data-focusable onClick={() => {
         const url = URL.createObjectURL(new Blob([exportProfile()],{type:"application/json"}));
-        const link = document.createElement("a");
+        const [available, setAvailable] = useState(false);
+  const [accountNotice, setAccountNotice] = useState("");
+  const account = currentAccount();
+  const principal = activeProfile().id === "default";
+  useEffect(() => {
+    if (accountPreview && principal) void readAccountStatus().then(response => {
+      setAvailable(response.available);
+      if (response.account && !account) {
+        setAccountNotice("Há uma sessão ativa em outra aba. Entre novamente para carregar a conta aqui.");
+      }
+    }).catch(() => {});
+  }, [principal, account]);
+  async function runAccountAction(action: "logout" | "import") {
+    setWorking(true);
+    setError("");
+    try {
+      await accountAction(action,pairing.trim());
+      if (action === "logout") location.reload();
+      else {
+        setPairing("");
+        setAccountNotice("Dados copiados para a conta. A sincronização aplicará as alterações ao perfil.");
+      }
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setWorking(false); }
+  }
+  const link = document.createElement("a");
         link.href = url;
         link.download = "velyon-perfil.json";
         link.click();
@@ -67,7 +118,20 @@ export default function ProfileSettings() {
         }
       }}/></label>
     </details>
-    {syncAvailable && !activeProfile().kids && <details className="catalog-editor">
+    {accountPreview && principal && <details className="catalog-editor" open={new URLSearchParams(location.search).get("conta") === "erro" || undefined}>
+      <summary data-focusable>Conta Velyon</summary>
+      {new URLSearchParams(location.search).get("conta") === "erro" && <p role="alert">Não foi possível entrar com Google. Tente novamente.</p>}
+      {account ? <>
+        <p>Conta Google conectada ao perfil Principal.</p>
+        <label>Código do perfil pareado<input data-focusable type="password" autoComplete="off" value={pairing}
+          maxLength={43} onChange={event => setPairing(event.target.value)}/></label>
+        <button data-focusable disabled={working || pairing.trim().length !== 43} onClick={() => void runAccountAction("import")}>Importar dados pareados</button>
+        <button data-focusable disabled={working} onClick={() => void runAccountAction("logout")}>Sair da conta</button>
+      </> : available ? <a data-focusable href="/api/account?action=login">Entrar com Google</a>
+        : <p>Login Google indisponível nesta prévia.</p>}
+      {accountNotice && <p role="status">{accountNotice}</p>}
+    </details>}
+    {syncAvailable && !(account && principal) && !activeProfile().kids && <details className="catalog-editor">
       <summary data-focusable>Sincronização entre dispositivos</summary>
       <p>Sincroniza favoritos, histórico e progresso do perfil ativo. Guarde o código em privado, pois ele dá acesso aos dados sincronizados.</p>
       {link ? <>
