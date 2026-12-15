@@ -1,9 +1,10 @@
+import { useProfileSync } from "./profileSync";
 import type { ReactNode } from "react";
 import { discover } from "./discovery";
 import KidsWelcome from "./KidsWelcome";
 import { TitleArt, EpisodeGuide, RelatedTitles } from "./TitleDetails";
 import { flushSync } from "react-dom";
-import { lazy, Suspense, useEffect,useRef,useState,useMemo } from "react";
+import { lazy, Suspense, useEffect,useRef,useState,useMemo,useCallback } from "react";
 import type { SettingsSection } from "./SettingsScreen";
 import { readSpotlightSettings, saveSpotlightSettings, type SpotlightSettings } from "./spotlightSettings";
 import { recordPlayback, sourceHostname } from "./playbackMetrics";
@@ -299,7 +300,14 @@ useEffect(() => {
   window.addEventListener("keydown", key, true);
   return () => window.removeEventListener("keydown", key, true);
 }, [playing, miniPlayer, detail, page, open, infoOpen, channelScope, channelGenre, query, sortOrder, items, fullIds]);
-const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuationGroups=new Set<string>();const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>{if(!i||i.kind==="Canal"||progressOf(i.id)<=0)return false;const group=i.seriesId?"series:"+i.seriesId:"item:"+i.id;if(continuationGroups.has(group))return false;continuationGroups.add(group);return true});const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
+const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuationGroups=new Set<string>();const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>{if(!i||i.kind==="Canal"||progressOf(i.id)<=0)return false;const group=i.seriesId?"series:"+i.seriesId:"item:"+i.id;if(continuationGroups.has(group))return false;continuationGroups.add(group);return true});const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");
+const refreshSyncedProfile = useCallback(() => {
+  setFavorites(saved(profileKey("velyon-favorites")));
+  setHistory(saved(profileKey("velyon-history")));
+  refreshProgress(value => value + 1);
+}, []);
+useProfileSync(!!playing, !kids, refreshSyncedProfile);
+async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
 if (radioMounted) flushSync(() => setRadioMounted(false));
 const useMusicDock = !kids && isMusic(item) && !samsungAvailable();
 if (!useMusicDock) setMusicMinimized(false);

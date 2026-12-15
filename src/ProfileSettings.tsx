@@ -1,3 +1,4 @@
+import { pairProfile, readLink, syncAvailable, unlink } from "./profileSync";
 import { exportProfile, importProfile } from "./profileTransfer";
 import { useState } from "react";
 import { activeProfile, createProfile, profiles, switchProfile } from "./profiles";
@@ -5,6 +6,26 @@ import { activeProfile, createProfile, profiles, switchProfile } from "./profile
 export default function ProfileSettings() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [pairing, setPairing] = useState("");
+  const [ownerKey, setOwnerKey] = useState("");
+  const [showCode, setShowCode] = useState(false);
+  const [working, setWorking] = useState(false);
+  const link = syncAvailable ? readLink() : null;
+
+  async function connect(create: boolean) {
+    if (!create && !window.confirm("Parear e substituir os favoritos, o histórico e o progresso deste perfil pelos dados sincronizados?")) return;
+    setError("");
+    setWorking(true);
+    try {
+      await pairProfile((create ? ownerKey : pairing).trim(), create);
+      location.reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Não foi possível parear o perfil.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
   return <>
     <details className="catalog-editor">
       <summary data-focusable>Perfis neste dispositivo</summary>
@@ -46,6 +67,23 @@ export default function ProfileSettings() {
         }
       }}/></label>
     </details>
+    {syncAvailable && !activeProfile().kids && <details className="catalog-editor">
+      <summary data-focusable>Sincronização entre dispositivos</summary>
+      <p>Sincroniza favoritos, histórico e progresso do perfil ativo. Guarde o código em privado, pois ele dá acesso aos dados sincronizados.</p>
+      {link ? <>
+        <p role="status">Perfil pareado. A sincronização roda a cada 15 segundos com o app aberto e fora do player.</p>
+        <button data-focusable onClick={() => setShowCode(!showCode)}>{showCode ? "Ocultar código" : "Exibir código de pareamento"}</button>
+        {showCode && <label>Código de pareamento<input data-focusable readOnly value={link.code} onFocus={event => event.target.select()}/></label>}
+        <button data-focusable onClick={() => { unlink(); location.reload(); }}>Desparear este aparelho</button>
+      </> : <fieldset disabled={working}>
+        <label>Código de pareamento<input data-focusable type="password" autoComplete="off" maxLength={43}
+          value={pairing} onChange={event => setPairing(event.target.value)}/></label>
+        <button data-focusable disabled={pairing.trim().length !== 43} onClick={() => void connect(false)}>Parear este aparelho</button>
+        <label>Chave administrativa para criar pareamento<input data-focusable type="password" autoComplete="off"
+          value={ownerKey} onChange={event => setOwnerKey(event.target.value)}/></label>
+        <button data-focusable disabled={!ownerKey.trim()} onClick={() => void connect(true)}>Criar pareamento</button>
+      </fieldset>}
+    </details>}
     {error && <p role="alert">{error}</p>}
   </>;
 }

@@ -205,3 +205,41 @@ test("admin agrupa falhas por fonte e salva a visibilidade das prateleiras", asy
   await expect(page.getByRole("region",{name:"Filmes em destaque",exact:true})).toHaveCount(0);
   await expect(page.getByRole("region",{name:"Séries",exact:true})).toBeVisible();
 });
+
+test("perfil pareado envia favoritos ao segundo aparelho", async ({page, browser}) => {
+  test.skip(process.env.VITE_PROFILE_SYNC !== "1", "Ative a integração simulada no build de teste.");
+  test.setTimeout(65000);
+  const code = "a".repeat(43);
+  let snapshot = {revision:1, values:{"velyon-favorites":"[]","velyon-history":"[]"}};
+  async function mock(route) {
+    const request = route.request();
+    if (request.method() === "POST") {
+      snapshot.values = request.postDataJSON().values;
+      return route.fulfill({json:{...snapshot,code}});
+    }
+    if (request.method() === "PUT") {
+      const body = request.postDataJSON();
+      if (body.revision !== snapshot.revision) return route.fulfill({status:409,json:snapshot});
+      snapshot = {revision:snapshot.revision+1,values:body.values};
+    }
+    return route.fulfill({json:snapshot});
+  }
+  await page.route("**/api/profile-sync",mock);
+  const other = await browser.newContext();
+  try {
+    await other.route("**/api/profile-sync",mock);
+    await other.route("**/api/catalog-shared",r=>r.fulfill({json:{version:1,revision:4,items}}));
+    const receiver = await other.newPage();
+    await receiver.goto("/");
+    await page.evaluate(async ({code}) => {
+      localStorage.setItem("velyon-sync-link",JSON.stringify({code,revision:1,values:{"velyon-favorites":"[]","velyon-history":"[]"}}));
+    },{code});
+    await receiver.evaluate(code => {
+      localStorage.setItem("velyon-sync-link",JSON.stringify({code,revision:1,values:{"velyon-favorites":"[]","velyon-history":"[]"}}));
+    },code);
+    await Promise.all([page.reload(),receiver.reload()]);
+    const hero = page.getByRole("region",{name:"Destaques",exact:true});
+    await hero.getByRole("button",{name:"Adicionar à minha lista"}).click();
+    await expect(receiver.getByRole("region",{name:"Minha lista",exact:true})).toBeVisible({timeout:35000});
+  } finally { await other.close(); }
+});
