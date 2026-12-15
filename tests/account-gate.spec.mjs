@@ -56,7 +56,7 @@ test("bloqueia o catálogo até o login e restaura a sessão ao reabrir", async 
     return route.fulfill({status:204});
   });
   await page.getByRole("button", {name:"Configurações", exact:true}).click();
-  await page.getByRole("button", {name:"Perfis", exact:true}).click();
+  await page.getByRole("button", {name:"Conta e dados", exact:true}).click();
   await page.getByText("Conta Velyon", {exact:true}).click();
   await page.getByRole("button", {name:"Sair da conta"}).click();
   await expect(page.getByRole("heading", {name:"Entrar"})).toBeVisible();

@@ -375,15 +375,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .settings-panel > .catalog-editor { margin: 0; }
 .settings-panel > .catalog-editor > summary { margin: -8px; padding: 8px; font-weight: 720; border-radius: 8px; }
 .settings-panel > .catalog-editor[open] > summary { margin-bottom: 13px; border-bottom: 1px solid #ffffff1a; }
-.settings-card h3, .settings-context h3 { margin: 0; color: #f6f0ff; font-size: 16px; font-weight: 720; }
-.settings-card p, .settings-context p, .settings-panel > .catalog-editor p {
+.settings-card h3 { margin: 0; color: #f6f0ff; font-size: 16px; font-weight: 720; }
+.settings-card p, .settings-panel > .catalog-editor p {
   margin: 9px 0;
   color: var(--muted);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.settings-context { margin: 8px 0 -6px; }
-.settings-context p { margin: 5px 0; font-size: 14px; }
 .settings-row, .kids-preferences .autoplay-setting {
   display: flex;
   align-items: center;

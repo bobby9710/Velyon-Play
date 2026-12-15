@@ -16,10 +16,7 @@ test("publishes a short episode and shows it in a separate viewer session", asyn
   }
   await mockCatalog(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
-  await page.getByRole("navigation", { name: "Categorias das configurações" })
-    .getByRole("button", { name: "Catálogo e acervo" }).click();
-  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill(key);
   await page.getByRole("button", { name: "Abrir painel" }).click();
   await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("Série");
@@ -75,10 +72,7 @@ test("reviews and publishes several links as one series", async ({ page }) => {
     return route.fulfill({json:{year:"2024", image:"https://example.test/tmdb.jpg", trailerId:"aqz-KE-bpKQ"}});
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
-  await page.getByRole("navigation", { name: "Categorias das configurações" })
-    .getByRole("button", { name: "Catálogo e acervo" }).click();
-  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
   await page.getByText("Importar links em lote", { exact: true }).click();
@@ -123,10 +117,7 @@ test("continues importing a playlist after publishing a page", async ({ page }) 
     } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
-  await page.getByRole("navigation", { name: "Categorias das configurações" })
-    .getByRole("button", { name: "Catálogo e acervo" }).click();
-  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
   await page.getByText("Importar links em lote", { exact: true }).click();
@@ -172,10 +163,7 @@ test("moves a published movie into its series without changing its ID", async ({
     genre: "Ação", description: "", image: movie.image,
   }] } }));
   await page.goto("/");
-  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
-  await page.getByRole("navigation", { name: "Categorias das configurações" })
-    .getByRole("button", { name: "Catálogo e acervo" }).click();
-  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
   await page.getByText("Importar links em lote", { exact: true }).click();
@@ -218,10 +206,7 @@ test("imports all 195 videos from a playlist as one animated series", async ({ p
     await route.fulfill({ json: { messages: [], drafts, nextPlaylistPage: start + count < 195 ? String(start + count) : undefined } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Configurações", exact: true }).first().click();
-  await page.getByRole("navigation", { name: "Categorias das configurações" })
-    .getByRole("button", { name: "Catálogo e acervo" }).click();
-  await page.getByText("Painel administrativo do catálogo", { exact: true }).click();
+  await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
   await page.getByText("Importar links em lote", { exact: true }).click();

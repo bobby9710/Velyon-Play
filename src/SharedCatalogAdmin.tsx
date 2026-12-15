@@ -49,7 +49,7 @@ async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<Sha
   return parseSharedCatalog(data);
 }
 
-export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { standalone?: boolean; onUpdate: (catalog: SharedCatalog) => void }) {
+export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: SharedCatalog) => void }) {
   const [key, setKey] = useState("");
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const [selected, select] = useState("");
@@ -255,7 +255,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
     setDraft(previous => ({ ...previous, [name]: value }));
   }
 
-  return <details className="catalog-editor studio" open={standalone || undefined}>
+  return <details className="catalog-editor studio" open>
     <summary data-focusable>Painel administrativo do catálogo</summary>
     {!catalog ? <form onSubmit={event => { event.preventDefault(); void refresh(); }}>
       <label>Chave de administração<input data-focusable type="password" autoComplete="off" required
@@ -268,8 +268,8 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
         <div><strong>{stats.series}</strong>Séries e animes</div>
         <div><strong>{stats.kids}</strong>Aprovados no Kids</div>
       </div>
-      {standalone && <PlaybackDiagnostics adminKey={key.trim()}/>}
-      {standalone && <details className="catalog-editor">
+      <PlaybackDiagnostics adminKey={key.trim()}/>
+      <details className="catalog-editor">
         <summary data-focusable>Prateleiras da página inicial</summary>
         <fieldset disabled={busy}>
           <legend>Exibir na página inicial</legend>
@@ -280,7 +280,7 @@ export default function SharedCatalogAdmin({ standalone = false, onUpdate }: { s
           </label>)}
           <button data-focusable disabled={!shelfDraft} onClick={() => void saveShelves()}>Salvar prateleiras</button>
         </fieldset>
-      </details>}
+      </details>
       <p>Catálogo compartilhado · Revisão {catalog.revision}</p>
       <div className="catalog-editor-actions">
         <button data-focusable disabled={busy} onClick={() => {

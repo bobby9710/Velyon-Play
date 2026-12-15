@@ -1,5 +1,5 @@
 import AndroidUpdateSettings from "./AndroidUpdateSettings";
-import { Database, Play, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { Database, Play, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import PlaybackDiagnostics from "./PlaybackDiagnostics";
 import ProfileSettings from "./ProfileSettings";
@@ -8,7 +8,7 @@ import { spotlightIntervals, type SpotlightSettings } from "./spotlightSettings"
 
 const sections = [
   { id: "playback", title: "Reprodução e início", icon: Play },
-  { id: "profiles", title: "Perfis", icon: Users },
+  { id: "account", title: "Conta e dados", icon: UserRound },
   { id: "kids", title: "Velyon Kids", icon: ShieldCheck },
   { id: "catalog", title: "Catálogo e acervo", icon: Database },
   { id: "diagnostics", title: "Diagnóstico", icon: Stethoscope },
@@ -24,12 +24,11 @@ type Props = {
   spotlight: SpotlightSettings;
   onSpotlight: (settings: SpotlightSettings) => void;
   onKidsCreated: () => void;
-  onManageProfiles: () => void;
   catalog: ReactNode;
 };
 
 export default function SettingsScreen({
-  section, onSection, autoAdvance, onAutoAdvance, spotlight, onSpotlight, onKidsCreated, onManageProfiles, catalog,
+  section, onSection, autoAdvance, onAutoAdvance, spotlight, onSpotlight, onKidsCreated, catalog,
 }: Props) {
   return <div className="settings-layout">
     <nav className="settings-nav" aria-label="Categorias das configurações">
@@ -75,14 +74,7 @@ export default function SettingsScreen({
               </label>
             </div>
           </>}
-          {id === "profiles" && <>
-            <div className="settings-card">
-              <h3>Nomes e avatares</h3>
-              <p>Personalize os perfis deste dispositivo.</p>
-              <button className="secondary" data-focusable onClick={onManageProfiles}>Gerenciar perfis</button>
-            </div>
-            <ProfileSettings/>
-          </>}
+          {id === "account" && <ProfileSettings/>}
           {id === "kids" && <KidsSettings onKidsCreated={onKidsCreated}/>}
           {id === "catalog" && catalog}
           {id === "diagnostics" && <>

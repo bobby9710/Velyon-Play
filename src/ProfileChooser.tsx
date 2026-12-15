@@ -11,16 +11,15 @@ import { initTV, remoteKey, tvPlatform } from "./tvPlatform";
 const icon = import.meta.env.BASE_URL + "favicon.svg";
 
 type Props = {
-  initiallyManaging: boolean;
   setup?: boolean;
   onSetupComplete?: () => void;
   onResume?: () => void;
   onSelect: (id: string) => void;
 };
 
-export default function ProfileChooser({ initiallyManaging, setup, onSetupComplete, onResume, onSelect }: Props) {
+export default function ProfileChooser({ setup, onSetupComplete, onResume, onSelect }: Props) {
   const [entries, setEntries] = useState(profiles);
-  const [managing, setManaging] = useState(initiallyManaging);
+  const [managing, setManaging] = useState(false);
   const [editing, setEditing] = useState<Profile | "new" | undefined>(() => setup ? entries[0] : undefined);
   const [name, setName] = useState(() => setup && entries[0].name !== "Principal" ? entries[0].name : "");
   const [avatar, setAvatar] = useState<Avatar>("violeta");

@@ -515,8 +515,7 @@ test("lembra a preferência de sequência, pula abertura e recomenda outra séri
 
 test("valida e exporta edições mantendo os outros itens", async ({page}) => {
   await page.goto("/");
-  await nav(page,"Configurações").click();
-  await settingsCategory(page, "Catálogo e acervo").click();
+  await nav(page,"Admin").click();
   await page.getByText("Editor de catálogo",{exact:true}).click();
   await page.getByRole("button",{name:"Abrir catálogo"}).click();
   await page.getByLabel("Título",{exact:true}).fill("");
@@ -532,8 +531,7 @@ test("valida e exporta edições mantendo os outros itens", async ({page}) => {
 
 test("cadastra curta e episódio e impede temporada com episódio duplicado", async ({page}) => {
   await page.goto("/");
-  await nav(page,"Configurações").click();
-  await settingsCategory(page, "Catálogo e acervo").click();
+  await nav(page,"Admin").click();
   await page.getByText("Editor de catálogo",{exact:true}).click();
   await page.getByRole("button",{name:"Abrir catálogo"}).click();
   const editor = page.locator(".catalog-editor").filter({has:page.getByText("Editor de catálogo",{exact:true})});
@@ -569,21 +567,19 @@ test("cadastra curta e episódio e impede temporada com episódio duplicado", as
 test("confere uma revisão na navegação, aplica e restaura o catálogo", async ({page}) => {
   await page.goto("/");
   const editor = page.locator(".catalog-editor").filter({has:page.getByText("Editor de catálogo",{exact:true})});
-  await nav(page,"Configurações").click();
-  await settingsCategory(page, "Catálogo e acervo").click();
+  await nav(page,"Admin").click();
   await editor.getByText("Editor de catálogo",{exact:true}).click();
   await editor.getByRole("button",{name:"Abrir catálogo"}).click();
   await editor.getByLabel("Título",{exact:true}).fill("Revisão de catálogo");
   await editor.getByRole("button",{name:"Preparar prévia"}).click();
   await editor.getByRole("button",{name:"Ver catálogo na aba Filmes"}).click();
   await expect(card(page,"Revisão de catálogo")).toBeVisible();
-  await nav(page,"Configurações").click();
+  await nav(page,"Admin").click();
   await editor.getByRole("button",{name:"Aplicar neste dispositivo"}).click();
   await page.reload();
   await nav(page,"Filmes").click();
   await expect(card(page,"Revisão de catálogo")).toBeVisible();
-  await nav(page,"Configurações").click();
-  await settingsCategory(page, "Catálogo e acervo").click();
+  await nav(page,"Admin").click();
   await editor.getByText("Editor de catálogo",{exact:true}).click();
   await editor.getByRole("button",{name:"Restaurar catálogo anterior"}).click();
   await nav(page,"Pesquisar").click();
@@ -598,18 +594,15 @@ test("mantém favoritos separados e preserva o perfil principal", async ({ page 
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("velyon-favorites", JSON.stringify(["longa-teste"])));
   await page.reload();
-  await nav(page, "Configurações").click();
-  await settingsCategory(page, "Perfis").click();
-  await page.getByText("Perfis neste dispositivo", {exact:true}).click();
-  await page.getByLabel("Nome do novo perfil").fill("Sala");
-  await page.getByRole("button", {name:"Criar perfil",exact:true}).click();
+  await page.getByRole("button", {name:"Trocar perfil", exact:true}).click();
+  await page.getByRole("button", {name:"Adicionar perfil"}).click();
+  await page.getByLabel("Nome do perfil").fill("Sala");
+  await page.getByRole("button", {name:"Salvar perfil"}).click();
+  await page.getByRole("button", {name:"Usar perfil Sala"}).click();
   await nav(page, "Favoritos").click();
   await expect(card(page, "Aventura de Teste")).toHaveCount(0);
-  await nav(page, "Configurações").click();
-  await settingsCategory(page, "Perfis").click();
-  await page.getByText("Perfis neste dispositivo", {exact:true}).click();
-  await expect(page.getByRole("combobox",{name:"Perfil ativo",exact:true}).locator("option:checked")).toHaveText("Sala");
-  await page.getByRole("combobox",{name:"Perfil ativo",exact:true}).selectOption("default");
+  await page.getByRole("button", {name:"Trocar perfil", exact:true}).click();
+  await page.getByRole("button", {name:"Usar perfil Principal"}).click();
   await nav(page, "Favoritos").click();
   await expect(card(page, "Aventura de Teste")).toBeVisible();
 });
@@ -622,7 +615,7 @@ test("transfere favoritos e retomada para outro aparelho pelo arquivo de perfil"
   });
   await page.goto("/");
   await nav(page,"Configurações").click();
-  await settingsCategory(page, "Perfis").click();
+  await settingsCategory(page, "Conta e dados").click();
   await page.getByText("Backup do perfil ativo",{exact:true}).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button",{name:"Exportar perfil ativo"}).click();
@@ -633,7 +626,7 @@ test("transfere favoritos e retomada para outro aparelho pelo arquivo de perfil"
     await other.route("**/catalog.json",route=>route.fulfill({json:{version:1,items:directFixtures}}));
     await other.goto("/");
     await nav(other,"Configurações").click();
-    await settingsCategory(other, "Perfis").click();
+    await settingsCategory(other, "Conta e dados").click();
     await other.getByText("Backup do perfil ativo",{exact:true}).click();
     other.once("dialog",confirm=>confirm.accept());
     await other.getByLabel("Importar dados para o perfil ativo").setInputFiles({
@@ -818,7 +811,10 @@ test("configurações separam opções e guardam a velocidade do carrossel", asy
   await page.getByLabel("Rotação dos destaques").selectOption("on");
   await page.getByLabel("Tempo por destaque").selectOption("5");
   await settingsCategory(page, "Catálogo e acervo").click();
-  await expect(page.getByText("Painel administrativo do catálogo", { exact: true })).toBeVisible();
+  await expect(page.getByText("Acervo e fontes", { exact:true })).toBeVisible();
+  await expect(settingsCategory(page, "Perfis")).toHaveCount(0);
+  await expect(page.getByText("Painel administrativo do catálogo", { exact:true })).toHaveCount(0);
+  await expect(page.getByText("Editor de catálogo", { exact:true })).toHaveCount(0);
   await expect(page.getByLabel("Rotação dos destaques")).toBeHidden();
 
   await page.reload();

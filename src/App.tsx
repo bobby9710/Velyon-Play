@@ -148,7 +148,7 @@ function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; preloa
   if((props.item.youtubeId || props.item.spallaLiveId) && !sourcesFor(props.item).length) return <EmbeddedPlayer {...props}/>;
   return samsungAvailable() ? <SamsungPlayer {...props}/> : <Player {...props}/>;
 }
-export default function App({ onProfiles }: { onProfiles: (manage?: boolean) => void }){
+export default function App({ onProfiles }: { onProfiles: () => void }){
 const [profile] = useState(activeProfile);
 const kids = profile.kids === true;
 useEffect(() => {
@@ -542,7 +542,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </section>}{page==="Pesquisar"&&<div className="channel-filters"><input aria-label="Pesquisar no catálogo" data-focusable autoFocus placeholder={kids ? "Buscar no Kids..." : "Buscar filmes, séries e canais..."} value={query} onChange={e=>setQuery(e.target.value)}/><select data-focusable aria-label="Tipo de conteúdo" value={searchKind} onChange={e=>{setSearchKind(e.target.value);setContentLimit(48)}}>
   {Object.entries({Todos:"Todos", Filme:"Filmes", Série:"Séries", Anime:"Animes", ...(!kids && {Canal:"Canais ao vivo"})}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
 </select><span role="status">{visibleMatching.length} resultados</span></div>}{kids&&page==="Sair do Kids"?<KidsExit/>:page==="Configurações"&&!kids?<Suspense fallback={<p className="empty" role="status">Carregando configurações…</p>}><SettingsScreen section={settingsSection} onSection={setSettingsSection}
-  onManageProfiles={() => onProfiles(true)} autoAdvance={autoAdvance} onAutoAdvance={toggleAutoAdvance} spotlight={spotlightSettings} onSpotlight={updateSpotlight}
+  autoAdvance={autoAdvance} onAutoAdvance={toggleAutoAdvance} spotlight={spotlightSettings} onSpotlight={updateSpotlight}
   onKidsCreated={() => setKidsProfile(profiles().find(profile => profile.kids === true))}
   catalog={<>
     <div className="settings-card">
@@ -558,14 +558,11 @@ return <div className={kids ? "app kids-mode" : "app"}>
         <button data-focusable className="secondary" onClick={() => void drive.refresh(true)}>Atualizar acervo</button>
       </>}
     </div>
-    <div className="settings-context"><h3>Publicação</h3><p>Gerencie os títulos compartilhados com outros usuários.</p></div>
-    <SharedCatalogAdmin onUpdate={updateSharedCatalog}/>
-    <div className="settings-context"><h3>Edição local</h3><p>Prepare e aplique revisões do catálogo neste dispositivo.</p></div>
-    <CatalogEditor draft={editorDraft} setDraft={setEditorDraft} active={revisions.active} previous={revisions.previous}
-      previewing={draftPreview !== null} onPreview={setDraftPreview} onApply={applyRevision} onOpenPreview={() => setPage("Filmes")}/>
   </>}/></Suspense>
 :page==="Admin"&&!kids?<Suspense fallback={<p role="status">Abrindo painel…</p>}>
-  <SharedCatalogAdmin standalone onUpdate={updateSharedCatalog}/>
+  <SharedCatalogAdmin onUpdate={updateSharedCatalog}/>
+    <CatalogEditor draft={editorDraft} setDraft={setEditorDraft} active={revisions.active} previous={revisions.previous}
+      previewing={draftPreview !== null} onPreview={setDraftPreview} onApply={applyRevision} onOpenPreview={() => setPage("Filmes")}/>
 </Suspense>:matching.length?<>{cards(page==="TV ao Vivo"?matching.slice(0,channelLimit):visibleMatching.slice(0,contentLimit))}{page==="TV ao Vivo"&&matching.length>channelLimit&&<button data-focusable className="secondary" onClick={()=>setChannelLimit(n=>n+48)}>Carregar mais canais</button>}{page!=="TV ao Vivo"&&visibleMatching.length>contentLimit&&<button data-focusable className="secondary" onClick={()=>setContentLimit(n=>n+48)}>Carregar mais títulos</button>}</>:<p className="empty">{page==="Doramas"?"Nenhum dorama encontrado. Esta coleção reúne séries do gênero Dorama.":page==="Música"?"Nenhum clipe ou musical encontrado para esta seleção.":page==="Animes"?"Nenhum anime sob demanda disponível para este filtro.":page==="TV ao Vivo"?"Nenhum canal disponível nesta lista.":"Nenhum título disponível nesta seção."}</p>}</section>}
 {!kids && (page === "Rádio" || radioMounted) &&
   <Suspense fallback={page === "Rádio" ? <p role="status">Carregando rádios…</p> : null}>

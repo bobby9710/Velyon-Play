@@ -6,7 +6,7 @@ import ProfileAvatar from "./ProfileAvatar";
 import ProfileChooser from "./ProfileChooser";
 import { activeProfile, clearProfileArrival, pendingProfileArrival, needsMainProfileSetup, rememberProfileChoice, shouldChooseProfile, switchProfile } from "./profiles";
 
-type Screen = "catalog" | "choose" | "manage" | "setup" | "entry";
+type Screen = "catalog" | "choose" | "setup" | "entry";
 
 export default function Velyon() {
   const [screen, setScreen] = useState<Screen>(() => {
@@ -39,10 +39,10 @@ export default function Velyon() {
   }
 
   if (screen === "catalog") return <>
-    <App onProfiles={manage => {
+    <App onProfiles={() => {
       setArriving(false);
       setLeaving(true);
-      setScreen(manage ? "manage" : "choose");
+      setScreen("choose");
     }}/>
     {arriving && !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
       <div className="profile-arrival" aria-hidden="true" onAnimationEnd={event => {
@@ -60,7 +60,7 @@ export default function Velyon() {
         <ProfileAvatar profile={activeProfile()}/>
         <strong>{activeProfile().name}</strong>
       </div>}
-    <ProfileChooser initiallyManaging={screen === "manage"}
+    <ProfileChooser
     setup={screen === "setup"} onSetupComplete={() => setScreen("entry")}
     onResume={screen === "entry" || screen === "setup" ? undefined : resume}
     onSelect={id => {
