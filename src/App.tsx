@@ -26,7 +26,8 @@ import {catalogTitle, isCompleteTitle} from "./vodCatalog";
 import VideoTools from "./VideoTools";
 import DrivePlayer from "./DrivePlayer";
 import { useDriveCatalog } from "./driveCatalog";
-import MusicExplore from "./MusicExplore";
+import MusicPage from "./music/MusicPage";
+import {MiniPlayer} from "./music/MiniPlayer";
 import EmbeddedPlayer, { isYouTubeReady, youtubePosition } from "./EmbeddedPlayer";
 import HomeSpotlight from "./HomeSpotlight";
 import ProfileAvatar from "./ProfileAvatar";
@@ -236,7 +237,7 @@ function openDetail(item: Item) {
 }
 const [radioMounted, setRadioMounted] = useState(false);
 const [musicMinimized, setMusicMinimized] = useState(false);
-const [musicPaused, setMusicPaused] = useState(true);
+
 const musicDock = useRef<HTMLDivElement>(null);
 const musicPlaying = !!playing && !kids && isMusic(playing);
 const miniPlayer = musicPlaying && musicMinimized;
@@ -521,16 +522,11 @@ return <div className={kids ? "app kids-mode" : "app"}>
     refresh={() => refreshProgress(n => n + 1)}/>
   {(loadingShared || loadingCatalog) && <LoadingPosters/>}
   {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/>}
-</>:page==="Rádio"&&!kids?null:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
+</>:page==="Rádio"&&!kids?null:page==="Música"&&!kids?<MusicPage items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
   <button data-focusable aria-pressed={scheduleView} onClick={() => setScheduleView(true)}><Layers size={18}/> Programação</button>
 </div>}
-{page === "Música" && !kids && <MusicExplore play={startMusicMix}/>}
-{page === "Música" && !kids && matching.length > 0 &&
-  <button className="primary music-shuffle" data-focusable onClick={() => startMusicMix(shuffleMusicQueue(matching))}>
-    <Shuffle size={18}/> Tocar mix aleatório · {matching.length} {matching.length === 1 ? "vídeo" : "vídeos"}
-  </button>}
 {entertainment&&<div className="channel-filters"><input data-focusable aria-label="Buscar conteúdo" placeholder="Buscar título..." value={query} onChange={e=>setQuery(e.target.value)}/>{page==="Filmes" && <button data-focusable className="secondary" aria-pressed={shortOnly} onClick={()=>{setShortOnly(!shortOnly);setContentLimit(48)}}>Até 10 minutos</button>}<select data-focusable aria-label="Gênero" value={genreFilter} onChange={e=>setGenreFilter(e.target.value)}>{genres.map(g=><option key={g}>{g}</option>)}</select><select data-focusable aria-label="Ano de lançamento" value={yearFilter} onChange={e=>setYearFilter(e.target.value)}><option>Todos</option>{years.map(y=><option key={y}>{y}</option>)}</select><select data-focusable aria-label="Ordenação" value={sortOrder} onChange={e=>setSortOrder(e.target.value)}><option value="default">Destaques</option><option value="az">A–Z</option><option value="za">Z–A</option></select><span>{visibleMatching.length} títulos</span></div>}{page==="TV ao Vivo"&&<GuideSettings url={guideUrl} setUrl={setGuideUrl} status={guideStatus}/>}{page==="TV ao Vivo"&&<div className="channel-filters"><input data-focusable aria-label="Buscar canal" placeholder="Buscar canal..." value={query} onChange={e=>setQuery(e.target.value)}/><select data-focusable aria-label="Lista de canais" value={channelScope} onChange={event=>{
   setChannelScope(event.target.value as ChannelScope);setChannelGenre("Todos");
 }}><option value="tested">Canais testados</option><option value="rs">Rio Grande do Sul</option><option value="open">Canais Abertos</option><option value="full">Brasil Full</option><option value="all">Todas as fontes</option></select>
@@ -560,7 +556,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
   <SharedCatalogAdmin driveItems={driveItems} refreshDrive={drive.refresh} onUpdate={updateSharedCatalog}/>
     <CatalogEditor draft={editorDraft} setDraft={setEditorDraft} active={revisions.active} previous={revisions.previous}
       previewing={draftPreview !== null} onPreview={setDraftPreview} onApply={applyRevision} onOpenPreview={() => setPage("Filmes")}/>
-</Suspense>:matching.length?<>{cards(page==="TV ao Vivo"?matching.slice(0,channelLimit):visibleMatching.slice(0,contentLimit))}{page==="TV ao Vivo"&&matching.length>channelLimit&&<button data-focusable className="secondary" onClick={()=>setChannelLimit(n=>n+48)}>Carregar mais canais</button>}{page!=="TV ao Vivo"&&visibleMatching.length>contentLimit&&<button data-focusable className="secondary" onClick={()=>setContentLimit(n=>n+48)}>Carregar mais títulos</button>}</>:<p className="empty">{page==="Doramas"?"Nenhum dorama encontrado. Esta coleção reúne séries do gênero Dorama.":page==="Música"?"Nenhum clipe ou musical encontrado para esta seleção.":page==="Animes"?"Nenhum anime sob demanda disponível para este filtro.":page==="TV ao Vivo"?"Nenhum canal disponível nesta lista.":"Nenhum título disponível nesta seção."}</p>}</section>}
+</Suspense>:matching.length?<>{cards(page==="TV ao Vivo"?matching.slice(0,channelLimit):visibleMatching.slice(0,contentLimit))}{page==="TV ao Vivo"&&matching.length>channelLimit&&<button data-focusable className="secondary" onClick={()=>setChannelLimit(n=>n+48)}>Carregar mais canais</button>}{page!=="TV ao Vivo"&&visibleMatching.length>contentLimit&&<button data-focusable className="secondary" onClick={()=>setContentLimit(n=>n+48)}>Carregar mais títulos</button>}</>:<p className="empty">{page==="Doramas"?"Nenhum dorama encontrado. Esta coleção reúne séries do gênero Dorama.":page==="Animes"?"Nenhum anime sob demanda disponível para este filtro.":page==="TV ao Vivo"?"Nenhum canal disponível nesta lista.":"Nenhum título disponível nesta seção."}</p>}</section>}
 {!kids && (page === "Rádio" || radioMounted) &&
   <Suspense fallback={page === "Rádio" ? <p role="status">Carregando rádios…</p> : null}>
     <RadioScreen expanded={page === "Rádio"} onExpand={() => navigate("Rádio")}
@@ -579,24 +575,17 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </div>}{detail.seriesId && <EpisodeGuide item={detail} episodes={detailEpisodes} choose={openDetail} progressOf={progressOf}/>}
 {related.length>0 && <RelatedTitles items={related} genre={detail.genre} choose={openDetail}/>}
 </div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} className={miniPlayer ? "music-dock" : undefined}
-  onPlayCapture={() => setMusicPaused(false)} onPauseCapture={() => setMusicPaused(true)}
-  onEndedCapture={() => setMusicPaused(true)}>
+>
 {miniPlayer && <aside className="music-dock-toolbar" aria-label="Miniplayer de música">
-  <span title={playing.title}>{playing.title}</span>
+  <MiniPlayer key={playing.id} item={playing} media={()=>musicDock.current?.querySelector("video")} onClose={stopPlayback}/>
   <button className="music-dock-expand" data-focusable onClick={() => {
     setMusicMinimized(false);
     requestAnimationFrame(() => musicDock.current?.querySelector<HTMLButtonElement>("header button")?.focus());
   }}>Expandir</button>
   {(playing.youtubeId ? !!pip : document.pictureInPictureEnabled) &&
     <button data-focusable aria-label="Abrir janela flutuante" onClick={floatMusic}>PiP</button>}
-  {(!playing.youtubeId || !!sourcesFor(playing).length || !!playing.driveId) &&
-    <button data-focusable onClick={() => {
-      const media = musicDock.current?.querySelector("video");
-      if (media?.paused) void media.play().catch(() => {});
-      else media?.pause();
-    }}>{musicPaused ? "Tocar" : "Pausar"}</button>}
   {playbackNext && <button data-focusable onClick={() => void play(playbackNext)}>Próxima</button>}
-  <button data-focusable aria-label="Fechar miniplayer de música" onClick={stopPlayback}><X size={18}/></button>
+
 </aside>}
 <Playback kids={kids} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
   episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&

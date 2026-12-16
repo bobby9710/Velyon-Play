@@ -14,6 +14,7 @@ type YouTubePlayer = {
   getDuration(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
+  pauseVideo(): void;
   getVolume(): number;
   setVolume(volume: number): void;
   unMute(): void;
@@ -41,6 +42,7 @@ declare global {
 
 let youtubeApiPromise: Promise<YouTubeApi> | undefined;
 const embeddedYouTubePlayers = new Map<string, YouTubePlayer>();
+export const musicPlayerFor = (id:string) => embeddedYouTubePlayers.get(id);
 export function youtubePosition(id:string) {
   try { return Math.floor(embeddedYouTubePlayers.get(id)?.getCurrentTime() || 0); }
   catch { return 0; }

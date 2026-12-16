@@ -1166,8 +1166,7 @@ test("miniplayer de música mantém o mesmo vídeo ao navegar e expandir", async
   await page.route("**/catalog.json", route => route.fulfill({json:{version:1,items:[...directFixtures,song]}}));
   await page.goto("/");
   await nav(page,"Música").click();
-  await card(page,song.title).click();
-  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await page.getByRole("button",{name:"Tocar Música de Teste",exact:true}).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
   await media(page).evaluate(video => video.dataset.persisted = "yes");
   await player(page).getByRole("button",{name:"Minimizar música"}).click();
