@@ -81,6 +81,17 @@ test("Música aguarda seis prateleiras antes de abrir e reutiliza o cache",async
   await expect(page.getByRole("status",{name:"Carregando Música"})).toBeVisible();
   await expect.poll(()=>count).toBe(6);
   await expect(page.locator(".vm-library")).toBeHidden();
+  const sample=()=>page.locator(".vm-equalizer i").evaluateAll(nodes=>nodes.map(n=>{
+    const style=getComputedStyle(n);
+    return style.opacity+style.transform;
+  }).join("|"));
+  for(const reducedMotion of ["no-preference","reduce"]){
+    await page.emulateMedia({reducedMotion});
+    const first=await sample();
+    expect(first).toBeTruthy();
+    await expect.poll(sample,{timeout:1800}).not.toBe(first);
+    await expect(page.locator(".vm-intro")).toBeVisible();
+  }
   release();
   await expect(page.locator(".vm-hero__title")).toHaveText("Destaque");
   await expect(page.locator(".vm-intro")).toHaveCount(0);
@@ -90,6 +101,7 @@ test("Música aguarda seis prateleiras antes de abrir e reutiliza o cache",async
     await expect(page.getByRole("region",{name:label+" · YouTube"})).toBeVisible();
   await nav("Início");
   await nav("Música");
+  await expect(page.locator(".vm-hero__title")).toBeVisible({timeout:500});
   await expect(page.locator(".vm-hero__title")).toHaveText("Destaque");
   await expect(page.locator(".vm-intro")).toHaveCount(0);
   expect(count).toBe(6);

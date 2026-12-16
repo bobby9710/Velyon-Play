@@ -57,7 +57,7 @@ export default function ResumeShelf({ items, progressOf, play, refresh, fallback
   return <>
     {items.length > 0 && <BrowseShelf title="Continuar assistindo">
       <div className="media-grid resume-grid">
-        {items.map(item => {
+        {items.map((item,index) => {
           const seconds = progressOf(item.id);
           const duration = (item.durationMinutes ?? 0) * 60;
           const position = (item.seriesId ? "T" + item.season + " · E" + item.episode + " · " : "") +
@@ -65,7 +65,7 @@ export default function ResumeShelf({ items, progressOf, play, refresh, fallback
           return <article className="resume-entry" key={item.id}>
             <button data-focusable className="media-card resume-card" aria-label={"Continuar assistindo " + item.title}
               aria-description={position} onClick={() => play(item)}>
-              <img src={item.image} alt="" loading="lazy" onError={e => {
+              <img src={item.image} alt="" loading={index < 5 ? "eager" : "lazy"} onError={e => {
                 if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.src = fallback;
               }}/>
               <span className="card-copy">

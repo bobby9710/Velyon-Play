@@ -1,5 +1,5 @@
 import {updateMusic} from "./music/library";
-import { applyDriveEdits } from "./driveEdits";
+import { applyDriveEdits, parseDriveEdits } from "./driveEdits";
 import PlaybackLoader from "./PlaybackLoader";
 import { useProfileSync } from "./profileSync";
 import type { ReactNode } from "react";
@@ -239,6 +239,7 @@ function openDetail(item: Item) {
 const [radioMounted, setRadioMounted] = useState(false);
 const [musicMinimized, setMusicMinimized] = useState(false);
 
+const musicOpened = useRef(false);
 const musicDock = useRef<HTMLDivElement>(null);
 const musicPlaying = !!playing && !kids && isMusic(playing);
 const miniPlayer = musicPlaying && musicMinimized;
@@ -331,7 +332,24 @@ useEffect(() => {
   window.addEventListener("keydown", key, true);
   return () => window.removeEventListener("keydown", key, true);
 }, [playing, miniPlayer, detail, page, open, infoOpen, channelScope, channelGenre, query, sortOrder, items, fullIds]);
-const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuationGroups=new Set<string>();const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>{if(!i||i.kind==="Canal"||progressOf(i.id)<=0)return false;const group=i.seriesId?"series:"+i.seriesId:"item:"+i.id;if(continuationGroups.has(group))return false;continuationGroups.add(group);return true});const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");
+const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuationGroups=new Set<string>();const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>{if(!i||i.kind==="Canal"||progressOf(i.id)<=0)return false;const group=i.seriesId?"series:"+i.seriesId:"item:"+i.id;if(continuationGroups.has(group))return false;continuationGroups.add(group);return true});
+// Reuse only display edits for this profile's history. Playback still requires a live Drive item.
+const resumeKey = profileKey("velyon-resume-edits");
+const cachedEdits = useMemo(() => {
+  try { return parseDriveEdits(JSON.parse(sessionStorage.getItem(resumeKey) || "[]")); }
+  catch { return []; }
+}, [resumeKey]);
+useEffect(() => {
+  if (!sharedCatalog || !drive.items.length) return;
+  const keys = new Set(drive.items.filter(item => history.includes(item.id)).flatMap(item => [item.id,item.seriesId]));
+  const edits = (sharedCatalog.driveEdits ?? []).filter(edit => keys.has(edit.key));
+  try { sessionStorage.setItem(resumeKey, JSON.stringify(edits)); } catch {}
+}, [sharedCatalog,drive.items,history,resumeKey]);
+const resumeItems = !sharedCatalog && loadingShared
+  ? applyDriveEdits(continuing.filter(item => !item.id.startsWith("drive-") ||
+      cachedEdits.some(edit => edit.key === item.id || edit.key === item.seriesId)), cachedEdits)
+  : continuing;
+const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");
 const refreshSyncedProfile = useCallback(() => {
   setFavorites(saved(profileKey("velyon-favorites")));
   setHistory(saved(profileKey("velyon-history")));
@@ -519,11 +537,11 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </section>:kids&&page==="Musicais"?<section className="kids-home kids-musicals listing"><div className="kids-welcome"><span className="kids-symbol" aria-hidden="true"><Music size={38}/></span><div><h1>Musicais</h1><p>Canções e clipes aprovados para o Kids.</p></div></div>{kidsMusicMixQueue.length>0?<><div className="kids-mix-panel"><span className="kids-mix-art" aria-hidden="true"><Music size={42}/></span><div><span className="eyebrow">MIX ALEATÓRIO</span><h2>Mix musical</h2><p>{kidsMusicMixQueue.length} vídeos · {kidsMusicCollections.length} playlists</p><button data-focusable className="primary" disabled={browserYouTubeMix && !!kidsMixPlaybackQueue[0]?.youtubeId && kidsMixReadyId !== kidsMixPlaybackQueue[0].id} onClick={()=>startMusicMix(kidsMixPlaybackQueue)}><Shuffle size={18}/> {!browserYouTubeMix || kidsMixReadyId === kidsMixPlaybackQueue[0]?.id || !kidsMixPlaybackQueue[0]?.youtubeId ? "Embaralhar e reproduzir" : "Preparando o Mix..."}</button></div></div><h2>Playlists musicais</h2>{cards(kidsMusicCollections)}</>:<p className="empty">As playlists musicais aprovadas para o Kids aparecerão aqui. No painel de importação, classifique os vídeos como musicais e marque a aprovação para o Kids.</p>}</section>:page==="Início"?<>
   <HomeSpotlight favorites={favorites} onFavorite={toggle} items={highlights} settings={spotlightSettings}
     onRotation={enabled => updateSpotlight({ ...spotlightSettings, mode: enabled ? "on" : "off" })} suspended={!!(detail || playing || open)} onPlay={item => void play(item)} onDetails={openDetail}/>
-  <ResumeShelf items={continuing} progressOf={progressOf} play={play} fallback={iconUrl}
+  <ResumeShelf items={resumeItems} progressOf={progressOf} play={play} fallback={iconUrl}
     refresh={() => refreshProgress(n => n + 1)}/>
   {(loadingShared || loadingCatalog) && <LoadingPosters/>}
   {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/>}
-</>:page==="Rádio"&&!kids?null:page==="Música"&&!kids?<MusicPage items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
+</>:page==="Rádio"&&!kids?null:page==="Música"&&!kids?<MusicPage opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
   <button data-focusable aria-pressed={scheduleView} onClick={() => setScheduleView(true)}><Layers size={18}/> Programação</button>

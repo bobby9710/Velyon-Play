@@ -289,3 +289,30 @@ test("edita Solo Leveling do Drive sem duplicar ou trocar a fonte", async ({page
   await expect(anime).toHaveCount(1);
   await expect(anime).toContainText("Dublado PT-BR");
 });
+
+test("retomada preserva capa e título durante atualização do Drive",async({page})=>{
+  const item={id:"drive-file1",driveId:"file1",cloudDrive:true,kind:"Anime",seriesId:"cloud-series-Solo",
+    seriesTitle:"Solo",season:1,episode:1,title:"Online HD",genre:"Google Drive",image:"/raw.jpg",description:"Drive"};
+  const catalog={version:1,revision:1,items:[],driveEdits:[
+    {key:item.seriesId,title:"Solo",genre:"Anime",description:"Solo",audio:"",subtitles:false,image:"https://example.org/solo.jpg"},
+    {key:item.id,title:"Solo Leveling",season:1,episode:1}]};
+  await page.addInitScript(()=>{
+    localStorage.setItem("velyon-history",'["drive-file1"]');
+    localStorage.setItem("velyon-progress-drive-file1","30");
+  });
+  await page.route("https://example.org/solo.jpg",r=>r.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg"/>'}));
+  await page.route("**/api/drive/catalog*",r=>r.fulfill({json:{items:[item]}}));
+  let wait;
+  await page.route("**/api/catalog-shared",async r=>{await wait;await r.fulfill({json:catalog})});
+  await page.goto("/");
+  const card=page.locator(".resume-card");
+  await expect(card).toContainText("Solo Leveling");
+  let release;
+  wait=new Promise(resolve=>release=resolve);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expect(card).toContainText("Solo Leveling",{timeout:3500});
+  await expect(card.locator("img")).toHaveAttribute("src",catalog.driveEdits[0].image);
+  catalog.driveEdits[1].title="Novo título";
+  release();
+  await expect(card).toContainText("Novo título");
+});

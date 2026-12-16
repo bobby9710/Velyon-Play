@@ -17,11 +17,11 @@ function track(item:Item):Track {
     kind:/ao vivo|\blive\b/i.test(item.title)?"ao-vivo":/áudio|audio/i.test(item.title)||/\.(mp3|aac|m4a)(\?|$)/i.test(item.stream||"")?"audio":/musica(l|is)/i.test(item.genre)?"musical":"clipe"};
 }
 
-export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])=>void}) {
+export default function MusicPage({opened,items,play}:{opened:{current:boolean};items:Item[];play:(queue:Item[])=>void}) {
   const [genre,setGenre]=useState<Genre>("Em alta");
   const [query,setQuery]=useState("");
   const [scope,setScope]=useState<Scope>("youtube");
-  const [opening,setOpening]=useState(true);
+  const [opening,setOpening]=useState(()=>!opened.current);
   const [introDone,setIntroDone]=useState(false);
   const [artReady,setArtReady]=useState(false);
   const [notice,report]=useState("");
@@ -39,11 +39,12 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
   const rows=home?[sertanejo,pagode,funk,gospel]:[];
   const loading=[trending,fresh,...rows].some(row=>row.loading);
   useEffect(()=>{
+    if(!opening){opened.current=true;return}
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const intro=setTimeout(()=>setIntroDone(true),reduced?0:1150);
+    const intro=setTimeout(()=>setIntroDone(true),reduced?800:1150);
     const deadline=setTimeout(()=>setOpening(false),8500);
     return ()=>{clearTimeout(intro);clearTimeout(deadline)};
-  },[]);
+  },[opening,opened]);
   useEffect(()=>{
     if(!opening||!introDone||loading)return;
     if(!trending.tracks.length||artReady){setOpening(false);return}

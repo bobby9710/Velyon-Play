@@ -214,4 +214,12 @@
 .vm-equalizer i {width:5px;height:100%;background:linear-gradient(#59deff,#9962ff);border-radius:5px;animation:vm-beat .7s ease-in-out alternate infinite}
 @keyframes vm-beat {from{transform:scaleY(.16)}to{transform:scaleY(1)}}
 .vm-card__cover .vm-rank {position:absolute;top:8px;left:8px;z-index:1;padding:4px 10px;border-radius:8px;background:#120d29e8;color:white;font-size:1rem;font-weight:750;font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:reduce){.vm-intro * {animation:none!important}.vm-equalizer i:nth-child(odd){height:40%}}
+
+.velyon-intro.vm-intro img {animation:vm-pulse 1.4s ease-in-out infinite}
+@keyframes vm-pulse {0%,100%{transform:scale(.92)}50%{transform:scale(1.07)}}
+@media(prefers-reduced-motion:reduce){
+  .velyon-intro.vm-intro img,.velyon-intro.vm-intro span {animation:none}
+  .vm-equalizer i:nth-child(odd){height:40%}
+  .vm-equalizer i {animation-name:vm-light;animation-duration:1s}
+}
+@keyframes vm-light {from{opacity:.3}to{opacity:1}}
