@@ -16,3 +16,17 @@
 .vc-line {justify-content:space-between;flex-wrap:wrap}
 .vc-community article {margin-top:16px;padding-top:16px;border-top:1px solid #ffffff24}
 @media(max-width:620px){.vc-fields{grid-template-columns:1fr}}
+.vc-sources {display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.vc-community .vc-sources button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:#0e101b;border:1px solid #36394c;color:#f3f3fc;
+  border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;
+}
+.vc-sources svg {width:23px;height:23px;flex:none}
+.vc-community .vc-sources button:is(:hover,:focus-visible,[aria-pressed=true]) {background:#292044;border-color:#a483ff}
+@media(max-width:560px){
+  .vc-sources {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  .vc-community .vc-sources button {grid-column:span 2;width:100%;padding:8px 2px;gap:4px;font-size:12px}
+  .vc-community .vc-sources button:nth-child(-n+2) {grid-column:span 3}
+  .vc-sources svg {width:19px;height:19px}
+}

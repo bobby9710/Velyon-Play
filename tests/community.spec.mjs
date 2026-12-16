@@ -23,8 +23,17 @@ test("comunidade envia, revisa e publica sem expor a fila no catálogo",async({p
   await page.goto("/");
   const nav=name=>page.locator("#app-sidebar").getByRole("button",{name,exact:true}).click();
   await nav("Comunidade");
+  const sources=page.getByRole("group",{name:"Fontes e formatos aceitos"});
+  await expect(sources.getByRole("button")).toHaveCount(5);
+  await sources.getByText("Google Drive").click();
+  await expect(page.getByLabel("Link do vídeo",{exact:true})).toBeFocused();
+  await expect(page.locator("#vc-help")).toContainText("leitor");
+  const size=page.viewportSize();
+  await page.setViewportSize({width:360,height:760});
+  expect(await sources.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await page.setViewportSize(size);
   await page.getByLabel("Link do vídeo",{exact:true}).fill("https://example.org/Minha.serie.S02E03.mp4");
-  await page.getByText("Identificar conteúdo").click();
+  await expect(sources.getByText("MP4")).toHaveAttribute("aria-pressed","true");
   const panel=page.locator(".vc-community");
   await expect(panel.getByLabel("Temporada")).toHaveValue("2");
   await panel.getByRole("checkbox").check();

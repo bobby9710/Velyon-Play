@@ -1,3 +1,4 @@
+import CommunitySources from "./CommunitySources";
 import {useEffect,useState,useRef} from "react";
 import {CloudUpload,Link2,Sparkles} from "lucide-react";
 import {apiFetch} from "./apiBase";
@@ -87,10 +88,10 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
   return <div className="vc-community">
     {!admin&&<section className="vc-panel">
       <h2><CloudUpload/> Enviar conteúdo</h2>
-      <p>Cole o link de um vídeo do YouTube, de um arquivo do Google Drive acessível a qualquer pessoa com o link ou de um vídeo HTTPS em MP4, WebM ou M3U8.</p>
+      <CommunitySources url={url}/>
       <form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
         <fieldset disabled={busy}>
-          <label>Link do vídeo<input data-focusable required type="url" maxLength={2048} placeholder="https://…" value={url}
+          <label>Link do vídeo<input id="vc-link" aria-describedby="vc-help" data-focusable required type="url" maxLength={2048} placeholder="https://…" value={url}
             onChange={e=>{setUrl(e.target.value);reset()}}/></label>
           <label>Nome do arquivo ou da obra (opcional)<input data-focusable maxLength={250} placeholder="Ex. Minha série S01E03" value={hint}
             onChange={e=>{setHint(e.target.value);reset()}}/></label>
