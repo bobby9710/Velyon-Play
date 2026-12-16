@@ -46,3 +46,18 @@ test("biblioteca musical salva, filtra e remove no celular",async({page})=>{
   await library.getByLabel("Remover da biblioteca").click();
   await expect(library.getByText("Amanhecer",{exact:true})).toHaveCount(0);
 });
+
+for(const hd of [true,false]) test("banner musical "+(hd?"carrega HD":"descarta placeholder e recupera capa"),async({page})=>{
+  await page.route(/^https:/,r=>r.abort());
+  await page.route("**/api/music?*",r=>r.fulfill({json:{tracks:[{id:"abcdefghijk",title:"Teste",artist:"Banda"}]}}));
+  await page.route("**/vi/abcdefghijk/*.jpg",r=>{
+    const max=r.request().url().includes("maxres");
+    const [w,h]=max?(hd?[1280,720]:[120,90]):[640,480];
+    return r.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"/>'});
+  });
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByRole("button",{name:"Música",exact:true}).click();
+  const img=page.locator(".vm-hero__cover img");
+  await expect.poll(()=>img.evaluate(el=>el.naturalWidth)).toBe(hd?1280:640);
+  await expect(img).toHaveAttribute("src",hd?/maxresdefault.jpg$/:/sddefault.jpg$/);
+});
