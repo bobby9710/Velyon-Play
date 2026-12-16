@@ -1155,3 +1155,31 @@ test("miniplayer de música mantém o mesmo vídeo ao navegar e expandir", async
   await expect(dock).toHaveCount(0);
   await expect(media(page)).toHaveAttribute("data-persisted","yes");
 });
+
+test("rádio filtra sem interromper e mantém a categoria no miniplayer", async ({page}) => {
+  await playRadio(page);
+  const filters = page.getByRole("group", {name:"Filtrar estações"});
+  const list = page.locator(".radio-station");
+  await expect(list).toHaveCount(34);
+  await filters.getByText("Rio Grande do Sul").click();
+  await expect(list).toHaveCount(10);
+  await expect(list.filter({hasText:"Rádio Grenal"})).toHaveCount(1);
+  await filters.getByText("Gospel").click();
+  await expect(list).toHaveCount(2);
+  const player = page.getByLabel("Player de rádio");
+  await expect(player).toContainText("Rádio Pampa");
+  await expect(player.getByLabel("Pausar rádio")).toBeVisible();
+  await page.route("https://cast.mgtradio.net/**", route => route.abort());
+  await page.route("https://webradio.bsoundradio.com.br/**", route => route.abort());
+  await player.getByLabel("Próxima estação").click();
+  await expect(player).toContainText("MGT Gospel");
+  await page.setViewportSize({width:375,height:812});
+  await expect.poll(() => page.locator(".radio-layout").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({width:1280,height:720});
+  await openFilmCatalog(page);
+  const mini = page.getByLabel("Miniplayer de rádio");
+  await mini.getByLabel("Estação anterior").click();
+  await expect(mini).toContainText("Rádio Gospel Hits");
+  await mini.getByLabel("Próxima estação").click();
+  await expect(mini).toContainText("MGT Gospel");
+});

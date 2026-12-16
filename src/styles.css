@@ -456,3 +456,16 @@
 @media(max-width:760px) {
   .music-dock { right:12px; bottom:calc(66px + env(safe-area-inset-bottom)); width:min(290px,calc(100vw - 24px)); }
 }
+
+.radio-page .radio-filters { gap: 6px; }
+.radio-page .radio-filters button[aria-pressed] { margin: 0; }
+.radio-page .radio-controls { flex-wrap: wrap; }
+@media (min-width: 761px) and (min-height: 540px) {
+  .radio-page .radio-now-playing { position: sticky; top: 86px; }
+}
+@media (max-width: 760px) {
+  .radio-page .radio-now-playing { grid-row: 1; }
+  .radio-page .radio-filters { flex-wrap: nowrap; overflow-x: auto; padding: 5px; }
+  .radio-page .radio-filters button { flex: none; }
+  .radio-page .radio-station-genre { display: block; max-width: 32%; }
+}

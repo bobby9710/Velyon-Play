@@ -5,6 +5,8 @@ import { stations } from "./radioCatalog";
 
 type Station = typeof stations[number];
 
+const categories = ["Todas", "Rio Grande do Sul", ...new Set(stations.map(s => s.group))];
+
 export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: {
   expanded: boolean;
   onExpand: () => void;
@@ -13,6 +15,9 @@ export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: 
 }) {
   const player = useRef<HTMLAudioElement>(null);
   const [selected, setSelected] = useState<Station>(stations[0]);
+  const [category, setCategory] = useState("Todas");
+  const visibleStations = stations.filter(s => category === "Todas" ||
+    (category === "Rio Grande do Sul" ? s.city.endsWith("RS") : s.group === category));
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -84,8 +89,10 @@ export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: 
   }
 
   function skip(offset: number) {
-    const index = stations.findIndex(s => s.id === selected.id);
-    void listen(stations[(index + offset + stations.length) % stations.length]);
+    const index = visibleStations.findIndex(s => s.id === selected.id);
+    const count = visibleStations.length;
+    const next = index < 0 ? (offset > 0 ? 0 : count - 1) : (index + offset + count) % count;
+    void listen(visibleStations[next]);
   }
 
   const controls = <>
@@ -118,12 +125,16 @@ export default function RadioScreen({ expanded, onExpand, onStart, onDismiss }: 
     {expanded ? <section className="listing radio-page">
     <header className="radio-heading">
       <div><span className="eyebrow">ÁUDIO AO VIVO</span><h1>Rádio</h1>
-        <p>Estações reproduzidas diretamente no player do Velyon.</p></div>
+        <p>{stations.length} estações ao vivo no Velyon.</p></div>
       <Radio aria-hidden="true" size={34}/>
     </header>
+    <div className="channel-filters radio-filters" role="group" aria-label="Filtrar estações">
+      {categories.map(name => <button key={name} data-focusable aria-pressed={category === name}
+        onClick={() => setCategory(name)}>{name}</button>)}
+    </div>
     <div className="radio-layout">
       <div className="radio-stations" aria-label="Estações disponíveis">
-        {stations.map((station) => <button key={station.id} data-focusable
+        {visibleStations.map((station) => <button key={station.id} data-focusable
           className={selected?.id === station.id ? "radio-station selected" : "radio-station"}
           aria-pressed={selected?.id === station.id}
           onClick={() => { if (selected.id !== station.id || !playing) void listen(station); }}>
