@@ -254,13 +254,20 @@ async function floatMusic() {
       await video.requestPictureInPicture();
       return;
     }
-    if(!pip || !playing.youtubeId) return;
-    const win = await pip.requestWindow({width:480,height:270});
+    if(!playing.youtubeId) return;
+    const win = pip ? await pip.requestWindow({width:480,height:270})
+      : window.open("", "_blank", "popup,width=480,height=270");
+    if(!win) throw new Error("Popup bloqueado");
+    floating.current?.close();
     const frame = win.document.createElement("iframe");
+    win.document.title = "Velyon Play · Música";
     frame.title = playing.title;
-    frame.src = "https://www.youtube-nocookie.com/embed/" + playing.youtubeId +
-      "?playsinline=1&autoplay=1&hl=pt-BR&start=" + youtubePosition(playing.id);
-    frame.allow = "autoplay; encrypted-media; fullscreen";
+    // A real same-origin document supplies the Referer missing from about:blank PiP windows.
+    const url = new URL(import.meta.env.BASE_URL+"music-pip.html", document.baseURI);
+    url.searchParams.set("v",playing.youtubeId);
+    url.searchParams.set("start",String(youtubePosition(playing.id)));
+    frame.src = url.href;
+    frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
     frame.style.cssText = "border:0;width:100vw;height:100vh;display:block";
     win.document.body.style.cssText = "margin:0;background:black";
     win.document.body.append(frame);
@@ -601,7 +608,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
     setMusicMinimized(false);
     requestAnimationFrame(() => musicDock.current?.querySelector<HTMLButtonElement>("header button")?.focus());
   }}>Expandir</button>
-  {(playing.youtubeId ? !!pip : document.pictureInPictureEnabled) &&
+  {(playing.youtubeId ? (!!pip || /^https?:$/.test(location.protocol)) : document.pictureInPictureEnabled) &&
     <button data-focusable aria-label="Abrir janela flutuante" onClick={floatMusic}>PiP</button>}
   {playbackPrevious && <button data-focusable onClick={() => void play(playbackPrevious)}>Anterior</button>}
   {playbackNext && <button data-focusable onClick={() => void play(playbackNext)}>Próxima</button>}

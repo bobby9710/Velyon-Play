@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Velyon Play · Música</title>
+<style>body{margin:0;background:black;color:white}iframe{display:block;width:100vw;height:100vh;border:0}</style>
+<body>
+<script>
+  const params = new URLSearchParams(location.search);
+  const id = params.get("v");
+  if (id && /^[\w-]{11}$/.test(id)) {
+    const video = document.createElement("iframe");
+    const query = new URLSearchParams({
+      autoplay:"1", playsinline:"1", hl:"pt-BR", origin:location.origin,
+      start:String(Math.max(0, Math.floor(Number(params.get("start")) || 0)))
+    });
+    video.title = "YouTube · Velyon Play";
+    video.referrerPolicy = "strict-origin-when-cross-origin";
+    video.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+    video.src = "https://www.youtube-nocookie.com/embed/" + id + "?" + query;
+    document.body.append(video);
+  } else {
+    document.body.textContent = "Vídeo inválido.";
+  }
+</script>
+</body>
+</html>

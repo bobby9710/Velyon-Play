@@ -19,10 +19,16 @@ test("busca música, minimiza e transfere o clipe para PiP",async({page})=>{
   await page.getByText("Minimizar música").click();
   await page.locator("#app-sidebar").getByRole("button",{name:"Início",exact:true}).click();
   await expect(page.locator(".music-dock iframe")).toBeVisible();
-  await expect.poll(()=>page.evaluate(()=>!!window.documentPictureInPicture)).toBe(true);
+  const request=page.context().waitForEvent("request",r=>r.url().includes("youtube-nocookie.com/embed/abcdefghijk") && new URL(r.url()).searchParams.has("origin"));
+  await page.context().route("https://www.youtube-nocookie.com/**",r=>r.fulfill({body:"video"}));
   await page.getByLabel("Abrir janela flutuante").click();
-  await expect.poll(()=>page.evaluate(()=>window.documentPictureInPicture.window?.document.querySelector("iframe")?.src)).toContain("embed/abcdefghijk");
+  const embed=await request;
+  const origin=new URL(page.url()).origin;
+  expect(new URL(embed.url()).searchParams.get("origin")).toBe(origin);
+  expect(await embed.headerValue("referer")).toBe(origin+"/");
   await expect(page.locator(".music-dock")).toHaveCount(0);
+  await page.evaluate(()=>window.documentPictureInPicture?.window?.close());
+  for(const popup of page.context().pages()) if(popup!==page && !popup.isClosed()) await popup.close();
 });
 
 test("biblioteca musical salva, filtra e remove no celular",async({page})=>{
