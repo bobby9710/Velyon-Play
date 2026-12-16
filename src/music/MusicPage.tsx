@@ -21,6 +21,9 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
   const [genre,setGenre]=useState<Genre>("Em alta");
   const [query,setQuery]=useState("");
   const [scope,setScope]=useState<Scope>("youtube");
+  const [opening,setOpening]=useState(true);
+  const [introDone,setIntroDone]=useState(false);
+  const [artReady,setArtReady]=useState(false);
   const [notice,report]=useState("");
   const [,refresh]=useState(0);
   const top=useRef<HTMLInputElement>(null);
@@ -28,6 +31,25 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
   const searching=term.length>=2;
   const trending=useTrending(genre,searching?term:"",false,!searching||scope==="youtube");
   const fresh=useTrending(genre,"",true,!searching);
+  const home=!searching && genre==="Em alta";
+  const sertanejo=useTrending("Sertanejo","",false,home);
+  const pagode=useTrending("Pagode","",false,home);
+  const funk=useTrending("Funk","",false,home);
+  const gospel=useTrending("Gospel","",false,home);
+  const rows=home?[sertanejo,pagode,funk,gospel]:[];
+  const loading=[trending,fresh,...rows].some(row=>row.loading);
+  useEffect(()=>{
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const intro=setTimeout(()=>setIntroDone(true),reduced?0:1150);
+    const deadline=setTimeout(()=>setOpening(false),8500);
+    return ()=>{clearTimeout(intro);clearTimeout(deadline)};
+  },[]);
+  useEffect(()=>{
+    if(!opening||!introDone||loading)return;
+    if(!trending.tracks.length||artReady){setOpening(false);return}
+    const timer=setTimeout(()=>setOpening(false),1300);
+    return ()=>clearTimeout(timer);
+  },[introDone,loading,artReady,opening,trending.tracks.length]);
   useEffect(()=>{
     function update(e:Event){refresh(n=>n+1);report((e as CustomEvent).detail||"")}
     function keys(e:KeyboardEvent){
@@ -66,7 +88,14 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
   });
   const local=[...saved,...catalog.filter(t=>!isFavorite(t))];
   const mix=local.map(t=>t.item);
-  return <section className="vm-music" aria-label="Explorar no YouTube">
+  const labels=[home?"Top 50 Brasil":genre,home?"Lançamentos nacionais":"Novidades","Sertanejo","Pagode","Funk","Gospel"];
+  return <>
+    {opening&&<div className="velyon-intro vm-intro" role="status" aria-label="Carregando Música">
+      <img src={import.meta.env.BASE_URL+"favicon.svg"} width="112" height="112" alt=""/>
+      <span>Velyon <b>Play</b></span>
+      <div className="vm-equalizer" aria-hidden="true">{[0,1,2,3,4,5,6].map(i=><i key={i} style={{animationDelay:-i*.17+"s"}}/>)}</div>
+    </div>}
+    <section style={opening?{visibility:"hidden"}:undefined} aria-hidden={opening} className="vm-music" aria-label="Explorar no YouTube">
     <header className="vm-music__head">
       <h1>Música</h1>
       <div className="vm-search">
@@ -82,16 +111,20 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
     {searching?<SearchResults query={term} scope={scope} onScope={setScope}
       youtube={{...trending,tracks:results}} library={local} {...actions(scope==="youtube"?results:local.filter(t=>(t.title+" "+t.artist).toLowerCase().includes(term.toLowerCase())))}/>:
       <>
-        {(trending.loading||fresh.loading)&&<div className="vm-fetching" role="status">
+        {loading&&<div className="vm-fetching" role="status">
           {trending.loading?"Buscando músicas no YouTube…":"Atualizando lançamentos…"}
         </div>}
-        {[trending,fresh].map((row,i)=>row.error&&<p key={i} className="vm-muted">
-          {i?"Lançamentos":"Destaques"} · {row.error} <button data-focusable className="vm-btn" onClick={row.retry}>Tentar novamente</button>
+        {[trending,fresh,...rows].map((row,i)=>row.error&&<p key={i} className="vm-muted">
+          {labels[i]} · {row.error} <button data-focusable className="vm-btn" onClick={row.retry}>Tentar novamente</button>
         </p>)}
-        {results[0]&&<Hero track={results[0]} {...actions(results)}/>}
-        <TrackShelf title={(genre==="Em alta"?"Em alta no Brasil":genre)+" · YouTube"} tracks={results.slice(1)}
+        {results[0]&&<Hero onReady={()=>setArtReady(true)} track={results[0]} {...actions(results)}/>}
+        <TrackShelf title={labels[0]+" · YouTube"} ranked={home} tracks={home?results.slice(0,50):results.slice(1)}
           {...actions(results)}/>
-        <TrackShelf title={(genre==="Em alta"?"Novos lançamentos":"Novidades em "+genre)+" · YouTube"}
+        {rows.map((row,i)=>{
+          const list=row.tracks.map(track);
+          return <TrackShelf key={labels[i+2]} title={labels[i+2]+" · YouTube"} tracks={list} {...actions(list)}/>;
+        })}
+        <TrackShelf title={(home?"Lançamentos nacionais":"Novidades em "+genre)+" · YouTube"}
           tracks={releases} {...actions(releases)}/>
         <TrackShelf title="Tocadas recentemente" tracks={recent.slice(0,12)} {...actions(recent)}/>
         <TrackShelf title="Mais ouvidas por você" tracks={popular} {...actions(popular)}/>
@@ -99,5 +132,5 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
         {mix.length>0&&<button data-focusable className="vm-btn vm-mix" onClick={()=>play(shuffleMusicQueue(mix))}>Tocar mix aleatório · {mix.length}</button>}
         <LibrarySection items={saved} onExplore={()=>{top.current?.focus();top.current?.scrollIntoView()}} {...actions(saved)}/>
       </>}
-  </section>
+  </section></>;
 }

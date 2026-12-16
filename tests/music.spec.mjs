@@ -10,12 +10,12 @@ test("busca música, minimiza e transfere o clipe para PiP",async({page})=>{
   await page.goto("/");
   await page.locator("#app-sidebar").getByRole("button",{name:"Música",exact:true}).click();
   const panel=page.getByRole("region",{name:"Explorar no YouTube"});
-  await expect(panel.getByText("Em destaque")).toBeVisible();
+  await expect(panel.locator(".vm-hero__title")).toBeVisible();
   await panel.getByRole("tab",{name:"Rock",exact:true}).click();
   await expect(panel.getByText("Rock músicas Brasil")).toBeVisible();
   await panel.getByRole("searchbox").fill("Cantor");
   await panel.getByRole("button",{name:"Tocar Cantor",exact:true}).click();
-  expect(queries).toEqual(["","Rock músicas Brasil","Cantor"]);
+  expect(queries).toEqual(expect.arrayContaining(["","Rock músicas Brasil","Cantor","Pagode músicas Brasil","Gospel músicas Brasil","Funk músicas Brasil","Sertanejo músicas Brasil"]));
   await page.getByText("Minimizar música").click();
   await page.locator("#app-sidebar").getByRole("button",{name:"Início",exact:true}).click();
   await expect(page.locator(".music-dock iframe")).toBeVisible();
@@ -62,7 +62,7 @@ for(const hd of [true,false]) test("banner musical "+(hd?"carrega HD":"descarta 
   await expect(img).toHaveAttribute("src",hd?/maxresdefault.jpg$/:/sddefault.jpg$/);
 });
 
-test("Música abre sem banner vazio e reutiliza os destaques ao voltar",async({page})=>{
+test("Música aguarda seis prateleiras antes de abrir e reutiliza o cache",async({page})=>{
   let count=0,release;
   const wait=new Promise(resolve=>{release=resolve});
   const requests=[];
@@ -70,21 +70,28 @@ test("Música abre sem banner vazio e reutiliza os destaques ao voltar",async({p
   await page.route(/^https:/,r=>r.abort());
   await page.route("**/api/music?*",async r=>{
     count++;
-    await wait;
-    await r.fulfill({json:{tracks:[{id:"abcdefghijk",title:"Destaque",artist:"Grupo"}]}});
+    const url=new URL(r.request().url());
+    if(url.searchParams.get("q")==="Gospel músicas Brasil")await wait;
+    const q=url.searchParams.get("q");
+    await r.fulfill({json:{tracks:Array.from({length:q?1:50},(_,i)=>({id:(q?"g":"t")+String(i).padStart(10,"0"),title:q||"Destaque",artist:"Grupo"}))}});
   });
   await page.goto("/");
   const nav=name=>page.locator("#app-sidebar").getByRole("button",{name,exact:true}).click();
   await nav("Música");
-  await expect(page.locator(".vm-fetching")).toBeVisible();
-  await expect(page.locator(".vm-hero,.vm-skeleton")).toHaveCount(0);
-  await expect(page.locator(".vm-library")).toBeVisible();
+  await expect(page.getByRole("status",{name:"Carregando Música"})).toBeVisible();
+  await expect.poll(()=>count).toBe(6);
+  await expect(page.locator(".vm-library")).toBeHidden();
   release();
   await expect(page.locator(".vm-hero__title")).toHaveText("Destaque");
-  await expect(page.locator(".vm-fetching")).toHaveCount(0);
+  await expect(page.locator(".vm-intro")).toHaveCount(0);
+  await expect(page.locator(".vm-rank")).toHaveCount(50);
+  await expect(page.locator(".vm-shelf h2").first()).toContainText("Top 50 Brasil");
+  for(const label of ["Sertanejo","Pagode","Funk","Gospel","Lançamentos nacionais"])
+    await expect(page.getByRole("region",{name:label+" · YouTube"})).toBeVisible();
   await nav("Início");
   await nav("Música");
   await expect(page.locator(".vm-hero__title")).toHaveText("Destaque");
-  expect(count).toBe(2);
+  await expect(page.locator(".vm-intro")).toHaveCount(0);
+  expect(count).toBe(6);
   expect(requests).toEqual([]);
 });

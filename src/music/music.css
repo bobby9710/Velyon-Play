@@ -208,3 +208,10 @@
 .vm-fetching::before {content:"";width:16px;height:16px;border:2px solid #51486d;border-top-color:#b59bff;border-radius:50%}
 @media(prefers-reduced-motion:no-preference){.vm-fetching::before{animation:vm-load .8s linear infinite}}
 @keyframes vm-load {to{transform:rotate(1turn)}}
+.velyon-intro.vm-intro {display:grid;animation:none;pointer-events:auto}
+.vm-intro::after {display:none}
+.vm-equalizer {display:flex;gap:5px;height:36px;align-items:center;margin-top:6px}
+.vm-equalizer i {width:5px;height:100%;background:linear-gradient(#59deff,#9962ff);border-radius:5px;animation:vm-beat .7s ease-in-out alternate infinite}
+@keyframes vm-beat {from{transform:scaleY(.16)}to{transform:scaleY(1)}}
+.vm-card__cover .vm-rank {position:absolute;top:8px;left:8px;z-index:1;padding:4px 10px;border-radius:8px;background:#120d29e8;color:white;font-size:1rem;font-weight:750;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.vm-intro * {animation:none!important}.vm-equalizer i:nth-child(odd){height:40%}}

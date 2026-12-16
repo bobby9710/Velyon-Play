@@ -7,6 +7,13 @@ type Cache = {_id:string; expires:Date; tracks:Track[]};
 let client:MongoClient | undefined;
 let ttl:Promise<string> | undefined;
 const pending = new Map<string,Promise<Track[]>>();
+const collections = new Map([
+  ["sertanejo músicas brasil","sertanejo brasileiro sofrência modão clipe oficial"],
+  ["pagode músicas brasil","pagode brasileiro samba roda de pagode oficial"],
+  ["funk músicas brasil","funk brasileiro baile funk brasil videoclipe oficial"],
+  ["gospel músicas brasil","gospel brasileiro louvor adoração música oficial"],
+  ["lançamento musical brasil","lançamento música brasileira clipe oficial Brasil"],
+]);
 const limits = new Map<string,number>();
 
 export async function lookup(q:string, key:string, request = fetch, fresh=false) {
@@ -37,7 +44,9 @@ export default async function handler(req:any,res:any) {
   const q = String(req.query.q ?? "").trim().replace(/\s+/g," ").toLowerCase();
   const fresh=req.query.fresh==="1" && !!q;
   if(q.length > 90 || (q && q.length < 2)) return res.status(400).end();
-  const id = createHash("sha256").update("BR:music:"+fresh+":"+q).digest("hex");
+  const collection = fresh === (q==="lançamento musical brasil") ? collections.get(q) : undefined;
+  const term=collection??q;
+  const id = createHash("sha256").update("BR:music:"+fresh+":"+term).digest("hex");
   try {
     const uri = process.env.VELYON_MONGODB_URI;
     const db = uri ? (client ??= new MongoClient(uri,{serverSelectionTimeoutMS:2200,maxPoolSize:3})).db("velyon_play") : null;
@@ -49,10 +58,23 @@ export default async function handler(req:any,res:any) {
     if(!job) {
       const now = Date.now();
       for(const [a,until] of limits) if(until<=now) limits.delete(a);
-      if(q && limits.has(account+fresh)) return res.status(429).json({error:"Aguarde um instante e tente novamente."});
-      if(q) limits.set(account+fresh,now+700);
-      job = lookup(q,key,fetch,fresh).then(async tracks=>{
-        const expires = new Date(Date.now()+(q?3600000:900000));
+      if(q && !collection && limits.has(account+fresh)) return res.status(429).json({error:"Aguarde um instante e tente novamente."});
+      if(q && !collection) limits.set(account+fresh,now+700);
+      job = lookup(term,key,fetch,fresh).then(async tracks=>{
+        if(collection){
+          const seen=new Set<string>();
+          const channels=new Map<string,number>();
+          tracks=tracks.filter(t=>{
+            const title=t.title.toLowerCase().replace(/\s+/g," ").trim();
+            if(seen.has(title)||/\b(reaction|react|tutorial|karaok[eê]|nightcore|slowed|sped up|shorts|reels|remix)\b/i.test(title))return false;
+            const n=channels.get(t.artist)??0;
+            if(n>=3)return false;
+            channels.set(t.artist,n+1);
+            seen.add(title);
+            return true;
+          }).slice(0,20);
+        }
+        const expires = new Date(Date.now()+(collection?8*3600000:q?3600000:900000));
         await cache?.replaceOne({_id:id},{tracks,expires},{upsert:true}).catch(()=>{});
         return tracks;
       }).finally(()=>pending.delete(id));

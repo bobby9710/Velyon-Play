@@ -21,12 +21,13 @@ export function HeartIcon({ filled, size = 18 }: { filled: boolean; size?: numbe
   );
 }
 
-export function TrackCard({ track, onPlay, isFavorite, onToggleFavorite }: CardActions & { track: Track }) {
+export function TrackCard({ track, rank, onPlay, isFavorite, onToggleFavorite }: CardActions & { track: Track; rank?:number }) {
   const fav = isFavorite(track);
 
   return (
     <article className="vm-card">
-      <button data-focusable className="vm-card__cover" onClick={() => onPlay(track)} aria-label={`Tocar ${track.title}`}>
+      <button data-focusable className="vm-card__cover" onClick={() => onPlay(track)} aria-label={`Tocar ${track.title}${rank?" · posição "+rank:""}`}>
+        {rank && <span className="vm-rank">{rank}</span>}
         <img src={track.thumbnail} alt="" loading="lazy" />
         <span className="vm-card__play" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
