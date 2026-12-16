@@ -26,7 +26,8 @@ import {catalogTitle, isCompleteTitle} from "./vodCatalog";
 import VideoTools from "./VideoTools";
 import DrivePlayer from "./DrivePlayer";
 import { useDriveCatalog } from "./driveCatalog";
-import EmbeddedPlayer, { isYouTubeReady } from "./EmbeddedPlayer";
+import MusicExplore from "./MusicExplore";
+import EmbeddedPlayer, { isYouTubeReady, youtubePosition } from "./EmbeddedPlayer";
 import HomeSpotlight from "./HomeSpotlight";
 import ProfileAvatar from "./ProfileAvatar";
 import { moveDirectionalFocus } from "./directionalFocus";
@@ -239,6 +240,32 @@ const [musicPaused, setMusicPaused] = useState(true);
 const musicDock = useRef<HTMLDivElement>(null);
 const musicPlaying = !!playing && !kids && isMusic(playing);
 const miniPlayer = musicPlaying && musicMinimized;
+const pip = (window as Window & {documentPictureInPicture?:{requestWindow:(options:{width:number;height:number})=>Promise<Window>}}).documentPictureInPicture;
+const floating = useRef<Window|null>(null);
+useEffect(()=>()=>floating.current?.close(),[]);
+async function floatMusic() {
+  if(!playing) return;
+  try {
+    const video = musicDock.current?.querySelector("video");
+    if(video) {
+      await video.requestPictureInPicture();
+      return;
+    }
+    if(!pip || !playing.youtubeId) return;
+    const win = await pip.requestWindow({width:480,height:270});
+    const frame = win.document.createElement("iframe");
+    frame.title = playing.title;
+    frame.src = "https://www.youtube-nocookie.com/embed/" + playing.youtubeId +
+      "?playsinline=1&autoplay=1&hl=pt-BR&start=" + youtubePosition(playing.id);
+    frame.allow = "autoplay; encrypted-media; fullscreen";
+    frame.style.cssText = "border:0;width:100vw;height:100vh;display:block";
+    win.document.body.style.cssText = "margin:0;background:black";
+    win.document.body.append(frame);
+    floating.current = win;
+    win.addEventListener("pagehide",()=>{if(floating.current===win) floating.current=null;},{once:true});
+    stopPlayback();
+  } catch { setDesktopStatus("Janela flutuante indisponível. Use o miniplayer no Velyon."); }
+}
 
 function stopPlayback() {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -311,6 +338,7 @@ const refreshSyncedProfile = useCallback(() => {
 useProfileSync(!!playing, !kids, refreshSyncedProfile);
 async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
 if (radioMounted) flushSync(() => setRadioMounted(false));
+floating.current?.close();
 const useMusicDock = !kids && isMusic(item) && !samsungAvailable();
 if (!useMusicDock) setMusicMinimized(false);
 const embeddedVod = !!item.youtubeId && !item.driveId && item.kind !== "Canal" && !sourcesFor(item).length;
@@ -498,6 +526,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
   <button data-focusable aria-pressed={scheduleView} onClick={() => setScheduleView(true)}><Layers size={18}/> Programação</button>
 </div>}
+{page === "Música" && !kids && <MusicExplore play={startMusicMix}/>}
 {page === "Música" && !kids && matching.length > 0 &&
   <button className="primary music-shuffle" data-focusable onClick={() => startMusicMix(shuffleMusicQueue(matching))}>
     <Shuffle size={18}/> Tocar mix aleatório · {matching.length} {matching.length === 1 ? "vídeo" : "vídeos"}
@@ -535,7 +564,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
 {!kids && (page === "Rádio" || radioMounted) &&
   <Suspense fallback={page === "Rádio" ? <p role="status">Carregando rádios…</p> : null}>
     <RadioScreen expanded={page === "Rádio"} onExpand={() => navigate("Rádio")}
-      onStart={() => { if (musicPlaying) stopPlayback(); setRadioMounted(true); }} onDismiss={() => setRadioMounted(false)}/>
+      onStart={() => { floating.current?.close(); if (musicPlaying) stopPlayback(); setRadioMounted(true); }} onDismiss={() => setRadioMounted(false)}/>
   </Suspense>}
 {desktopStatus&&<div role="status" className="desktop-status">{desktopStatus}<button onClick={()=>setDesktopStatus("")}>Fechar aviso</button></div>}</main><nav className="mobile-bottom" aria-label="Navegação principal">{nav.filter(n=>kids || ["Início","TV ao Vivo","Rádio","Pesquisar","Favoritos"].includes(n.id)).map(({id,icon:Icon})=><button key={id} aria-current={page===id?"page":undefined} className={page===id?"active":""} onClick={()=>{setPage(id);setQuery("");setOpen(false);window.scrollTo(0,0)}}><Icon size={21}/><span>{id==="TV ao Vivo"?"TV":id}</span></button>)}</nav>{detail&&canOpen(detail)&&<div className="modal-backdrop" onClick={()=>setDetail(null)}><div key={detail.id} className={detail.kind==="Canal"?"detail channel-detail":"detail title-dialog"} role="dialog" aria-modal="true" aria-label={detail.title} onClick={e=>e.stopPropagation()}><button autoFocus data-focusable className="close" onClick={()=>setDetail(null)} aria-label="Fechar"><X/></button>{detail.kind==="Canal"?<img src={detail.image} alt="" onError={e=>{if(!e.currentTarget.src.endsWith("/favicon.svg"))e.currentTarget.src=iconUrl}}/>:
   <TitleArt item={detail} progress={progressOf(detail.id)} duration={detail.durationMinutes ? formatDuration(detail.durationMinutes) : ""}/>}
@@ -558,6 +587,8 @@ return <div className={kids ? "app kids-mode" : "app"}>
     setMusicMinimized(false);
     requestAnimationFrame(() => musicDock.current?.querySelector<HTMLButtonElement>("header button")?.focus());
   }}>Expandir</button>
+  {(playing.youtubeId ? !!pip : document.pictureInPictureEnabled) &&
+    <button data-focusable aria-label="Abrir janela flutuante" onClick={floatMusic}>PiP</button>}
   {(!playing.youtubeId || !!sourcesFor(playing).length || !!playing.driveId) &&
     <button data-focusable onClick={() => {
       const media = musicDock.current?.querySelector("video");

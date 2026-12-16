@@ -1,3 +1,4 @@
+import {countMusic} from "./musicHistory";
 import PlaybackLoader from "./PlaybackLoader";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
@@ -40,6 +41,10 @@ declare global {
 
 let youtubeApiPromise: Promise<YouTubeApi> | undefined;
 const embeddedYouTubePlayers = new Map<string, YouTubePlayer>();
+export function youtubePosition(id:string) {
+  try { return Math.floor(embeddedYouTubePlayers.get(id)?.getCurrentTime() || 0); }
+  catch { return 0; }
+}
 export function isYouTubeReady(id: string) {
   return embeddedYouTubePlayers.has(id);
 }
@@ -206,6 +211,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
           onStateChange: event => {
             if (!active || preview.current) return;
             if (event.data === api.PlayerState.PLAYING) {
+              if (!started && !kids) countMusic(item);
               if (!started) setNeedsSound(event.target.isMuted());
               started = true;
               window.clearTimeout(startupTimer);
