@@ -1183,3 +1183,78 @@ test("rádio filtra sem interromper e mantém a categoria no miniplayer", async 
   await mini.getByLabel("Próxima estação").click();
   await expect(mini).toContainText("MGT Gospel");
 });
+
+test("card de retomada mostra progresso, ações por foco e mouse e desfaz a remoção", async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("velyon-history", JSON.stringify(["serie-teste-2"]));
+    localStorage.setItem("velyon-progress-serie-teste-2", "660");
+  });
+  await page.goto("/");
+  const entry = page.locator(".resume-entry");
+  const tools = entry.locator(".resume-tools");
+  await expect(entry).toContainText("T1 · E2 · Restam 11 min");
+  const bar = entry.getByRole("progressbar");
+  await expect(bar).toHaveCSS("height","4px");
+  expect(await bar.evaluate(el => el.firstElementChild.offsetWidth / el.offsetWidth)).toBeCloseTo(.5, 1);
+  await expect(tools).toHaveCSS("opacity","0");
+  await entry.locator(".resume-card").focus();
+  await expect(tools).toHaveCSS("opacity","1");
+  await nav(page,"Início").focus();
+  await entry.hover();
+  await expect(tools).toHaveCSS("opacity","1");
+  await entry.getByTitle("Remover da lista").click();
+  await expect(entry).toHaveCount(0);
+  await page.getByRole("button",{name:"Desfazer",exact:true}).click();
+  await expect(entry).toContainText("Restam 11 min");
+  expect(await page.evaluate(() => localStorage.getItem("velyon-progress-serie-teste-2"))).toBe("660");
+});
+
+test("card de retomada no celular mantém os ícones dentro da capa e recomeça",async ({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  await page.route("**/catalog.json",route=>route.fulfill({json:{version:1,items:[{...directFixtures[0],durationMinutes:undefined}]}}));
+  await page.addInitScript(()=>{
+    localStorage.setItem("velyon-history",JSON.stringify(["longa-teste"]));
+    localStorage.setItem("velyon-progress-longa-teste","8");
+  });
+  await page.goto("/");
+  const entry = page.locator(".resume-entry");
+  await expect(entry).toContainText("Parou em 0:08");
+  await expect(entry.locator(".resume-tools")).toHaveCSS("opacity","1");
+  await expect(entry.getByRole("progressbar")).toHaveCount(0);
+  expect(await entry.evaluate(el=>{
+    const cover = el.querySelector("img").getBoundingClientRect();
+    return [...el.querySelectorAll(".resume-tools button")].every(button=>{
+      const rect = button.getBoundingClientRect();
+      return rect.left >= cover.left && rect.right <= cover.right && rect.bottom <= cover.bottom && rect.top >= cover.top;
+    });
+  })).toBe(true);
+  await entry.getByTitle("Recomeçar").click();
+  await expect.poll(()=>media(page).evaluate(video=>video.readyState)).toBeGreaterThan(1);
+  expect(await media(page).evaluate(video=>video.currentTime)).toBeLessThan(4);
+});
+
+test("desfaz remoções seguidas e encerra o aviso após seis segundos", async ({page}) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    localStorage.setItem("velyon-history", JSON.stringify(["longa-teste","serie-teste-2"]));
+    localStorage.setItem("velyon-progress-longa-teste", "4");
+    localStorage.setItem("velyon-progress-serie-teste-2", "5");
+  });
+  await page.goto("/");
+  const cards = page.locator(".resume-entry");
+  await expect(cards).toHaveCount(2);
+  for (let i = 0; i < 2; i++) {
+    await cards.first().hover();
+    await cards.first().getByTitle("Remover da lista").click();
+  }
+  await expect(page.getByText("2 itens removidos")).toBeVisible();
+  const undo = page.getByRole("button", {name:"Desfazer",exact:true});
+  await undo.click();
+  await expect(cards).toHaveCount(2);
+  await cards.first().hover();
+  await cards.first().getByTitle("Remover da lista").click();
+  await expect(undo).toBeVisible();
+  await page.clock.fastForward(6100);
+  await expect(undo).toHaveCount(0);
+  await expect(cards).toHaveCount(1);
+});

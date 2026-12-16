@@ -29,6 +29,7 @@ import HomeSpotlight from "./HomeSpotlight";
 import ProfileAvatar from "./ProfileAvatar";
 import { moveDirectionalFocus } from "./directionalFocus";
 import LiveSchedule from "./LiveSchedule";
+import ResumeShelf from "./ResumeShelf";
 import BrowseShelf from "./BrowseShelf";
 const RadioScreen = lazy(() => import("./RadioScreen"));
 const SettingsScreen = lazy(() => import("./SettingsScreen"));
@@ -497,12 +498,8 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </section>:kids&&page==="Musicais"?<section className="kids-home kids-musicals listing"><div className="kids-welcome"><span className="kids-symbol" aria-hidden="true"><Music size={38}/></span><div><h1>Musicais</h1><p>Canções e clipes aprovados para o Kids.</p></div></div>{kidsMusicMixQueue.length>0?<><div className="kids-mix-panel"><span className="kids-mix-art" aria-hidden="true"><Music size={42}/></span><div><span className="eyebrow">MIX ALEATÓRIO</span><h2>Mix musical</h2><p>{kidsMusicMixQueue.length} vídeos · {kidsMusicCollections.length} playlists</p><button data-focusable className="primary" disabled={browserYouTubeMix && !!kidsMixPlaybackQueue[0]?.youtubeId && kidsMixReadyId !== kidsMixPlaybackQueue[0].id} onClick={()=>startMusicMix(kidsMixPlaybackQueue)}><Shuffle size={18}/> {!browserYouTubeMix || kidsMixReadyId === kidsMixPlaybackQueue[0]?.id || !kidsMixPlaybackQueue[0]?.youtubeId ? "Embaralhar e reproduzir" : "Preparando o Mix..."}</button></div></div><h2>Playlists musicais</h2>{cards(kidsMusicCollections)}</>:<p className="empty">As playlists musicais aprovadas para o Kids aparecerão aqui. No painel de importação, classifique os vídeos como musicais e marque a aprovação para o Kids.</p>}</section>:page==="Início"?<>
   <HomeSpotlight favorites={favorites} onFavorite={toggle} items={highlights} settings={spotlightSettings}
     onRotation={enabled => updateSpotlight({ ...spotlightSettings, mode: enabled ? "on" : "off" })} suspended={!!(detail || playing || open)} onPlay={item => void play(item)} onDetails={openDetail}/>
-  {continuing.length>0&&<BrowseShelf title="Continuar assistindo"><div className="media-grid">{continuing.map(item=><div className="resume-entry" key={item.id}><button data-focusable className="media-card resume-card" key={item.id} aria-label={"Continuar assistindo " + item.title} onClick={()=>void play(item)}><img src={item.image} alt="" loading="lazy" onError={e=>{if(!e.currentTarget.src.endsWith("/favicon.svg"))e.currentTarget.src=iconUrl}}/><span className="media-title">{item.title}</span><span className="media-kind">{item.seriesId && <>T{item.season} · E{item.episode} · </>}Parou em {Math.floor(progressOf(item.id)/60)}:{String(Math.floor(progressOf(item.id)%60)).padStart(2,"0")}</span>{!!item.durationMinutes && <progress aria-label="Progresso assistido" max={item.durationMinutes*60} value={progressOf(item.id)}/>}</button>
-  <button data-focusable onClick={()=>void play(item,true)}>Recomeçar</button>
-  <button data-focusable aria-label={"Remover " + item.title + " de Continuar assistindo"} onClick={()=>{
-    try { localStorage.removeItem(profileKey("velyon-progress-" + item.id)); } catch { return; }
-    refreshProgress(n=>n+1);
-  }}>Remover</button></div>)}</div></BrowseShelf>}
+  <ResumeShelf items={continuing} progressOf={progressOf} play={play} fallback={iconUrl}
+    refresh={() => refreshProgress(n => n + 1)}/>
   {!!homeCollections?.saved.length && <BrowseShelf title="Minha lista" onBrowse={() => navigate("Favoritos")}>
     {cards(homeCollections.saved.slice(0, 16))}
   </BrowseShelf>}

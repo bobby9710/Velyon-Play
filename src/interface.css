@@ -251,7 +251,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .media-title { display: block; overflow: hidden; font-size: 15px; font-weight: 740; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
 .media-kind { display: block; overflow-wrap: anywhere; color: #c0bbce; font-size: 12px; line-height: 1.4; }
 .card-programme { color: #f4c3ca; }
-.resume-card > .media-title, .resume-card > .media-kind { padding: 6px 10px; }
+
 
 .listing { padding: 8px 0 24px; }
 .listing h1 { margin: 8px 0 21px; font-size: clamp(30px, 4.2vw, 58px); letter-spacing: -.055em; line-height: 1.05; }
