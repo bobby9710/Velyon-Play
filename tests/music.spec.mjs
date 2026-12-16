@@ -61,3 +61,30 @@ for(const hd of [true,false]) test("banner musical "+(hd?"carrega HD":"descarta 
   await expect.poll(()=>img.evaluate(el=>el.naturalWidth)).toBe(hd?1280:640);
   await expect(img).toHaveAttribute("src",hd?/maxresdefault.jpg$/:/sddefault.jpg$/);
 });
+
+test("Música abre sem banner vazio e reutiliza os destaques ao voltar",async({page})=>{
+  let count=0,release;
+  const wait=new Promise(resolve=>{release=resolve});
+  const requests=[];
+  page.on("request",r=>{if(r.url().includes("/api/catalog/"))requests.push(r.url())});
+  await page.route(/^https:/,r=>r.abort());
+  await page.route("**/api/music?*",async r=>{
+    count++;
+    await wait;
+    await r.fulfill({json:{tracks:[{id:"abcdefghijk",title:"Destaque",artist:"Grupo"}]}});
+  });
+  await page.goto("/");
+  const nav=name=>page.locator("#app-sidebar").getByRole("button",{name,exact:true}).click();
+  await nav("Música");
+  await expect(page.locator(".vm-fetching")).toBeVisible();
+  await expect(page.locator(".vm-hero,.vm-skeleton")).toHaveCount(0);
+  await expect(page.locator(".vm-library")).toBeVisible();
+  release();
+  await expect(page.locator(".vm-hero__title")).toHaveText("Destaque");
+  await expect(page.locator(".vm-fetching")).toHaveCount(0);
+  await nav("Início");
+  await nav("Música");
+  await expect(page.locator(".vm-hero__title")).toHaveText("Destaque");
+  expect(count).toBe(2);
+  expect(requests).toEqual([]);
+});

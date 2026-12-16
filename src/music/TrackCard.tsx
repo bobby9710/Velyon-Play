@@ -1,4 +1,3 @@
-import {independent} from "./independent";
 import { cleanTitle } from './cleanTitle';
 import type { Track } from './types';
 
@@ -38,10 +37,6 @@ export function TrackCard({ track, onPlay, isFavorite, onToggleFavorite }: CardA
         <div className="vm-card__text">
           <h3 className="vm-card__title" title={track.title}>{cleanTitle(track.title, track.artist)}</h3>
           <p className="vm-card__artist">{track.artist}</p>
-          {independent(track.id)&&<small className="vm-credit">
-            <a data-focusable href={track.item.sourcePage || (track.id.startsWith("audius:")?"https://audius.co":"https://www.jamendo.com/track/"+track.id.slice(8))} target="_blank" rel="noopener noreferrer">{track.id.startsWith("audius:")?"Audius":"Jamendo"} ↗</a>
-            {track.item.license && <a data-focusable href={track.item.license} target="_blank" rel="noopener noreferrer">Licença</a>}
-          </small>}
         </div>
         <button data-focusable
           className={`vm-icon-btn ${fav ? 'vm-icon-btn--on' : ''}`}

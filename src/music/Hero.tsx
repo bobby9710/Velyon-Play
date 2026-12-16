@@ -49,18 +49,3 @@ function Banner({ track, onPlay, isFavorite, onToggleFavorite }: CardActions & {
     </section>
   );
 }
-
-export function HeroSkeleton() {
-  return (
-    <section className="vm-hero vm-hero--skeleton" aria-hidden="true">
-      <div className="vm-hero__inner">
-        <div className="vm-hero__text"><small>YouTube</small>
-          <div className="vm-skeleton vm-skeleton--line" style={{ height: 32, width: '80%', marginBottom: 12 }} />
-          <div className="vm-skeleton vm-skeleton--line" style={{ width: '35%', marginBottom: 24 }} />
-          <div className="vm-skeleton" style={{ height: 48, width: 140, borderRadius: 999 }} />
-        </div>
-        <div className="vm-hero__cover vm-skeleton" />
-      </div>
-    </section>
-  );
-}

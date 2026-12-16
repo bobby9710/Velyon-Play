@@ -1,8 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import './music.css';
-import {independent,useIndependent} from "./independent";
 import {GenreChips} from './GenreChips';
-import {Hero,HeroSkeleton} from './Hero';
+import {Hero} from './Hero';
 import {SearchResults,type Scope} from './SearchResults';
 import {LibrarySection} from './LibrarySection';
 import {TrackShelf} from './TrackShelf';
@@ -14,8 +13,8 @@ import {shuffleMusicQueue} from '../kidsCatalog';
 
 function track(item:Item):Track {
   return {item,id:item.id,title:item.title,thumbnail:item.image,videoId:item.youtubeId,
-    artist:independent(item.id)||item.id.startsWith("music-")?item.description:item.seriesTitle||item.genre,
-    kind:independent(item.id)?"audio":/ao vivo|\blive\b/i.test(item.title)?"ao-vivo":/áudio|audio/i.test(item.title)||/\.(mp3|aac|m4a)(\?|$)/i.test(item.stream||"")?"audio":/musica(l|is)/i.test(item.genre)?"musical":"clipe"};
+    artist:item.id.startsWith("music-")?item.description:item.seriesTitle||item.genre,
+    kind:/ao vivo|\blive\b/i.test(item.title)?"ao-vivo":/áudio|audio/i.test(item.title)||/\.(mp3|aac|m4a)(\?|$)/i.test(item.stream||"")?"audio":/musica(l|is)/i.test(item.genre)?"musical":"clipe"};
 }
 
 export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])=>void}) {
@@ -27,10 +26,6 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
   const top=useRef<HTMLInputElement>(null);
   const term=query.trim();
   const searching=term.length>=2;
-  const open=useIndependent(searching?"search":"trending",genre,searching?term:"",!searching||scope==="catalogo");
-  const openNew=useIndependent("new",genre,"",!searching);
-  const audio=open.tracks.map(track);
-  const newest=openNew.tracks.map(track).filter(t=>!audio.some(a=>a.id===t.id));
   const trending=useTrending(genre,searching?term:"",false,!searching||scope==="youtube");
   const fresh=useTrending(genre,"",true,!searching);
   useEffect(()=>{
@@ -56,7 +51,7 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
     };
   },[]);
   const catalog=items.map(track);
-  const resolve=(item:Item)=>catalog.find(t=>t.id===item.id)??(independent(item.id)||item.id.startsWith("music-")?track(item):null);
+  const resolve=(item:Item)=>catalog.find(t=>t.id===item.id)??(item.id.startsWith("music-")?track(item):null);
   const saved=favorites().map(resolve).filter((v):v is Track=>!!v);
   const history=recentMusic();
   const recent=history.map(r=>resolve(r.item)).filter((v):v is Track=>!!v);
@@ -85,16 +80,20 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
     </header>
     {notice&&<p role="status">{notice} <button data-focusable className="vm-btn" onClick={()=>void syncMusic()}>Sincronizar</button></p>}
     {searching?<SearchResults query={term} scope={scope} onScope={setScope}
-      youtube={{...trending,tracks:results}} catalog={{...open,tracks:audio}} library={local} {...actions(scope==="youtube"?results:scope==="catalogo"?audio:local.filter(t=>(t.title+" "+t.artist).toLowerCase().includes(term.toLowerCase())))}/>:
+      youtube={{...trending,tracks:results}} library={local} {...actions(scope==="youtube"?results:local.filter(t=>(t.title+" "+t.artist).toLowerCase().includes(term.toLowerCase())))}/>:
       <>
-        {trending.loading?<HeroSkeleton/>:results[0]&&<Hero track={results[0]} {...actions(results)}/>}
+        {(trending.loading||fresh.loading)&&<div className="vm-fetching" role="status">
+          {trending.loading?"Buscando músicas no YouTube…":"Atualizando lançamentos…"}
+        </div>}
+        {[trending,fresh].map((row,i)=>row.error&&<p key={i} className="vm-muted">
+          {i?"Lançamentos":"Destaques"} · {row.error} <button data-focusable className="vm-btn" onClick={row.retry}>Tentar novamente</button>
+        </p>)}
+        {results[0]&&<Hero track={results[0]} {...actions(results)}/>}
         <TrackShelf title={(genre==="Em alta"?"Em alta no Brasil":genre)+" · YouTube"} tracks={results.slice(1)}
-          loading={trending.loading} error={trending.error} {...actions(results)}/>
+          {...actions(results)}/>
         <TrackShelf title={(genre==="Em alta"?"Novos lançamentos":"Novidades em "+genre)+" · YouTube"}
-          tracks={releases} loading={fresh.loading} error={fresh.error} {...actions(releases)}/>
+          tracks={releases} {...actions(releases)}/>
         <TrackShelf title="Tocadas recentemente" tracks={recent.slice(0,12)} {...actions(recent)}/>
-        <TrackShelf minItems={6} title="Independentes para ouvir em segundo plano" tracks={audio} loading={open.loading} error={open.error} {...actions(audio)}/>
-        <TrackShelf minItems={6} title={genre==="Em alta"?"Lançamentos independentes":"Novidades independentes em "+genre} tracks={newest} loading={openNew.loading} error={openNew.error} {...actions(newest)}/>
         <TrackShelf title="Mais ouvidas por você" tracks={popular} {...actions(popular)}/>
         <TrackShelf title="Do seu catálogo" tracks={catalog} {...actions(catalog)}/>
         {mix.length>0&&<button data-focusable className="vm-btn vm-mix" onClick={()=>play(shuffleMusicQueue(mix))}>Tocar mix aleatório · {mix.length}</button>}

@@ -1,7 +1,7 @@
 import { TrackCard, TrackCardSkeleton, type CardActions } from './TrackCard';
 import type { Track } from './types';
 
-export type Scope = 'youtube' | 'catalogo' | 'biblioteca';
+export type Scope = 'youtube' | 'biblioteca';
 
 interface Remote {
   tracks: Track[];
@@ -14,7 +14,6 @@ interface Props extends CardActions {
   scope: Scope;
   onScope: (s: Scope) => void;
   youtube: Remote;
-  catalog: Remote;
   library: Track[];
 }
 
@@ -25,12 +24,11 @@ function Results({ remote, empty, actions }: { remote: Remote; empty: string; ac
   return <div className="vm-grid">{remote.tracks.map((t) => <TrackCard key={t.id} track={t} {...actions} />)}</div>;
 }
 
-export function SearchResults({ query, scope, onScope, youtube, catalog, library, ...actions }: Props) {
+export function SearchResults({ query, scope, onScope, youtube, library, ...actions }: Props) {
   const q = query.toLowerCase();
   const local = library.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(q));
   const tabs: { id: Scope; label: string }[] = [
     { id: 'youtube', label: 'YouTube' },
-    { id: 'catalogo', label: 'Catálogo livre' },
     { id: 'biblioteca', label: `Biblioteca (${local.length})` },
   ];
 
@@ -54,9 +52,6 @@ export function SearchResults({ query, scope, onScope, youtube, catalog, library
 
       {scope === 'youtube' && (
         <Results remote={youtube} empty="Nenhum resultado no YouTube. Tente outro nome ou artista." actions={actions} />
-      )}
-      {scope === 'catalogo' && (
-        <Results remote={catalog} empty="Nada no catálogo livre. Ele reúne músicas independentes, então tente o nome do artista." actions={actions} />
       )}
       {scope === 'biblioteca' &&
         (local.length === 0 ? (

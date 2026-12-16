@@ -1,10 +1,9 @@
-import {independent,audioUrl} from "./independent";
 import {activeProfile,profileKey} from "../profiles";
 import {currentAccount} from "../account";
 import type {Item} from "../catalog";
 import {apiFetch} from "../apiBase";
 
-type Song={id:string;title:string;artist:string;image?:string;credit?:string;license?:string};
+type Song={id:string;title:string;artist:string};
 type Change=Song & {op:"play"|"save"|"remove"|"import"|"history";time?:number;plays?:number};
 type Entry={item:Item;time:number;plays:number};
 const key=()=>profileKey("velyon-music-library");
@@ -16,9 +15,8 @@ function read<T>(name:string):T[]{
 }
 export const favorites=()=>read<Item>(key());
 export const recentMusic=()=>read<Entry>(historyKey()).filter(r=>r.time>Date.now()-28*86400000);
-const song=(item:Item):Song=>({id:item.id,title:item.title,...(independent(item.id)?{image:item.image,credit:item.sourcePage,license:item.license}:{}),artist:independent(item.id)||item.id.startsWith("music-")?item.description:""});
+const song=(item:Item):Song=>({id:item.id,title:item.title,artist:item.id.startsWith("music-")?item.description:""});
 function restore(s:Song):Item{
-  if(independent(s.id))return {id:s.id,title:s.title,description:s.artist,kind:"Filme",genre:"Música",image:s.image||"/favicon.svg",sourcePage:s.credit,license:s.license,stream:audioUrl(s.id)};
   const youtubeId=s.id.startsWith("music-")?s.id.slice(6):undefined;
   return {id:s.id,title:s.title,description:s.artist,genre:"Música",kind:"Filme",youtubeId,
     image:youtubeId?"https://i.ytimg.com/vi/"+youtubeId+"/mqdefault.jpg":""};
