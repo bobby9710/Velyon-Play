@@ -19,6 +19,7 @@ test("publishes a short episode and shows it in a separate viewer session", asyn
   await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill(key);
   await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByRole("combobox", { name: "Tipo", exact: true }).selectOption("Série");
   await page.getByLabel("Nome da série ou anime").fill("Série compartilhada de teste");
   await page.getByLabel("Título", { exact: true }).fill("Primeiro episódio");
@@ -75,7 +76,7 @@ test("reviews and publishes several links as one series", async ({ page }) => {
   await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
-  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByRole("tab", {name:"Importar", exact:true}).click();
   await page.getByLabel("Links dos vídeos").fill(videos.join("\n"));
   await page.getByRole("button", { name: "Analisar links" }).click();
   await expect(page.getByText("Itens selecionados · 2 de 2 | Obras agrupadas · 1")).toBeVisible();
@@ -120,7 +121,7 @@ test("continues importing a playlist after publishing a page", async ({ page }) 
   await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
-  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByRole("tab", {name:"Importar", exact:true}).click();
   await page.getByLabel("Links dos vídeos").fill(link);
   await page.getByRole("button", { name: "Analisar links", exact: true }).click();
   await page.getByLabel("Licença ou autorização do lote").fill("Teste");
@@ -132,6 +133,7 @@ test("continues importing a playlist after publishing a page", async ({ page }) 
   await expect(page.getByText("1 item publicado.")).toBeVisible();
   expect(catalog.items.map(item => item.episode)).toEqual([1, 2]);
   expect(catalog.items[0].seriesId).toBe(catalog.items[1].seriesId);
+  await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByRole("combobox", { name: "Título cadastrado" }).selectOption(catalog.items[0].id);
   await page.getByRole("button", { name: "Limpar divulgação da sinopse" }).click();
   await expect(page.getByRole("textbox", { name: "Sinopse", exact: true })).toHaveValue("Ana escapa da cidade.");
@@ -166,7 +168,7 @@ test("moves a published movie into its series without changing its ID", async ({
   await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
-  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByRole("tab", {name:"Importar", exact:true}).click();
   await page.getByLabel("Links dos vídeos").fill("https://www.youtube.com/playlist?list=PLiVZwN5r4GLFAO_W_e2CEQ9Y54TVIyLTk");
   await page.getByRole("button", { name: "Analisar links", exact: true }).click();
   await expect(page.getByText("Publicado como filme. Ao salvar, será movido para a série.")).toBeVisible();
@@ -177,6 +179,7 @@ test("moves a published movie into its series without changing its ID", async ({
     id: movie.id, kind: "Série", seriesId: "shared-series-resgate", episode: 10,
     description: movie.description, license: movie.license,
   });
+  await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByRole("combobox",{name:"Título cadastrado"}).selectOption(movie.id);
   await page.getByLabel("Título",{exact:true}).fill("Resgate");
   await page.getByLabel("Aplicar este título a todos os 2 episódios").check();
@@ -216,7 +219,7 @@ test("imports all 195 videos from a playlist as one animated series", async ({ p
   await page.getByRole("button", { name: "Admin", exact: true }).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button", { name: "Abrir painel" }).click();
-  await page.getByText("Importar links em lote", { exact: true }).click();
+  await page.getByRole("tab", {name:"Importar", exact:true}).click();
   await page.getByLabel("Links dos vídeos").fill(link);
   await page.getByRole("button", { name: "Analisar playlist inteira" }).click();
   await expect(page.getByText("Itens selecionados · 195 de 195 | Obras agrupadas · 0")).toBeVisible();
@@ -251,6 +254,7 @@ test("edita Solo Leveling do Drive sem duplicar ou trocar a fonte", async ({page
   await page.getByRole("button",{name:"Admin",exact:true}).first().click();
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
   await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByLabel("Buscar na biblioteca").fill("solo leveling");
   await page.getByRole("combobox",{name:"Fonte de vídeo",exact:true}).selectOption("Google Drive");
   const rows = page.locator(".curation-grid article");

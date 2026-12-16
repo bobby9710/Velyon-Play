@@ -3,7 +3,7 @@ import type { SourceSummary } from "./sourceTelemetry";
 import { useState } from "react";
 import { readPlaybackMetrics, type PlaybackEvent } from "./playbackMetrics";
 
-export default function PlaybackDiagnostics({ adminKey }: { adminKey?: string }) {
+export default function PlaybackDiagnostics({ adminKey, active }: { active?: boolean; adminKey?: string }) {
   const [centralRows, setCentralRows] = useState<SourceSummary[]>([]);
   const [centralStatus, setCentralStatus] = useState("");
   async function loadCentral() {
@@ -35,7 +35,7 @@ export default function PlaybackDiagnostics({ adminKey }: { adminKey?: string })
     };
   }).sort((a,b) => b.failures - a.failures || b.stalls - a.stalls || a.name.localeCompare(b.name));
 
-  return <details className="catalog-editor" onToggle={e => { if (e.currentTarget.open) { setEvents(readPlaybackMetrics()); if (adminKey && centralMonitorEnabled) void loadCentral(); } }}>
+  return <details open={active} className="catalog-editor" onToggle={e => { if (e.currentTarget.open) { setEvents(readPlaybackMetrics()); if (adminKey && centralMonitorEnabled) void loadCentral(); } }}>
     <summary data-focusable>Monitoramento de fontes</summary>
     {adminKey && centralMonitorEnabled && <section>
       <h3>Visão central dos últimos 7 dias</h3>

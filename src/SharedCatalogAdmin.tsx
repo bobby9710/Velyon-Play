@@ -1,3 +1,5 @@
+import { LibraryTable } from "./admin/LibraryTable";
+import "./admin/admin.css";
 import type { DriveEdit } from "./driveEdits";
 import PlaybackDiagnostics from "./PlaybackDiagnostics";
 import CatalogStudio, { sourceLabel } from "./CatalogStudio";
@@ -53,6 +55,7 @@ async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<Sha
 }
 
 export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive }: { driveItems: Item[]; refreshDrive: (force: boolean) => Promise<void>; onUpdate: (catalog: SharedCatalog) => void }) {
+  const [tab, setTab] = useState("Biblioteca");
   const [key, setKey] = useState("");
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const [selected, select] = useState("");
@@ -320,21 +323,48 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     setDraft(previous => ({ ...previous, [name]: value }));
   }
 
-  return <details className="catalog-editor studio" open>
-    <summary data-focusable>Painel administrativo do catálogo</summary>
+  function editVideo(id: string) {
+    choose(id);
+    setTab("Editor");
+    requestAnimationFrame(() => {
+      editor.current?.scrollIntoView({block:"start"});
+      editor.current?.focus({preventScroll:true});
+    });
+  }
+  return <section className="adm catalog-editor studio" aria-label="Painel administrativo do catálogo">
     {!catalog ? <form onSubmit={event => { event.preventDefault(); void refresh(); }}>
       <label>Chave de administração<input data-focusable type="password" autoComplete="off" required
         value={key} disabled={busy} onChange={event => setKey(event.target.value)}/></label>
       <button data-focusable disabled={busy}>Abrir painel</button>
     </form> : <>
-      <div className="studio-stats">
-        <div><strong>{items.length}</strong>Vídeos</div>
-        <div><strong>{stats.films}</strong>Filmes e curtas</div>
-        <div><strong>{stats.series}</strong>Séries e animes</div>
-        <div><strong>{stats.kids}</strong>Aprovados no Kids</div>
+      <p>Catálogo compartilhado · Revisão {catalog.revision}</p>
+      <div className="catalog-editor-actions">
+        <button data-focusable disabled={busy} onClick={() => {
+          if (window.confirm("Atualizar a lista e descartar alterações pendentes?")) void refresh();
+        }}>Atualizar lista</button>
+        <button data-focusable disabled={busy} onClick={() => {
+          setTab("Biblioteca"); setKey(""); setCatalog(null); setShelfDraft(null); setQuery(""); setFilter("Todos"); setSource("Todas"); choose("");
+        }}>Sair do painel</button>
       </div>
-      <PlaybackDiagnostics adminKey={key.trim()}/>
-      <details className="catalog-editor">
+
+      <section className="adm-stats" aria-label="Resumo do catálogo">
+        {Object.entries({"Vídeos":items.length,"Filmes e curtas":stats.films,"Séries e animes":stats.series,
+          "Aprovados no Kids":stats.kids,"Destaques":(catalog.featuredIds?.length ?? 0) + "/8"}).map(([label,value]) =>
+          <div key={label} className="adm-stat"><strong>{value}</strong><span>{label}</span></div>)}
+      </section>
+      <div className="adm-tabs" role="tablist" aria-label="Painel">
+        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar"].map(name =>
+          <button key={name} role="tab" data-focusable aria-selected={tab === name}
+            onClick={() => setTab(name)}>{name}</button>)}
+      </div>
+      <div hidden={tab !== "Biblioteca"}>
+        <LibraryTable items={items} onCreate={() => editVideo("")} onEdit={v => editVideo(v.id)}/>
+      </div>
+      <div hidden={tab !== "Fontes"}>
+      <PlaybackDiagnostics active={tab === "Fontes"} adminKey={key.trim()}/>
+      </div>
+      <div hidden={tab !== "Prateleiras"}>
+      <details className="catalog-editor" open>
         <summary data-focusable>Prateleiras da página inicial</summary>
         <fieldset disabled={busy}>
           <legend>Exibir na página inicial</legend>
@@ -352,17 +382,12 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           <button data-focusable disabled={!shelfDraft} onClick={() => void saveShelves()}>Salvar prateleiras</button>
         </fieldset>
       </details>
-      <p>Catálogo compartilhado · Revisão {catalog.revision}</p>
-      <div className="catalog-editor-actions">
-        <button data-focusable disabled={busy} onClick={() => {
-          if (window.confirm("Atualizar a lista e descartar alterações pendentes?")) void refresh();
-        }}>Atualizar lista</button>
-        <button data-focusable disabled={busy} onClick={() => {
-          setKey(""); setCatalog(null); setShelfDraft(null); setQuery(""); setFilter("Todos"); setSource("Todas"); choose("");
-        }}>Sair do painel</button>
       </div>
+      <div hidden={tab !== "Importar"}>
       <CatalogBatchImport adminKey={key.trim()} items={catalog.items} busy={busy} publish={publish}/>
-      <h3>Biblioteca</h3>
+      </div>
+      <div className={tab === "Editor" ? "adm-editing" : ""} hidden={tab !== "Editor" && tab !== "Destaques"}>
+      <h3>{tab}</h3>
       {driveItems.length > 0 && <small>{driveItems.length} vídeos do acervo incluídos na lista. Busque pelo nome da série ou do episódio.</small>}
       <div className="studio-search">
         <label>Buscar na biblioteca<input data-focusable type="search" value={query}
@@ -376,8 +401,9 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
       </div>
       <small>{matches.length} de {items.length} vídeos encontrados</small>
       <CatalogStudio key={refreshId} items={items} matches={matches} busy={busy} saved={catalog.featuredIds ?? []}
-        edit={id => { choose(id); editor.current?.scrollIntoView({ block: "start" }); editor.current?.focus({ preventScroll: true }); }}
+        edit={editVideo}
         save={ids => publish(catalog.items, ids)}/>
+      <div hidden={tab !== "Editor"}>
       <label>Título cadastrado<select data-focusable value={selected} disabled={busy} onChange={event => choose(event.target.value)}>
         <option value="">Novo título</option>
         {selected && !matches.some(item => item.id === selected) &&
@@ -456,7 +482,8 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           </div>
         </fieldset>
       </form>
+      </div></div>
     </>}
     <p role="status">{busy ? "Aguarde…" : message}</p>
-  </details>;
+  </section>;
 }

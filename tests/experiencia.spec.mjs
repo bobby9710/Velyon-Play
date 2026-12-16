@@ -35,6 +35,7 @@ test("admin pesquisa episódios e mantém edição ao filtrar", async ({ page })
   await expect(page.getByLabel("Buscar na biblioteca")).toHaveCount(0);
   await page.getByLabel("Chave de administração").fill("fixture");
   await page.getByRole("button", { name: "Abrir painel" }).click();
+  await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByLabel("Buscar na biblioteca").fill("estacao azul");
   await expect(page.getByText("2 de 4 vídeos encontrados")).toBeVisible();
   await page.getByLabel("Título cadastrado").selectOption("shared-ep2");
@@ -57,6 +58,7 @@ test("admin ordena destaques e restaura o carrossel automático sem excluir víd
     await page.getByRole("button", { name: "Abrir painel" }).click();
   };
   await open();
+  await page.getByRole("tab", {name:"Destaques", exact:true}).click();
   await page.getByRole("combobox", { name: "Fonte de vídeo" }).selectOption("YouTube");
   await expect(page.getByText("0 de 4 vídeos encontrados")).toBeVisible();
   await page.getByRole("combobox", { name: "Fonte de vídeo" }).selectOption("Link direto");
@@ -71,6 +73,7 @@ test("admin ordena destaques e restaura o carrossel automático sem excluir víd
   await menu(page, "Início").click();
   await expect(page.getByRole("region", { name: "Destaques", exact: true }).locator("h1")).toHaveText("Ritmo");
   await open();
+  await page.getByRole("tab", {name:"Destaques", exact:true}).click();
   await studio.getByText("Usar automático").click();
   await studio.getByText("Salvar destaques").click();
   await expect(studio.getByText("Destaques salvos.")).toBeVisible();
@@ -145,6 +148,7 @@ test("início separa sugestões por histórico e adições por data de cadastro"
   await menu(page,"Admin").click();
   await page.getByLabel("Chave de administração").fill("fixture");
   await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByLabel("Título cadastrado").selectOption("shared-new");
   await expect(page.getByLabel("Ano de lançamento")).toHaveValue(String(year));
 });
@@ -159,6 +163,7 @@ test("admin confirma obra no TMDB e preserva os campos preenchidos", async ({pag
   await menu(page,"Admin").click();
   await page.getByLabel("Chave de administração").fill("fixture");
   await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByLabel("Título cadastrado").selectOption("shared-film");
   await page.getByRole("button",{name:"Buscar no TMDB"}).click();
   await page.getByRole("button",{name:"Horizonte (2024)",exact:true}).click();
@@ -177,6 +182,7 @@ test("novo título recebe automaticamente capa e sinopse do TMDB", async ({page}
   await menu(page,"Admin").click();
   await page.getByLabel("Chave de administração").fill("fixture");
   await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByLabel("Título",{exact:true}).fill("Horizonte");
   await expect(page.getByLabel("Sinopse")).toHaveValue("Sinopse automática");
   await expect(page.getByLabel("Link da capa")).toHaveValue("https://example.test/tmdb.jpg");
@@ -196,10 +202,10 @@ test("admin agrupa falhas por fonte e salva a visibilidade das prateleiras", asy
   await menu(page,"Admin").click();
   await page.getByLabel("Chave de administração").fill("fixture");
   await page.getByRole("button",{name:"Abrir painel"}).click();
-  await page.getByText("Monitoramento de fontes",{exact:true}).click();
+  await page.getByRole("tab", {name:"Fontes", exact:true}).click();
   await expect(page.getByRole("row",{name:/media.example.test/})).toContainText("600 ms");
   await expect(page.getByRole("row",{name:/Drive local/})).toContainText("Sem medições");
-  await page.getByText("Prateleiras da página inicial",{exact:true}).click();
+  await page.getByRole("tab", {name:"Prateleiras", exact:true}).click();
   await page.getByRole("checkbox",{name:"Filmes dublados PT-BR",exact:true}).uncheck();
   await page.getByRole("button",{name:"Subir Filmes dublados PT-BR"}).click();
   await page.getByRole("button",{name:"Salvar prateleiras"}).click();
@@ -258,7 +264,7 @@ test("admin exibe métricas centralizadas por plataforma", async ({page}) => {
   await menu(page,"Admin").click();
   await page.getByLabel("Chave de administração").fill("fixture");
   await page.getByRole("button",{name:"Abrir painel"}).click();
-  await page.getByText("Monitoramento de fontes",{exact:true}).click();
+  await page.getByRole("tab", {name:"Fontes", exact:true}).click();
   const row = page.getByRole("row",{name:/media.example.com/});
   await expect(row).toContainText("TV");
   await expect(row).toContainText("750 ms");
@@ -315,4 +321,17 @@ test("home reserva espaço enquanto carrega e exibe pôsteres 2:3 no celular", a
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await poster.click();
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("admin abre a série agrupada na biblioteca e edita o episódio escolhido", async ({page}) => {
+  await menu(page,"Admin").click();
+  await page.getByLabel("Chave de administração").fill("fixture");
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  const library = page.getByRole("region",{name:"Biblioteca", exact:true});
+  await library.getByRole("searchbox").fill("estacao azul");
+  await library.getByRole("button",{name:/Estação Azul/i}).click();
+  await library.getByRole("row").filter({hasText:"Capítulo 2"}).getByText("Editar").click();
+  await expect(page.getByLabel("Título cadastrado")).toHaveValue("shared-ep2");
+  await page.getByRole("tab",{name:"Biblioteca"}).click();
+  await expect(library.getByRole("searchbox")).toHaveValue("estacao azul");
 });

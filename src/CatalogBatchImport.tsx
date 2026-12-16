@@ -192,7 +192,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
     } catch (error) { setMessages([(error as Error).message]); }
   }
 
-  return <details className="catalog-import">
+  return <details className="catalog-import" open>
     <summary data-focusable>Importar links em lote</summary>
     <label>Links dos vídeos<textarea data-focusable rows={4} value={input} disabled={disabled}
       placeholder={"Cole uma playlist ou até " + importLimit + " links individuais"} onChange={event => {
