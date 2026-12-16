@@ -1,3 +1,4 @@
+import {storageRequest,transferFile,type Transfer} from "./storageUpload";
 import CommunitySources from "./CommunitySources";
 import {useEffect,useState,useRef} from "react";
 import {CloudUpload,Link2,Sparkles} from "lucide-react";
@@ -38,6 +39,22 @@ function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>vo
 
 export default function Community({adminKey,onPublish}:{adminKey?:string;onPublish?:(c:SharedCatalog)=>void}){
   const admin=adminKey!==undefined;
+  const [uploadMode,setUploadMode]=useState(false);
+  const [available,setAvailable]=useState(false);
+  const [file,setFile]=useState<File>();
+  const [sent,setSent]=useState(0);
+  const [speed,setSpeed]=useState(0);
+  const [transferring,setTransferring]=useState(false);
+  const transfer=useRef<Transfer|undefined>(undefined);
+  useEffect(()=>{
+    if(!admin)void storageRequest().then(r=>setAvailable(!!r.enabled)).catch(()=>setAvailable(false));
+  },[admin]);
+  useEffect(()=>{
+    if(!transferring)return;
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[transferring]);
   const [rows,setRows]=useState<Submission[]>([]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
@@ -54,26 +71,37 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
   async function load(){setRows((await request(adminKey)).list)}
   useEffect(()=>{void run(load)},[adminKey]);
   function reset(){
-    setDraft(undefined);select(undefined);allow(false);setReason("");
+    transfer.current=undefined;setSent(0);setSpeed(0);setDraft(undefined);select(undefined);allow(false);setReason("");
   }
   const pending=useRef<number|undefined>(undefined);
   function identify(){
     clearTimeout(pending.current);
     void run(async()=>{
-      const result=await request(undefined,{action:"identify",url:normalizeLink(url),hint});
+      if(uploadMode&&!file)throw Error("Escolha um arquivo de vídeo.");
+      const result=await request(undefined,{action:"identify",...(uploadMode?{fileName:file?.name}:{url:normalizeLink(url)}),hint});
       setDraft(result.draft);
       setNotice("Confira os dados sugeridos e complete os campos que faltam.");
     });
   }
   useEffect(()=>{
-    if(admin||draft||!url)return;
-    try{normalizeLink(url)}catch{return}
+    if(admin||draft||(uploadMode?!file:!url))return;
+    if(!uploadMode)try{normalizeLink(url)}catch{return}
     const timer=pending.current=window.setTimeout(identify,900);
     return ()=>clearTimeout(timer);
-  },[url,hint,admin,draft]);
+  },[url,hint,admin,draft,file,uploadMode]);
   function send(){
     void run(async()=>{
-      await request(undefined,{action:"submit",draft,authorized:allowed});
+      if(uploadMode){
+        if(!file||!draft||!allowed)throw Error("Selecione o arquivo e confirme os direitos de compartilhamento.");
+        const started=performance.now();
+        setTransferring(true);
+        try{
+          await transferFile(file,draft,transfer,n=>{
+            setSent(n);setSpeed(n/Math.max(1,(performance.now()-started)/1000));
+          });
+        }finally{setTransferring(false)}
+        setFile(undefined);setUploadMode(false);
+      }else await request(undefined,{action:"submit",draft,authorized:allowed});
       reset();setUrl("");setHint("");await load();setNotice("Enviado para análise. Acompanhe em Meus envios.");
     });
   }
@@ -88,18 +116,37 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
   return <div className="vc-community">
     {!admin&&<section className="vc-panel">
       <h2><CloudUpload/> Enviar conteúdo</h2>
-      <CommunitySources url={url}/>
+      <div className="vc-line vc-mode">
+        <button type="button" data-focusable disabled={busy} aria-pressed={!uploadMode} onClick={()=>{if(uploadMode){reset();setFile(undefined);setUploadMode(false);setNotice("")}}}><Link2 size={17}/> Compartilhar link</button>
+        <button type="button" data-focusable disabled={busy} aria-pressed={uploadMode} onClick={()=>{if(!uploadMode){reset();setUrl("");setHint("");setUploadMode(true);setNotice("")}}}><CloudUpload size={17}/> Enviar arquivo</button>
+      </div>
+      {!uploadMode&&<CommunitySources url={url}/>}
+      {uploadMode&&!available&&<p>Envio de arquivos indisponível. O administrador pode ativar uma conta em Admin → Armazenamento. Você ainda pode compartilhar um link.</p>}
       <form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
-        <fieldset disabled={busy}>
-          <label>Link do vídeo<input id="vc-link" aria-describedby="vc-help" data-focusable required type="url" maxLength={2048} placeholder="https://…" value={url}
-            onChange={e=>{setUrl(e.target.value);reset()}}/></label>
-          <label>Nome do arquivo ou da obra (opcional)<input data-focusable maxLength={250} placeholder="Ex. Minha série S01E03" value={hint}
+        <fieldset disabled={busy||(uploadMode&&!available)}>
+          {uploadMode?<div>
+            <p>Vídeos MP4 ou WebM de até 5 GiB. O arquivo vai para um Drive da comunidade e só será compartilhado após aprovação.</p>
+            <label>Escolher vídeo<input data-focusable type="file" accept=".mp4,.webm" required disabled={!!transfer.current} onChange={e=>{
+              reset();setNotice("");setHint("");
+              const chosen=e.target.files?.[0];
+              if(chosen&&(!/\.(mp4|webm)$/i.test(chosen.name)||chosen.size>5*1024**3||!chosen.size||chosen.name.length>234)){
+                e.target.value="";setFile(undefined);setNotice("Escolha um MP4 ou WebM válido, com nome de até 234 caracteres e até 5 GiB.");return;
+              }
+              setFile(chosen);
+            }}/></label>
+          </div>:<label>Link do vídeo<input id="vc-link" aria-describedby="vc-help" data-focusable required type="url" maxLength={2048} placeholder="https://…" value={url}
+            onChange={e=>{setUrl(e.target.value);reset()}}/></label>}
+          <label>Nome do arquivo ou da obra (opcional)<input data-focusable maxLength={250} disabled={!!transfer.current} placeholder="Ex. Minha série S01E03" value={hint}
             onChange={e=>{setHint(e.target.value);reset()}}/></label>
           {!draft?<button data-focusable className="primary"><Sparkles size={18}/> Identificar conteúdo</button>:<>
-            <Fields draft={draft} change={setDraft}/>
+            <fieldset disabled={!!transfer.current}><Fields draft={draft} change={setDraft}/></fieldset>
             <label className="vc-check"><input data-focusable required type="checkbox" checked={allowed} onChange={e=>allow(e.target.checked)}/>
               Tenho autorização para compartilhar este vídeo e publicar o link no catálogo.</label>
-            <button data-focusable className="primary">Enviar para análise</button>
+            <button data-focusable className="primary">{transfer.current?"Retomar envio":"Enviar para análise"}</button>
+            {file&&(transferring||transfer.current)&&<div role="status">
+              <progress max={file.size} value={sent} aria-label="Progresso do envio"/>
+              <p>{Math.floor(sent/file.size*100)}% · {(speed/1e6).toFixed(1)} MB/s · {sent===file.size?"Confirmando no Drive…":"Mantenha esta tela aberta."}</p>
+            </div>}
           </>}
         </fieldset>
       </form>
@@ -115,6 +162,7 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
           {admin&&<button data-focusable disabled={busy} className="secondary" onClick={()=>{reset();select(row);setDraft(row.draft);setNotice("")}}>Revisar</button>}</div>
         {admin&&row===selected&&draft&&<fieldset disabled={busy}>
           <a href={draft.url} rel="noopener noreferrer" target="_blank"><Link2 size={16}/> Conferir fonte · {new URL(draft.url).hostname}</a>
+          {row.managed&&<p>Arquivo privado em {row.managed.email||row.managed.account}. Abra a fonte com a conta de destino. Ao aprovar, qualquer pessoa com o link poderá assistir. A recusa mantém o arquivo privado.</p>}
           <p>O colaborador declarou ter autorização para compartilhar. Confira a fonte, os direitos e a capa antes de publicar.</p>
           <Fields draft={draft} change={setDraft}/>
           <label>Motivo da recusa (opcional)<input data-focusable maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></label>

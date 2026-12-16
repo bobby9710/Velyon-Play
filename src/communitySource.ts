@@ -1,7 +1,7 @@
 import {videoSource} from "./sharedCatalog.ts";
 import type {ImportDraft} from "./catalogImport.ts";
 
-export type Submission={_id:string;draft:ImportDraft;status:"Pendente"|"Aprovado"|"Recusado";created:number;reason?:string};
+export type Submission={managed?:{account:string;email?:string};_id:string;draft:ImportDraft;status:"Pendente"|"Aprovado"|"Recusado";created:number;reason?:string};
 export function drivePreview(link?:string){
   if(!link)return;
   try{

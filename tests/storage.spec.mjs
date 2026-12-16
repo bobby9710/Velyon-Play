@@ -1,0 +1,60 @@
+import {test,expect} from "@playwright/test";
+for(const relay of [false,true])test("envia vídeo para análise "+(relay?"retomando em blocos":"direto ao Drive"),async({page})=>{
+  let submitted=false,started=false,received=0;
+  const draft={title:"Piloto",kind:"Série",season:1,episode:2,seriesTitle:"Minha série",genre:"Drama",image:"",description:"Um teste"};
+  await page.route("**/api/community",route=>{
+    if(route.request().method()==="GET")return route.fulfill({json:{list:submitted?[{_id:"1",status:"Pendente",created:Date.now(),draft}]:[]}});
+    expect(route.request().postDataJSON().fileName).toBe("Minha.serie.S01E02.mp4");
+    return route.fulfill({json:{draft}});
+  });
+  await page.route("**/api/storage*",r=>{
+    const req=r.request();
+    if(req.method()==="GET")return r.fulfill({json:{enabled:true}});
+    if(req.method()==="PUT"){
+      if(req.url().includes("probe"))received=1;
+      else received+=req.postDataBuffer().length;
+      return r.fulfill({json:{offset:received}});
+    }
+    const b=req.postDataJSON();
+    if(b.action==="start"){
+      expect(b.authorized).toBe(true);expect(b.bytes).toBe(6);
+      started=true;
+      return r.fulfill({json:{id:"abc",url:"https://www.googleapis.com/upload/session"}});
+    }
+    if(received!==6)return r.fulfill({status:400,json:{error:"incompleto"}});
+    submitted=true;
+    return r.fulfill({json:{ok:true}});
+  });
+  await page.route("https://www.googleapis.com/upload/session",r=>{
+    if(relay)return r.abort();
+    expect(r.request().headers().authorization).toBeUndefined();
+    received=r.request().postDataBuffer().length;
+    return r.fulfill({headers:{"Access-Control-Allow-Origin":"*"},json:{ok:true}});
+  });
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByText("Comunidade").click();
+  await page.getByText("Enviar arquivo",{exact:true}).click();
+  await page.getByLabel("Escolher vídeo").setInputFiles({name:"Minha.serie.S01E02.mp4",mimeType:"video/mp4",buffer:Buffer.from("abcdef")});
+  await expect(page.getByLabel("Título do episódio")).toHaveValue("Piloto");
+  expect(started).toBe(false);
+  await page.locator(".vc-community").getByRole("checkbox").check();
+  await page.getByText("Enviar para análise").click();
+  await expect(page.locator(".vc-community article")).toContainText("Pendente");
+  expect(submitted).toBe(true);
+});
+test("Admin visualiza várias cotas e pausa uma conta",async({page})=>{
+  let active=true;
+  await page.route("**/api/catalog-shared",r=>r.fulfill({json:{version:1,revision:0,items:[]}}));
+  await page.route("**/api/storage",r=>{
+    if(r.request().method()==="POST")active=r.request().postDataJSON().active;
+    return r.fulfill({json:{configured:true,accounts:["a","b"].map(id=>({id,email:id+"@example.org",limit:15000000000,used:2000000000,active:id==="a"?active:true,online:true}))}});
+  });
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByText("Admin",{exact:true}).click();
+  await page.getByLabel("Chave de administração").fill("x".repeat(32));
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab",{name:"Armazenamento"}).click();
+  await expect(page.getByText(/13 GB livres/)).toHaveCount(2);
+  await page.getByText("Pausar envios").first().click();
+  await expect(page.getByText("Ativar envios")).toHaveCount(1);
+});

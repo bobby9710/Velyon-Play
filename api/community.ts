@@ -1,3 +1,4 @@
+import {shareApproved,DriveError,type Managed} from "../scripts/storage-drive.ts";
 import {randomUUID,createHash} from "node:crypto";
 import {MongoClient} from "mongodb";
 import {readAccount,isAccountOrigin} from "../scripts/account-session.ts";
@@ -11,7 +12,7 @@ import {readStoredCatalog} from "./catalog-shared.ts";
 
 let client:MongoClient|undefined;
 let ttl:Promise<string>|undefined;
-type Row=Submission & {owner:string;environment:string;authorized:true;reviewed?:number};
+type Row=Submission & {managed?:Managed;owner:string;environment:string;authorized:true;reviewed?:number};
 class Invalid extends Error {}
 function field(value:unknown,max=250){
   if(typeof value!=="string"||value.length>max)throw new Invalid("Confira os campos e o tamanho dos textos.");
@@ -118,7 +119,7 @@ export default async function handler(req:any,res:any){
     const rows=db.collection<Row>("community_submissions");
     if(req.method==="GET"){
       const filter=admin?{environment,status:"Pendente" as const}:{environment,owner:owner!};
-      const list=await rows.find(filter,{projection:{owner:0,environment:0}}).sort({created:admin?1:-1}).limit(50).toArray();
+      const list=await rows.find(filter,{projection:{owner:0,environment:0,...(!admin?{managed:0}:{})}}).sort({created:admin?1:-1}).limit(50).toArray();
       return res.json({list});
     }
     const b=req.body;
@@ -133,7 +134,14 @@ export default async function handler(req:any,res:any){
         {_id:environment+":"+owner+":"+b.action+":"+Math.floor(now/3600000)},
         {$inc:{count:1},$setOnInsert:{expiresAt:new Date(now+7200000)}},{upsert:true,returnDocument:"after"});
       if((limit?.count||0)>(b.action==="identify"?60:20))return res.status(429).json({error:"Limite de envios por hora atingido."});
-      if(b.action==="identify")return res.json({draft:await identify(b.url,field(b.hint??""))});
+      if(b.action==="identify"){
+        if(b.fileName){
+          const name=field(b.fileName,234);
+          const draft=await identify("https://example.org/upload.mp4",field(b.hint??"")||name);
+          return res.json({draft:{...draft,url:""}});
+        }
+        return res.json({draft:await identify(b.url,field(b.hint??""))});
+      }
       if(b.authorized!==true||!b.draft)throw new Invalid("Confirme a autorização para compartilhar.");
       const draft=validateDraft(b.draft);
       const _id=createHash("sha256").update(JSON.stringify([environment,owner,draft.url])).digest("hex");
@@ -162,11 +170,12 @@ export default async function handler(req:any,res:any){
       const next=publishDraft(stored?readStoredCatalog(stored):{version:1,revision:0,items:[]},draft);
       await catalogs.updateOne({_id:id},{$set:next},{session,upsert:true});
       await rows.updateOne(filter,{$set:{draft,status:"Aprovado",reviewed}},{session});
+      if(row.managed)await shareApproved(db,row.managed);
       return {catalog:next};
     }));
     return res.json(result);
   }catch(e:any){
-    if(e instanceof Invalid)return res.status(400).json({error:e.message});
+    if(e instanceof Invalid||e instanceof DriveError)return res.status(400).json({error:e.message});
     if(e.code===11000)return res.status(409).json({error:"Já existe um envio para este link."});
     return res.status(503).json({error:"Falha ao acessar a comunidade. Tente novamente."});
   }
