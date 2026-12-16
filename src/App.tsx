@@ -611,16 +611,15 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} onPlayingCapture={e=>{const el=e.target as HTMLMediaElement;if(musicPlaying && playing && el.dataset.counted!==playing.id){el.dataset.counted=playing.id;updateMusic(playing,"play")}}} className={miniPlayer ? "music-dock" : undefined}
 >
 {miniPlayer && <aside className="music-dock-toolbar" aria-label="Miniplayer de música">
-  <MiniPlayer key={playing.id} item={playing} media={()=>musicDock.current?.querySelector<HTMLMediaElement>("audio,video")} onClose={stopPlayback}/>
-  <button className="music-dock-expand" data-focusable onClick={() => {
-    setMusicMinimized(false);
-    requestAnimationFrame(() => musicDock.current?.querySelector<HTMLButtonElement>("header button")?.focus());
-  }}>Expandir</button>
-  {(playing.youtubeId ? (!!pip || /^https?:$/.test(location.protocol)) : document.pictureInPictureEnabled) &&
-    <button data-focusable aria-label="Abrir janela flutuante" onClick={floatMusic}>PiP</button>}
-  {playbackPrevious && <button data-focusable onClick={() => void play(playbackPrevious)}>Anterior</button>}
-  {playbackNext && <button data-focusable onClick={() => void play(playbackNext)}>Próxima</button>}
-
+  <MiniPlayer key={playing.id} item={playing} media={()=>musicDock.current?.querySelector<HTMLMediaElement>("audio,video")}
+    onClose={stopPlayback}
+    onExpand={() => {
+      setMusicMinimized(false);
+      requestAnimationFrame(() => musicDock.current?.querySelector<HTMLButtonElement>("header button")?.focus());
+    }}
+    onFloat={(playing.youtubeId ? (!!pip || /^https?:$/.test(location.protocol)) : document.pictureInPictureEnabled) ? floatMusic : undefined}
+    previous={playbackPrevious ? () => void play(playbackPrevious) : undefined}
+    next={playbackNext ? () => void play(playbackNext) : undefined}/>
 </aside>}
 <Playback kids={kids} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
   episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&

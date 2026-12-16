@@ -1172,6 +1172,13 @@ test("miniplayer de música mantém o mesmo vídeo ao navegar e expandir", async
   await player(page).getByRole("button",{name:"Minimizar música"}).click();
   const dock = page.getByRole("complementary",{name:"Miniplayer de música"});
   await expect(dock).toBeVisible();
+  const originalSize=page.viewportSize();
+  for(const size of [{width:360,height:760},{width:640,height:360},originalSize]){
+    await page.setViewportSize(size);
+    await expect(dock.getByRole("slider",{name:"Progresso"})).toBeVisible();
+    await expect(dock.getByRole("button",{name:"Expandir"})).toBeInViewport({ratio:1});
+    expect(await dock.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
   await nav(page,"Início").click();
   await expect(dock).toBeVisible();
   await expect(media(page)).toHaveAttribute("data-persisted","yes");
