@@ -1,5 +1,4 @@
 // Smoke test using the deployed environment. Never output credentials or signed URLs.
-import {writeFile} from "node:fs/promises";
 async function check(){
   const result={};
   if(!process.env.JAMENDO_CLIENT_ID?.trim())return {status:"missing"};
@@ -22,6 +21,6 @@ async function check(){
   }catch(e){result.status=e?.name==="TimeoutError"?"timeout":"failed"}
   return result;
 }
-if(process.env.VERCEL_ENV==="production"){
-  await writeFile("dist/jamendo-check.json",JSON.stringify(await check()));
-}else if(process.argv.includes("--test"))console.log(await check());
+const result=await check();
+console.log(result);
+if(!result.audio || !(result.trending>0 && result.new>0 && result.search>0))process.exitCode=1;
