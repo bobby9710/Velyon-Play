@@ -54,6 +54,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
   const [key, setKey] = useState("");
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const [selected, select] = useState("");
+  const [applyTitle, setApplyTitle] = useState(false);
   const [draft, setDraft] = useState<Draft>(empty);
   const [matchesTmdb, setMatchesTmdb] = useState<{id: number; title: string; year: string}[]>([]);
   const [tmdbStatus, setTmdbStatus] = useState("");
@@ -85,6 +86,12 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         item.episode && "E" + item.episode].filter(Boolean).join(" ")).includes(term));
   }, [items, query, filter, source]);
   const episodic = editingDrive ? !!drive?.seriesId : draft.kind !== "Filme";
+  const original = drive ?? catalog?.items.find(item => item.id === selected);
+  const sameSeries = original?.seriesId && original.kind === draft.kind &&
+    (editingDrive || seriesName(original.seriesTitle ?? "") === seriesName(draft.series));
+  const siblings = sameSeries ? items.filter(item => item.seriesId === original.seriesId &&
+    item.kind === original.kind && item.id !== selected) : [];
+  const bulkTitle = applyTitle && siblings.length > 0;
   const series = Array.from(new Set(items.filter(item => item.kind === draft.kind).flatMap(item => item.seriesTitle || [])));
 
   const hidden = shelfDraft ?? catalog?.hiddenShelves ?? [];
@@ -102,6 +109,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     lookup.current?.abort();
     setTmdbStatus("");
     select(id);
+    setApplyTitle(false);
     setMatchesTmdb([]);
     report("");
     setDraft(item && item.kind !== "Canal" ? {
@@ -204,6 +212,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     event.preventDefault();
     lookup.current?.abort();
     setTmdbStatus("");
+    const success = bulkTitle ? "Título aplicado aos " + (siblings.length + 1) + " episódios." : "Salvo e publicado no Velyon.";
     const addNext = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next";
     try {
       if (editingDrive) {
@@ -221,9 +230,17 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
             throw new Error("Já existe um episódio com esse número na temporada.");
           edits.push({ key: drive.id, title: draft.title.trim(), season: draft.season, episode: draft.episode });
         }
-        const kept = (catalog.driveEdits ?? []).filter(e => !edits.some(edit => edit.key === e.key));
-        if (await publish(catalog.items, catalog.featuredIds, catalog.hiddenShelves, [...kept, ...edits]))
-          report("Salvo e publicado no Velyon.");
+        if (bulkTitle) {
+          for (const item of siblings) {
+            edits.push({ key: item.id, title: draft.title.trim(), season: item.season, episode: item.episode });
+          }
+        }
+        const changed = new Set(edits.map(edit => edit.key));
+        const kept = (catalog.driveEdits ?? []).filter(e => !changed.has(e.key));
+        if (await publish(catalog.items, catalog.featuredIds, catalog.hiddenShelves, [...kept, ...edits])) {
+          setApplyTitle(false);
+          report(success);
+        }
         return;
       }
       const source = videoSource(draft.video.trim());
@@ -234,7 +251,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
       const seriesTitle = draft.series.trim();
       const existingSeries = catalog?.items.find(item => item.kind === draft.kind &&
         seriesName(item.seriesTitle ?? "") === seriesName(seriesTitle));
-      const seriesId = existingSeries?.seriesId || "shared-series-" + crypto.randomUUID();
+      const seriesId = (sameSeries && original.seriesId) || existingSeries?.seriesId || "shared-series-" + crypto.randomUUID();
       const entry: Item = {
         id: selected || "shared-" + crypto.randomUUID(), title, kind: draft.kind,
         genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
@@ -252,7 +269,10 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         throw new Error("Já existe um episódio com esse número na temporada.");
       }
       const shared = catalog?.items ?? [];
-      const updated = selected ? shared.map(item => item.id === selected ? entry : item) : [...shared, entry];
+      const updated = selected ? shared.map(item => {
+        if (item.id === selected) return entry;
+        return bulkTitle && item.seriesId === seriesId && item.kind === draft.kind ? { ...item, title } : item;
+      }) : [...shared, entry];
       if (await publish(updated)) {
         if (addNext && episodic) {
           const last = Math.max(draft.episode, ...updated.filter(item => item.seriesId === seriesId &&
@@ -262,7 +282,8 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         } else {
           select(entry.id);
         }
-        report("Salvo e publicado no Velyon.");
+        setApplyTitle(false);
+        report(success);
       }
     } catch (error) { report((error as Error).message); }
   }
@@ -278,6 +299,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
   }
 
   function update<K extends keyof Draft>(name: K, value: Draft[K]) {
+    if (!editingDrive && (name === "kind" || name === "series")) setApplyTitle(false);
     if (name === "kind" || name === (episodic ? "series" : "title")) {
       lookup.current?.abort();
       setMatchesTmdb([]);
@@ -350,7 +372,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         <fieldset disabled={busy}>
           <legend>{selected ? "Editar título" : "Cadastrar título"}</legend>
           {editingDrive && <p>O arquivo original permanece no acervo. {episodic &&
-            "Nome da série, capa, gênero, ano, sinopse, áudio e legendas valem para todos os episódios. Título, temporada e número valem só para este episódio."}</p>}
+            "Nome da série, capa, gênero, ano, sinopse, áudio e legendas valem para todos os episódios. Temporada e número valem só para este episódio."}</p>}
           <label>Tipo<select disabled={editingDrive} data-focusable value={draft.kind} onChange={event => update("kind", event.target.value as Kind)}>
             <option value="Filme">Filme ou curta</option><option>Série</option><option>Anime</option>
           </select></label>
@@ -365,6 +387,11 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           </>}
           <label>{editingDrive && episodic ? "Título do episódio" : "Título"}<input data-focusable required maxLength={editingDrive ? 500 : 250} value={draft.title}
             onChange={event => update("title", event.target.value)}/></label>
+          {siblings.length > 0 && <>
+            <label><input data-focusable type="checkbox" checked={applyTitle}
+              onChange={event => setApplyTitle(event.target.checked)}/> Aplicar este título a todos os {siblings.length + 1} episódios</label>
+            {bulkTitle && <small>Ao salvar, os títulos individuais de todas as temporadas de “{draft.series}” serão substituídos por “{draft.title.trim()}”.</small>}
+          </>}
           {!editingDrive && <>
           <label>Link do vídeo<input data-focusable required type="url" value={draft.video} aria-describedby="shared-video-help"
             onChange={event => setDraft(previous => ({ ...previous, video: event.target.value, kidsApproved: false }))}/></label>

@@ -177,6 +177,13 @@ test("moves a published movie into its series without changing its ID", async ({
     id: movie.id, kind: "Série", seriesId: "shared-series-resgate", episode: 10,
     description: movie.description, license: movie.license,
   });
+  await page.getByRole("combobox",{name:"Título cadastrado"}).selectOption(movie.id);
+  await page.getByLabel("Título",{exact:true}).fill("Resgate");
+  await page.getByLabel("Aplicar este título a todos os 2 episódios").check();
+  await page.getByText("Salvar e publicar",{exact:true}).click();
+  await expect(page.getByText("Título aplicado aos 2 episódios.")).toBeVisible();
+  expect(catalog.items.map(item => [item.title,item.episode,item.youtubeId]))
+    .toEqual([["Resgate",10,"aaaaaaaaaaa"],["Resgate",1,"bbbbbbbbbbb"]]);
 });
 
 test("imports all 195 videos from a playlist as one animated series", async ({ page }) => {
@@ -263,6 +270,15 @@ test("edita Solo Leveling do Drive sem duplicar ou trocar a fonte", async ({page
   expect(catalog.driveEdits).toHaveLength(2);
   await expect(rows.last()).toContainText("Solo Leveling · T1 E2");
   await expect(rows.last()).toContainText("Online HD");
+  const all = page.getByLabel("Aplicar este título a todos os 2 episódios");
+  await expect(all).not.toBeChecked();
+  await page.getByLabel("Título do episódio",{exact:true}).fill("Solo Leveling");
+  await all.check();
+  await page.getByText("Salvar e publicar",{exact:true}).click();
+  await expect(page.getByText("Título aplicado aos 2 episódios.")).toBeVisible();
+  await expect(all).not.toBeChecked();
+  expect(catalog.driveEdits.filter(e => e.episode).map(e => [e.title,e.season,e.episode]))
+    .toEqual([["Solo Leveling",1,1],["Solo Leveling",1,2]]);
   await page.reload();
   await page.getByRole("button",{name:"Animes",exact:true}).first().click();
   const anime = page.locator(".media-card").filter({hasText:"Solo Leveling"});
