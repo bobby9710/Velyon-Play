@@ -236,3 +236,9 @@
   .vm-volume {margin:0}
   .vm-mini__time {margin:0}
 }
+.vm-card__cover .vm-resume-time {
+  position:absolute;bottom:9px;left:9px;z-index:1;
+  background:#0b081beb;color:#fff;border-left:3px solid #ae89ff;
+  border-radius:5px;padding:5px 9px;font-size:12px;font-weight:650;
+  font-variant-numeric:tabular-nums;pointer-events:none;
+}

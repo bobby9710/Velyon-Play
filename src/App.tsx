@@ -577,7 +577,7 @@ return <div className={kids ? "app kids-mode" : "app"} data-immersive={immersive
     refresh={() => refreshProgress(n => n + 1)}/>
   {(loadingShared || loadingCatalog) && <LoadingPosters/>}
   {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/>}
-</>:page==="Rádio"&&!kids?null:page==="Música"&&!kids?<MusicPage opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
+</>:page==="Rádio"&&!kids?null:page==="Música"&&!kids?<MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
   <button data-focusable aria-pressed={scheduleView} onClick={() => setScheduleView(true)}><Layers size={18}/> Programação</button>

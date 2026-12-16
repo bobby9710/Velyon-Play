@@ -26,7 +26,8 @@ export function TrackCard({ track, rank, onPlay, isFavorite, onToggleFavorite }:
 
   return (
     <article className="vm-card">
-      <button data-focusable className="vm-card__cover" onClick={() => onPlay(track)} aria-label={`Tocar ${track.title}${rank?" · posição "+rank:""}`}>
+      <button data-focusable className="vm-card__cover" onClick={() => onPlay(track)} aria-label={track.resumeAt ? `Continuar ${track.title} em ${track.resumeAt}` : `Tocar ${track.title}${rank?" · posição "+rank:""}`}>
+        {track.resumeAt && <span className="vm-resume-time">Continuar · {track.resumeAt}</span>}
         {rank && <span className="vm-rank">{rank}</span>}
         <img src={track.thumbnail} alt="" loading="lazy" />
         <span className="vm-card__play" aria-hidden="true">

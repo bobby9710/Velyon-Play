@@ -7,6 +7,7 @@ export interface Track {
   artist: string;
   thumbnail: string;
   videoId?: string;
+  resumeAt?: string;
   kind?: TrackKind;
 }
 

@@ -157,6 +157,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     let poll: number | undefined;
     let pendingResume = 0;
     let started = false;
+    let finished = false;
     let startupTimer: number | undefined;
     setNeedsSound(false);
     const blocked = () => {
@@ -166,7 +167,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     };
     const key = profileKey("velyon-progress-" + item.id);
     const saveProgress = (ended = false) => {
-      if (!player || preview.current || !started) return;
+      if (!player || preview.current || !started || finished) return;
       const current = player.getCurrentTime();
       const duration = player.getDuration();
       try {
@@ -191,6 +192,8 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
         if (player && [-1, 2, 5].includes(player.getPlayerState())) blocked();
       }, 2500);
     };
+    const saveOnHide = () => saveProgress();
+    window.addEventListener("pagehide",saveOnHide);
     void loadYouTubeApi().then(api => {
       if (!active || !iframe.current) return;
       player = new api.Player(iframe.current, {
@@ -213,6 +216,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
           onStateChange: event => {
             if (!active || preview.current) return;
             if (event.data === api.PlayerState.PLAYING) {
+              finished = false;
               if (!started && !kids) countMusic(item);
               if (!started) setNeedsSound(event.target.isMuted());
               started = true;
@@ -220,7 +224,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
             }
             player = event.target;
             restoreProgress();
-            if (event.data === api.PlayerState.ENDED) { saveProgress(true); if (shouldAdvance.current) nextAction.current?.(); }
+            if (event.data === api.PlayerState.ENDED) { saveProgress(true); finished = true; if (shouldAdvance.current) nextAction.current?.(); }
             else if (event.data === api.PlayerState.PAUSED) saveProgress();
           },
         },
@@ -230,6 +234,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     });
     return () => {
       active = false;
+      window.removeEventListener("pagehide",saveOnHide);
       startPrepared.current = null;
       window.clearTimeout(startupTimer);
       if (poll !== undefined) window.clearInterval(poll);

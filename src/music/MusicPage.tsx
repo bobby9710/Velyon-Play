@@ -17,7 +17,7 @@ function track(item:Item):Track {
     kind:/ao vivo|\blive\b/i.test(item.title)?"ao-vivo":/áudio|audio/i.test(item.title)||/\.(mp3|aac|m4a)(\?|$)/i.test(item.stream||"")?"audio":/musica(l|is)/i.test(item.genre)?"musical":"clipe"};
 }
 
-export default function MusicPage({opened,items,play}:{opened:{current:boolean};items:Item[];play:(queue:Item[])=>void}) {
+export default function MusicPage({opened,items,play,progressOf,activeId}:{progressOf:(id:string)=>number;activeId?:string;opened:{current:boolean};items:Item[];play:(queue:Item[])=>void}) {
   const [genre,setGenre]=useState<Genre>("Em alta");
   const [query,setQuery]=useState("");
   const [scope,setScope]=useState<Scope>("youtube");
@@ -78,6 +78,12 @@ export default function MusicPage({opened,items,play}:{opened:{current:boolean};
   const saved=favorites().map(resolve).filter((v):v is Track=>!!v);
   const history=recentMusic();
   const recent=history.map(r=>resolve(r.item)).filter((v):v is Track=>!!v);
+  const continuing=recent.flatMap(t=>{
+    const seconds=Math.floor(progressOf(t.id));
+    if(t.id===activeId || !Number.isFinite(seconds) || seconds<1)return [];
+    return [{...t,resumeAt:Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")}];
+  });
+  const played=home?recent.filter(t=>!continuing.some(c=>c.id===t.id)):recent;
   const popular=history.filter(r=>r.plays>1).sort((a,b)=>b.plays-a.plays).map(r=>resolve(r.item)).filter((v):v is Track=>!!v);
   const results=trending.tracks.map(track);
   const releases=fresh.tracks.map(track).filter(t=>!results.some(v=>v.id===t.id));
@@ -119,6 +125,7 @@ export default function MusicPage({opened,items,play}:{opened:{current:boolean};
           {labels[i]} · {row.error} <button data-focusable className="vm-btn" onClick={row.retry}>Tentar novamente</button>
         </p>)}
         {results[0]&&<Hero onReady={()=>setArtReady(true)} track={results[0]} {...actions(results)}/>}
+        {home&&<TrackShelf title="Continuar ouvindo" tracks={continuing.slice(0,12)} {...actions(continuing)}/>}
         <TrackShelf title={labels[0]+" · YouTube"} ranked={home} tracks={home?results.slice(0,50):results.slice(1)}
           {...actions(results)}/>
         {rows.map((row,i)=>{
@@ -127,7 +134,7 @@ export default function MusicPage({opened,items,play}:{opened:{current:boolean};
         })}
         <TrackShelf title={(home?"Lançamentos nacionais":"Novidades em "+genre)+" · YouTube"}
           tracks={releases} {...actions(releases)}/>
-        <TrackShelf title="Tocadas recentemente" tracks={recent.slice(0,12)} {...actions(recent)}/>
+        <TrackShelf title="Tocadas recentemente" tracks={played.slice(0,12)} {...actions(played)}/>
         <TrackShelf title="Mais ouvidas por você" tracks={popular} {...actions(popular)}/>
         <TrackShelf title="Do seu catálogo" tracks={catalog} {...actions(catalog)}/>
         {mix.length>0&&<button data-focusable className="vm-btn vm-mix" onClick={()=>play(shuffleMusicQueue(mix))}>Tocar mix aleatório · {mix.length}</button>}

@@ -147,3 +147,40 @@ test("PiP oferece retomada manual se o navegador bloquear o som",async({page})=>
   await resume.click();
   await expect(resume).toHaveCount(0);
 });
+
+test("Continuar ouvindo restaura o segundo salvo e retira a faixa concluída",async({page})=>{
+  await page.route(/^https:/,r=>r.abort());
+  await page.route("**/api/music?*",r=>r.fulfill({json:{tracks:[]}}));
+  await page.addInitScript(()=>{
+    const item={id:"music-abcdefghijk",youtubeId:"abcdefghijk",title:"Meu som",description:"Artista",kind:"Filme",genre:"Música",image:"/favicon.svg"};
+    localStorage.setItem("velyon-music-plays",JSON.stringify([{item,time:Date.now(),plays:1}]));
+    localStorage.setItem("velyon-progress-"+item.id,"83.5");
+    window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class {
+      constructor(frame,{events}){
+        this.position=0;
+        this.getVolume=()=>80;
+        this.isMuted=()=>false;
+        this.unMute=this.destroy=()=>{};
+        this.getDuration=()=>200;
+        this.getCurrentTime=()=>this.position;
+        this.getPlayerState=()=>1;
+        this.seekTo=t=>window.resumed=this.position=t;
+        this.playVideo=()=>setTimeout(()=>events.onStateChange({data:1,target:this}),0);
+        window.finishMusic=()=>events.onStateChange({data:0,target:this});
+        queueMicrotask(()=>events.onReady({target:this}));
+      }
+    }};
+  });
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByRole("button",{name:"Música",exact:true}).click();
+  const shelf=page.getByRole("region",{name:"Continuar ouvindo"});
+  await shelf.getByRole("button",{name:"Continuar Meu som em 1:23"}).click();
+  await expect.poll(()=>page.evaluate(()=>window.resumed)).toBe(83.5);
+  await page.getByText("Minimizar música").click();
+  await expect(shelf).toHaveCount(0);
+  await page.evaluate(()=>window.finishMusic());
+  await page.getByLabel("Fechar miniplayer de música").click();
+  await expect(page.getByRole("region",{name:"Tocadas recentemente"})).toContainText("Meu som");
+  await expect(shelf).toHaveCount(0);
+  expect(await page.evaluate(()=>localStorage.getItem("velyon-progress-music-abcdefghijk"))).toBeNull();
+});
