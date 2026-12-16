@@ -21,11 +21,27 @@ test("busca música, minimiza e transfere o clipe para PiP",async({page})=>{
   await expect(page.locator(".music-dock iframe")).toBeVisible();
   const request=page.context().waitForEvent("request",r=>r.url().includes("youtube-nocookie.com/embed/abcdefghijk") && new URL(r.url()).searchParams.has("origin"));
   await page.context().route("https://www.youtube-nocookie.com/**",r=>r.fulfill({body:"video"}));
+  let release;
+  const ready=new Promise(resolve=>release=resolve);
+  await page.context().route("https://www.youtube.com/iframe_api",async route=>{
+    await ready;
+    await route.fulfill({contentType:"application/javascript",body:`
+      window.YT={Player:class {
+        constructor(frame,{events}){
+          this.playVideo=()=>events.onStateChange({data:1,target:this});
+          events.onReady({target:this});
+        }
+      }};
+      window.onYouTubeIframeAPIReady();
+    `});
+  });
   await page.getByLabel("Abrir janela flutuante").click();
   const embed=await request;
   const origin=new URL(page.url()).origin;
   expect(new URL(embed.url()).searchParams.get("origin")).toBe(origin);
   expect(await embed.headerValue("referer")).toBe(origin+"/");
+  await expect(page.locator(".music-dock iframe")).toBeVisible();
+  release();
   await expect(page.locator(".music-dock")).toHaveCount(0);
   await page.evaluate(()=>window.documentPictureInPicture?.window?.close());
   for(const popup of page.context().pages()) if(popup!==page && !popup.isClosed()) await popup.close();
@@ -112,4 +128,22 @@ test("Música aguarda seis prateleiras antes de abrir e reutiliza o cache",async
   await expect(page.locator(".vm-intro")).toHaveCount(0);
   expect(count).toBe(6);
   expect(requests).toEqual([]);
+});
+
+test("PiP oferece retomada manual se o navegador bloquear o som",async({page})=>{
+  await page.route("https://www.youtube-nocookie.com/**",r=>r.fulfill({body:"video"}));
+  await page.route("https://www.youtube.com/iframe_api",r=>r.fulfill({contentType:"application/javascript",body:`
+    window.YT={Player:class {
+      constructor(frame,{events}){
+        this.unMute=()=>this.allowed=true;
+        this.playVideo=()=>this.allowed ? events.onStateChange({data:1,target:this}) : events.onAutoplayBlocked({target:this});
+        events.onReady({target:this});
+      }
+    }};
+    window.onYouTubeIframeAPIReady();
+  `}));
+  await page.goto("/music-pip.html?v=abcdefghijk");
+  const resume=page.getByRole("button",{name:/Continuar com som/});
+  await resume.click();
+  await expect(resume).toHaveCount(0);
 });

@@ -273,7 +273,15 @@ async function floatMusic() {
     win.document.body.append(frame);
     floating.current = win;
     win.addEventListener("pagehide",()=>{if(floating.current===win) floating.current=null;},{once:true});
-    stopPlayback();
+    // Keep the dock audible until the new player confirms playback.
+    win.addEventListener("message",function transfer(event) {
+      if(event.source!==frame.contentWindow || event.origin!==location.origin ||
+        event.data!=="velyon-pip-playing" || floating.current!==win || win.closed) return;
+      win.removeEventListener("message",transfer);
+      const seconds=youtubePosition(playing.id);
+      if(seconds>0) frame.contentWindow?.postMessage({resumeAt:seconds},location.origin);
+      stopPlayback();
+    });
   } catch { setDesktopStatus("Janela flutuante indisponível. Use o miniplayer no Velyon."); }
 }
 
