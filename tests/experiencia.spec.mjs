@@ -119,23 +119,25 @@ test("TV permite sair do seletor de temporada com as setas", async ({page}) => {
   await expect(dialog.getByRole("button", {name:"Assistir", exact:true})).toBeFocused();
 });
 
-test("início separa sugestões por histórico e lançamentos por ano", async ({page}) => {
+test("início separa sugestões por histórico e adições por data de cadastro", async ({page}) => {
   const year = await page.evaluate(() => new Date().getFullYear());
   const entries = [...items,
-    {...film, id:"shared-new", title:"Estreia", year},
-    {...film, id:"shared-last", title:"Temporada anterior", year:year-1},
-    {...film, id:"shared-old", title:"Reencontro", year:year-5},
+    {...film, id:"shared-new", title:"Estreia", year, addedAt:200},
+    {...film, id:"shared-last", title:"Temporada anterior", year:year-1, addedAt:300},
+    {...film, id:"shared-old", title:"Reencontro", year:year-5, addedAt:100},
     {...film, id:"shared-future", title:"Futuro", year:year+1, genre:"Música"},
   ];
   await page.route("**/api/catalog-shared", route => route.fulfill({json:{version:1,revision:5,items:entries}}));
   await page.evaluate(() => localStorage.setItem("velyon-history", JSON.stringify(["shared-film"])));
   await page.reload();
-  const recent = page.getByRole("region",{name:"Lançamentos recentes"});
-  await expect(recent.locator(".media-title")).toHaveText(["Estreia","Temporada anterior"]);
-  const suggestions = page.getByRole("region",{name:"Para você",exact:true});
+  const recent = page.getByRole("region",{name:"Adicionados recentemente"});
+  await expect(recent.locator(".media-title").first()).toHaveText("Temporada anterior");
+  await expect(recent.locator(".media-title").nth(1)).toHaveText("Estreia");
+  await expect(recent.getByText("Estação Azul")).toHaveCount(1);
+  const suggestions = page.getByRole("region",{name:"Recomendados para você",exact:true});
   await expect(suggestions).toContainText("Reencontro");
   await expect(suggestions).not.toContainText("Horizonte");
-  await expect(suggestions).not.toContainText("Estreia");
+  await expect(suggestions).toContainText("Estreia");
   await page.evaluate(() => localStorage.removeItem("velyon-history"));
   await page.reload();
   await expect(recent).toBeVisible();
@@ -198,12 +200,15 @@ test("admin agrupa falhas por fonte e salva a visibilidade das prateleiras", asy
   await expect(page.getByRole("row",{name:/media.example.test/})).toContainText("600 ms");
   await expect(page.getByRole("row",{name:/Drive local/})).toContainText("Sem medições");
   await page.getByText("Prateleiras da página inicial",{exact:true}).click();
-  await page.getByRole("checkbox",{name:"Filmes em destaque",exact:true}).uncheck();
+  await page.getByRole("checkbox",{name:"Filmes dublados PT-BR",exact:true}).uncheck();
+  await page.getByRole("button",{name:"Subir Filmes dublados PT-BR"}).click();
   await page.getByRole("button",{name:"Salvar prateleiras"}).click();
   await expect(page.getByText("Prateleiras atualizadas.")).toBeVisible();
   await menu(page,"Início").click();
-  await expect(page.getByRole("region",{name:"Filmes em destaque",exact:true})).toHaveCount(0);
-  await expect(page.getByRole("region",{name:"Séries",exact:true})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Filmes dublados PT-BR",exact:true})).toHaveCount(0);
+  expect(catalog.shelfOrder.slice(0,2)).toEqual(["filmes","recentes"]);
+  expect(catalog.hiddenShelves).toContain("Filmes em destaque");
+  await expect(page.getByRole("region",{name:"Adicionados recentemente",exact:true})).toBeVisible();
 });
 
 test("perfil pareado envia favoritos ao segundo aparelho", async ({page, browser}) => {
@@ -270,4 +275,44 @@ test("conta restaura favoritos no Principal sem alterar os do convidado", async 
   await page.goto("/?conta=ok");
   await expect(page.getByRole("region",{name:"Minha lista",exact:true})).toContainText("Horizonte");
   expect(await page.evaluate(() => localStorage.getItem("velyon-favorites"))).toBe('["convidado"]');
+});
+
+test("home limita pôsteres, carrega sob demanda e permite navegar nas duas direções", async ({page}) => {
+  const titles = Array.from({length:25}, (_, i) => ({...film, id:"shared-film-"+i, title:"Obra "+i,
+    addedAt:1000+i, audioLanguages:["pt-BR"]}));
+  await page.route("**/api/catalog-shared", route => route.fulfill({json:{version:1,revision:1,
+    shelfOrder:["filmes","recentes","animes"],items:titles}}));
+  await page.reload();
+  const row = page.getByRole("region",{name:"Filmes dublados PT-BR"});
+  await expect(row.locator(".home-poster")).toHaveCount(20);
+  await expect(page.locator(".pending-posters, .pending-live").first()).toBeAttached();
+  const rail = row.locator(".poster-track");
+  await rail.hover();
+  await row.getByRole("button",{name:/Avançar em/}).click();
+  await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  await row.getByRole("button",{name:/Voltar em/}).click();
+  await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBe(0);
+  await page.locator(".pending-live").first().scrollIntoViewIfNeeded();
+  await expect(page.getByRole("region",{name:"Ao vivo no RS"})).toBeVisible();
+});
+
+test("home reserva espaço enquanto carrega e exibe pôsteres 2:3 no celular", async ({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  let release;
+  const gate = new Promise(resolve=>{release=resolve});
+  await page.route("**/api/catalog-shared", async route=>{
+    await gate;
+    await route.fulfill({json:{version:1,revision:1,items}});
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expect(page.locator(".poster-loading")).toBeVisible();
+  release();
+  await expect(page.locator(".poster-loading")).toHaveCount(0);
+  const poster = page.locator(".home-poster").first();
+  await expect(poster).toBeVisible();
+  const box = await poster.boundingBox();
+  expect(box.width/box.height).toBeCloseTo(2/3,2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await poster.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
 });

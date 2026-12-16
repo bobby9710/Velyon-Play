@@ -53,7 +53,8 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
         (!Array.isArray(item.sources) || !item.sources.every(url => !!httpsUrl(url)))) {
       throw new Error("Fonte inválida em " + item.id);
     }
-    if (item.year !== undefined && (!Number.isInteger(item.year) || item.year < 1888 || item.year > 2100) ||
+    if (item.addedAt !== undefined && (!Number.isSafeInteger(item.addedAt) || item.addedAt < 0) ||
+        item.year !== undefined && (!Number.isInteger(item.year) || item.year < 1888 || item.year > 2100) ||
         item.durationMinutes !== undefined && (!Number.isFinite(item.durationMinutes) || item.durationMinutes <= 0) ||
         [item.season, item.episode].some(n => n !== undefined && (!Number.isInteger(n) || n < 1)) ||
         [item.seriesId, item.seriesTitle, item.epgId, item.rating].some(value => value !== undefined && !text(value)) ||

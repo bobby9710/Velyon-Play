@@ -466,6 +466,7 @@ test("retoma pelo cartão inicial e remove o progresso", async ({ page }) => {
 
 test("volta ao canal gaúcho selecionado na tela inicial", async ({ page }) => {
   await page.goto("/");
+  await page.locator(".pending-live, .browse-shelf[aria-label='Ao vivo no RS']").first().scrollIntoViewIfNeeded();
   const region = page.getByRole("region", {name: "Ao vivo no RS"});
   const band = region.locator(".channel-card").filter({hasText: "Band RS"});
   await band.press("Enter");
@@ -749,6 +750,7 @@ test("explora o destaque e avança pelas fileiras da tela inicial", async ({ pag
   await spotlight.getByRole("button", { name: "Destaque anterior" }).click();
   await expect(title).toHaveText(initial);
 
+  await page.locator(".pending-live, .browse-shelf[aria-label='Ao vivo no RS']").first().scrollIntoViewIfNeeded();
   const regional = page.getByRole("region", { name: "Ao vivo no RS", exact: true });
   const rail = regional.locator(".media-grid");
   const previous = regional.getByRole("button", { name: "Voltar em Ao vivo no RS" });
@@ -953,7 +955,7 @@ test("carrossel usa arte própria em Full HD e mantém a miniatura no catálogo"
   await expect(image).toHaveAttribute("src", /media-amazon\.com/);
   await expect(image).toBeVisible();
   expect(await image.evaluate(element => [element.naturalWidth, element.naturalHeight])).toEqual([1920, 1080]);
-  await expect(card(page, "Três Espiãs Demais: O Filme").locator("img")).toHaveAttribute("src", /zj3f0uvaLEU\/hqdefault\.jpg$/);
+  await expect(page.locator(".home-poster").filter({hasText:"Três Espiãs Demais: O Filme"}).first().locator("img")).toHaveAttribute("src", /zj3f0uvaLEU\/hqdefault\.jpg$/);
 });
 
 test("carrossel volta à capa quando a arte falha e a versão maior é só um placeholder", async ({ page }) => {

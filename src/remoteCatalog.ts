@@ -47,6 +47,7 @@ export function useCatalog() {
   const [feeds] = useState(initialCatalog);
   const current = useRef(feeds);
   const [items, setItems] = useState(() => mergeCatalogs([...packaged, ...feeds], readIdentities()));
+  const [loading, setLoading] = useState(endpoints.length > 0);
   const [status, setStatus] = useState("Catálogo local");
   const refreshCatalog = useRef<() => Promise<void>>(async () => {});
 
@@ -99,6 +100,7 @@ export function useCatalog() {
         setStatus(count === endpoints.length ? "Catálogo atualizado" :
           count ? "Catálogo atualizado parcialmente" : "Catálogo salvo · atualização indisponível");
       } finally {
+        if (active && pending === request) setLoading(false);
         clearTimeout(timer);
       }
     }
@@ -118,5 +120,5 @@ export function useCatalog() {
     };
   }, []);
 
-  return { items, status, refresh: () => refreshCatalog.current() };
+  return { items, loading, status, refresh: () => refreshCatalog.current() };
 }

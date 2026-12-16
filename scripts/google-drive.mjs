@@ -32,7 +32,7 @@ export function parseFolders(value = "") {
 });
 }
 
-const fields = "size,id,name,mimeType,thumbnailLink,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
+const fields = "size,id,name,createdTime,mimeType,thumbnailLink,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
 const seasonEpisodePattern = /(?:^|[^a-z0-9])(S(\d{1,3})[ ._-]*E(\d{1,4}))(?![a-z0-9])/i;
 const numberedEpisodePattern = /(?:^|[^a-z0-9])((?:EP(?:IS[ÓO]DIO)?|E)[ ._-]*(\d{1,4}))(?![a-z0-9])/i;
 const seasonFolderPattern = /^(?:season|temporada|s)[ ._-]*(\d+)$/i;
@@ -80,6 +80,7 @@ export function catalogEntry(file, context) {
   return {
     id: "drive-" + file.id, title: title || (episode ? "Episódio " + episode : file.name),
     kind, genre: provider,
+    ...(Date.parse(file.createdTime) > 0 && { addedAt: Date.parse(file.createdTime) }),
     ...languages,
     description: "Arquivo da sua pasta no " + provider + ".", image: "/favicon.svg",
     driveId: file.id, durationMinutes: Number.isFinite(duration) ? duration : undefined,

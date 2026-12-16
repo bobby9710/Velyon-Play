@@ -3,6 +3,7 @@ import { parseSharedCatalog, sharedCatalogUrl, type SharedCatalog } from "./shar
 import { apiFetch } from "./apiBase";
 
 export function useSharedCatalog(privateDriveUnlocked: boolean) {
+  const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const update = useCallback((next: SharedCatalog) => {
     setCatalog(previous => previous && previous.revision > next.revision ? previous : next);
@@ -16,9 +17,13 @@ export function useSharedCatalog(privateDriveUnlocked: boolean) {
         if (response.ok) update(parseSharedCatalog(await response.json()));
       } catch {}
     }
-    void load();
-    return () => controller.abort();
+    const timeout = window.setTimeout(() => setLoading(false), 9000);
+    void load().finally(() => {
+      window.clearTimeout(timeout);
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => { window.clearTimeout(timeout); controller.abort(); };
   }, [update, privateDriveUnlocked]);
 
-  return { catalog, update };
+  return { catalog, loading, update };
 }

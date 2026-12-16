@@ -2,7 +2,9 @@ import { applyDriveEdits } from "./driveEdits";
 import PlaybackLoader from "./PlaybackLoader";
 import { useProfileSync } from "./profileSync";
 import type { ReactNode } from "react";
-import { discover } from "./discovery";
+import { uniqueWorks } from "./discovery";
+import { buildHome, isShort, isMusic, isDorama } from "./homeShelves";
+import HomeRows, { LoadingPosters } from "./HomeRows";
 import KidsWelcome from "./KidsWelcome";
 import { TitleArt, EpisodeGuide, RelatedTitles } from "./TitleDetails";
 import { flushSync } from "react-dom";
@@ -30,16 +32,12 @@ import ProfileAvatar from "./ProfileAvatar";
 import { moveDirectionalFocus } from "./directionalFocus";
 import LiveSchedule from "./LiveSchedule";
 import ResumeShelf from "./ResumeShelf";
-import BrowseShelf from "./BrowseShelf";
 const RadioScreen = lazy(() => import("./RadioScreen"));
 const SettingsScreen = lazy(() => import("./SettingsScreen"));
 const CloudDriveSettings = lazy(() => import("./CloudDriveSettings"));
 const CatalogEditor = lazy(() => import("./CatalogEditor"));
 const SharedCatalogAdmin = lazy(() => import("./SharedCatalogAdmin"));
 const NAV=[{id:"Início",icon:Home},{id:"TV ao Vivo",icon:Tv},{id:"Rádio",icon:Radio},{id:"Filmes",icon:Clapperboard},{id:"Séries",icon:Layers},{id:"Animes",icon:Sparkles},{id:"Doramas",icon:Globe},{id:"Curtas",icon:Scissors},{id:"Música",icon:Music},{id:"Pesquisar",icon:Search},{id:"Favoritos",icon:Heart},{id:"Histórico",icon:History},{id:"Configurações",icon:Settings},{id:"Admin",icon:SlidersHorizontal}];
-const isShort = (item: Item) => item.kind === "Filme" && item.durationMinutes != null && item.durationMinutes > 0 && item.durationMinutes < 40;
-const isDorama = (item: Item) => item.kind === "Série" && /^(doramas?|[kcj][- ]?drama)$/i.test(item.genre.trim());
-const isMusic = (item: Item) => item.kind !== "Canal" && /^(musicais|musical|m[uú]sicas?|clipes?|videoclipes?)$/i.test(item.genre.trim());
 function OfficialChannelLink({ item }: { item: Item }) {
   const address = liveCatalog.find(channel => channel.id === item.id)?.sourcePage;
   return address ? <a className="secondary" data-focusable href={address} target="_blank" rel="noreferrer">
@@ -183,9 +181,9 @@ function updateSpotlight(settings: SpotlightSettings) {
   setSpotlightSettings(settings);
   try { saveSpotlightSettings(settings); } catch {}
 }
-const [page,setPageState]=useState("Início");const {items:catalogItems,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists(!Capacitor.isNativePlatform() || page === "TV ao Vivo" || page === "Animes");
+const [page,setPageState]=useState("Início");const {items:catalogItems,loading:loadingCatalog,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists(!Capacitor.isNativePlatform() || page === "TV ao Vivo" || page === "Animes");
 const drive = useDriveCatalog();
-const { catalog: sharedCatalog, update: updateSharedCatalog } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess);
+const { catalog: sharedCatalog, loading: loadingShared, update: updateSharedCatalog } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess);
 const [revisions, setRevisions] = useState(readRevisions);
 const [editorDraft, setEditorDraft] = useState<Item[] | null>(null);
 const [draftPreview, setDraftPreview] = useState<Item[] | null>(null);
@@ -263,7 +261,7 @@ const [channelScope,setChannelScope]=useState<ChannelScope>("tested");const [cha
 }, [page]);
 const curated = kids ? [] : sharedCatalog?.featuredIds?.flatMap(id =>
   sharedCatalog.items.find(item => item.id === id) ?? []) ?? [];
-const highlights = curated.length ? curated : items.filter(item => !kids && item.kind === "Filme" && (item.durationMinutes || 0) >= 40).slice(0, 8);
+const highlights = curated.length ? uniqueWorks(curated) : items.filter(item => !kids && item.kind === "Filme" && (item.durationMinutes || 0) >= 40).slice(0, 8);
 useEffect(()=>saveList(profileKey("velyon-favorites"),favorites),[favorites]);useEffect(()=>saveList(profileKey("velyon-history"),history),[history]);
 useEffect(() => {
   const key = (event: KeyboardEvent) => {
@@ -341,18 +339,11 @@ nativeBusy.current=true;setDetail(null);setHistory(h=>[item.id,...h.filter(x=>x!
 function startMusicMix(queue: Item[]) { if (!queue.length) return; const shuffled = queue; const first = shuffled[0]; playbackQueueRef.current = shuffled; setPlaybackQueue(shuffled); void play(first); }
  function toggle(item:Item){setFavorites(f=>f.includes(item.id)?f.filter(x=>x!==item.id):[...f,item.id])}
 const episodeList=playing?.seriesId?episodesFor(items,playing.seriesId):[];const episodeIndex=episodeList.findIndex(i=>i.id===playing?.id);const previousEpisode=episodeIndex>0?episodeList[episodeIndex-1]:undefined;const nextEpisode=episodeIndex>=0?episodeList[episodeIndex+1]:undefined;const queueIndex=playing&&playbackQueue?playbackQueue.findIndex(item=>item.id===playing.id):-1;const queuedPrevious=queueIndex>0?playbackQueue?.[queueIndex-1]:undefined;const queuedNext=queueIndex>=0?playbackQueue?.[queueIndex+1]:undefined;const playbackPrevious=playbackQueue?queuedPrevious:previousEpisode;const playbackNext=playbackQueue?queuedNext:nextEpisode;const filtered=items.filter(i=>page==="Início"||page==="Pesquisar"||page==="Favoritos"&&favorites.includes(i.id)||page==="Histórico"&&history.includes(i.id)||page==="TV ao Vivo"&&channelInScope(i,channelScope,fullIds)||page==="Filmes"&&i.kind==="Filme"||page==="Séries"&&i.kind==="Série"||page==="Animes"&&i.kind==="Anime"||page==="Curtas"&&isShort(i)||page==="Doramas"&&isDorama(i)||page==="Música"&&isMusic(i));const channelGenres=["Todos",...Array.from(new Set(items.filter(i=>channelInScope(i,channelScope,fullIds)).map(i=>i.genre))).sort()];const entertainment=["Filmes","Séries","Animes","Doramas","Curtas","Música"].includes(page);const genres=["Todos",...Array.from(new Set(filtered.map(i=>i.genre))).sort()];const years=Array.from(new Set(filtered.flatMap(i=>i.year?[i.year]:[]))).sort((a,b)=>b-a);const [shortOnly, setShortOnly] = useState(false);
-const regionalChannels = items.filter(item => channelInScope(item, "rs", fullIds));
 const homeCollections = useMemo(() => {
   if (kids || page !== "Início") return null;
-  const savedIds = new Set(favorites);
-  return {
-    ...discover(items, history, favorites, new Date().getFullYear()),
-    shorts: items.filter(isShort),
-    doramas: items.filter(isDorama),
-    music: items.filter(isMusic),
-    saved: items.filter(item => savedIds.has(item.id)),
-  };
-}, [items, favorites, history, page, kids]);
+  const regional = items.filter(item => channelInScope(item, "rs", fullIds));
+  return buildHome(items, regional, history, favorites, sharedCatalog);
+}, [items, favorites, history, page, kids, fullIds, sharedCatalog]);
 const historyOrder = new Map(history.map((id, index) => [id, index]));
 const [searchKind, setSearchKind] = useState("Todos");
 const [kidsGenre, setKidsGenre] = useState("");
@@ -500,30 +491,8 @@ return <div className={kids ? "app kids-mode" : "app"}>
     onRotation={enabled => updateSpotlight({ ...spotlightSettings, mode: enabled ? "on" : "off" })} suspended={!!(detail || playing || open)} onPlay={item => void play(item)} onDetails={openDetail}/>
   <ResumeShelf items={continuing} progressOf={progressOf} play={play} fallback={iconUrl}
     refresh={() => refreshProgress(n => n + 1)}/>
-  {!!homeCollections?.saved.length && <BrowseShelf title="Minha lista" onBrowse={() => navigate("Favoritos")}>
-    {cards(homeCollections.saved.slice(0, 16))}
-  </BrowseShelf>}
-  {!!homeCollections?.recommended.length && <BrowseShelf title="Para você">{cards(homeCollections.recommended)}</BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("Ao vivo no RS") && regionalChannels.length > 0 && <BrowseShelf title="Ao vivo no RS" live>{cards(regionalChannels)}</BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("Lançamentos recentes") && !!homeCollections?.releases.length && <BrowseShelf title="Lançamentos recentes">{cards(homeCollections.releases)}</BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("Curtas") && !!homeCollections?.shorts.length && <BrowseShelf title="Curtas" onBrowse={() => navigate("Curtas")}>{cards(homeCollections.shorts.slice(0, 24))}</BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("Doramas") && !!homeCollections?.doramas.length && <BrowseShelf title="Doramas" onBrowse={() => navigate("Doramas")}>{cards(groupTitles(homeCollections.doramas).slice(0, 24))}</BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("Música") && !!homeCollections?.music.length && <BrowseShelf title="Música" onBrowse={() => navigate("Música")}>{cards(groupTitles(homeCollections.music).slice(0, 24))}</BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("Filmes em destaque") && <BrowseShelf title="Filmes em destaque" onBrowse={() => navigate("Filmes")}>
-    {cards(items.filter(item => item.kind === "Filme").slice(0, 24))}
-  </BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("Séries") && <BrowseShelf title="Séries" onBrowse={() => navigate("Séries")}>
-    {cards(groupTitles(items.filter(item => item.kind === "Série")).slice(0, 24))}
-    {!items.some(item => item.kind === "Série") && <p className="empty">Catálogo de séries autorizadas em preparação.</p>}
-  </BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("Animes") && <BrowseShelf title="Animes" onBrowse={() => navigate("Animes")}>
-    {cards(groupTitles(items.filter(item => item.kind === "Anime")).slice(0, 24))}
-    {!items.some(item => item.kind === "Anime") && <p className="empty">Catálogo de animes autorizados em preparação.</p>}
-  </BrowseShelf>}
-  {!sharedCatalog?.hiddenShelves?.includes("TV ao Vivo") && <BrowseShelf title="TV ao Vivo" live onBrowse={() => navigate("TV ao Vivo")}>
-    {cards(items.filter(item => item.kind === "Canal" && !item.demo).slice(0, 24))}
-    {!items.some(item => item.kind === "Canal" && !item.demo) && <p className="empty">{iptvStatus}</p>}
-  </BrowseShelf>}
+  {(loadingShared || loadingCatalog) && <LoadingPosters/>}
+  {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/>}
 </>:page==="Rádio"&&!kids?null:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>

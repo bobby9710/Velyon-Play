@@ -8,7 +8,9 @@ import { cleanSynopsis } from "./catalogSynopsis";
 import type { FormEvent } from "react";
 import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation";
-import { homeShelves, parseSharedCatalog, seriesName, sharedCatalogUrl, videoSource } from "./sharedCatalog";
+import { orderedShelves } from "./homeShelves";
+import { ArrowUp, ArrowDown } from "lucide-react";
+import { parseSharedCatalog, seriesName, sharedCatalogUrl, videoSource } from "./sharedCatalog";
 import type { SharedCatalog } from "./sharedCatalog";
 
 type Kind = Exclude<Item["kind"], "Canal">;
@@ -59,7 +61,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
   const [matchesTmdb, setMatchesTmdb] = useState<{id: number; title: string; year: string}[]>([]);
   const [tmdbStatus, setTmdbStatus] = useState("");
   const lookup = useRef<AbortController | null>(null);
-  const [shelfDraft, setShelfDraft] = useState<string[] | null>(null);
+  const [shelfDraft, setShelfDraft] = useState<{hidden: string[]; order: string[]} | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
   const orderedDrive = useMemo(() => [...driveItems].sort((a, b) =>
@@ -94,10 +96,17 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
   const bulkTitle = applyTitle && siblings.length > 0;
   const series = Array.from(new Set(items.filter(item => item.kind === draft.kind).flatMap(item => item.seriesTitle || [])));
 
-  const hidden = shelfDraft ?? catalog?.hiddenShelves ?? [];
+  const hidden = shelfDraft?.hidden ?? catalog?.hiddenShelves ?? [];
+  const shelves = orderedShelves(shelfDraft?.order ?? catalog?.shelfOrder);
+  const order = shelves.map(s => s.id);
+  function moveShelf(index: number, delta: number) {
+    const next = [...order];
+    next.splice(index + delta, 0, ...next.splice(index, 1));
+    setShelfDraft({hidden, order: next});
+  }
   async function saveShelves() {
     try {
-      if (await publish(catalog?.items ?? [], catalog?.featuredIds, hidden)) {
+      if (await publish(catalog?.items ?? [], catalog?.featuredIds, hidden, catalog?.driveEdits, order)) {
         setShelfDraft(null);
         report("Prateleiras atualizadas.");
       }
@@ -196,9 +205,12 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     finally { setBusy(false); }
   }
 
-  async function publish(entries: Item[], featuredIds = catalog?.featuredIds, hiddenShelves = catalog?.hiddenShelves, driveEdits = catalog?.driveEdits) {
+  async function publish(entries: Item[], featuredIds = catalog?.featuredIds, hiddenShelves = catalog?.hiddenShelves, driveEdits = catalog?.driveEdits, shelfOrder = catalog?.shelfOrder) {
     if (!catalog) return false;
-    const validated = parseSharedCatalog({ ...catalog, driveEdits, items: entries, featuredIds, hiddenShelves });
+    const previous = new Map(catalog.items.map(item => [item.id, item]));
+    const now = Date.now();
+    const items = entries.map(item => ({ ...item, addedAt: previous.has(item.id) ? previous.get(item.id)?.addedAt : now }));
+    const validated = parseSharedCatalog({ ...catalog, driveEdits, items, featuredIds, hiddenShelves, shelfOrder });
     setBusy(true);
     try {
       const updated = await catalogRequest(key.trim(), validated);
@@ -326,11 +338,17 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         <summary data-focusable>Prateleiras da página inicial</summary>
         <fieldset disabled={busy}>
           <legend>Exibir na página inicial</legend>
-          {homeShelves.map(name => <label key={name}>
-            <input type="checkbox" data-focusable checked={!hidden.includes(name)}
-              onChange={event => setShelfDraft(event.target.checked ? hidden.filter(value => value !== name) : [...hidden, name])}/>
-            {" " + name}
-          </label>)}
+          <small>Marque as prateleiras visíveis e use as setas para ordenar. Cada uma aparece a partir de três títulos diferentes.</small>
+          {shelves.map(({ id, key, title }, index) => <div className="shelf-setting" key={id}>
+            <label><input type="checkbox" data-focusable checked={!hidden.includes(key)}
+              onChange={event => setShelfDraft({ order, hidden: event.target.checked ? hidden.filter(value => value !== key) : [...hidden, key] })}/>
+              {" " + title}
+            </label>
+            <button type="button" data-focusable aria-label={"Subir " + title} disabled={!index}
+              onClick={() => moveShelf(index, -1)}><ArrowUp size={17}/></button>
+            <button type="button" data-focusable aria-label={"Descer " + title} disabled={index === shelves.length - 1}
+              onClick={() => moveShelf(index, 1)}><ArrowDown size={17}/></button>
+          </div>)}
           <button data-focusable disabled={!shelfDraft} onClick={() => void saveShelves()}>Salvar prateleiras</button>
         </fieldset>
       </details>

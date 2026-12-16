@@ -31,6 +31,11 @@ function moveTV(event: KeyboardEvent, key: string, current: HTMLElement) {
     if (key === "ArrowLeft") return focusTV(event, current.previousElementSibling || document.querySelector(".sidebar .nav-item.active"));
     if (key === "ArrowRight") return focusTV(event, current.nextElementSibling?.matches("select") ? current.nextElementSibling : null);
   }
+  if (current.matches(".home-poster")) {
+    if (key === "ArrowRight") return focusTV(event, current.nextElementSibling);
+    if (key === "ArrowLeft") return focusTV(event, current.previousElementSibling ||
+      document.querySelector(".sidebar .nav-item.active"));
+  }
   const card = current.closest(".media-card");
   if (!card) return false;
   const tile = card.closest(".channel-tile") || card;
