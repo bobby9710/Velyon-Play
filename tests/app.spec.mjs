@@ -1172,6 +1172,32 @@ test("miniplayer de música mantém o mesmo vídeo ao navegar e expandir", async
   await player(page).getByRole("button",{name:"Minimizar música"}).click();
   const dock = page.getByRole("complementary",{name:"Miniplayer de música"});
   await expect(dock).toBeVisible();
+  await dock.getByLabel("Controle de volume").click();
+  const volume=dock.getByRole("slider",{name:"Volume"});
+  await volume.fill("36");
+  await expect(media(page)).toHaveJSProperty("volume",0.36);
+  await dock.getByLabel("Silenciar").click();
+  await expect(media(page)).toHaveJSProperty("muted",true);
+  await dock.getByLabel("Ativar som").click();
+  await expect(media(page)).toHaveJSProperty("volume",0.36);
+  await dock.getByLabel("Controle de volume").click();
+  const handle=await dock.getByLabel("Mover miniplayer").boundingBox();
+  await page.mouse.move(handle.x+14,handle.y+15);
+  await page.mouse.down();
+  await page.mouse.move(1,1,{steps:6});
+  await page.mouse.up();
+  const box=await page.locator(".music-dock").boundingBox();
+  expect(box.x).toBeLessThan(12);
+  expect(box.y).toBeLessThan(12);
+  await dock.getByLabel("Mover miniplayer").press("ArrowRight");
+  expect((await page.locator(".music-dock").boundingBox()).x).toBeGreaterThan(30);
+  await dock.getByLabel("Mover miniplayer").press("ArrowDown");
+
+  const moved=await dock.getByLabel("Mover miniplayer").boundingBox();
+  await page.mouse.move(moved.x+10,moved.y+10);
+  await page.mouse.down();
+  await page.mouse.move(1180,620,{steps:5});
+  await page.mouse.up();
   const originalSize=page.viewportSize();
   for(const size of [{width:360,height:760},{width:640,height:360},originalSize]){
     await page.setViewportSize(size);
@@ -1290,4 +1316,16 @@ test("desfaz remoções seguidas e encerra o aviso após seis segundos", async (
   await page.clock.fastForward(6100);
   await expect(undo).toHaveCount(0);
   await expect(cards).toHaveCount(1);
+});
+
+
+test("modo imersivo mantém acesso à navegação e permite sair",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:"Modo imersivo",exact:true}).click();
+  await expect(page.locator("#app-sidebar")).toBeHidden();
+  await page.getByLabel("Abrir menu",{exact:true}).click();
+  await expect(page.locator("#app-sidebar")).toBeVisible();
+  await page.getByLabel("Fechar menu",{exact:true}).click({position:{x:900,y:300}});
+  await page.getByLabel("Sair do modo imersivo").click();
+  await expect(page.locator("#app-sidebar")).toBeVisible();
 });

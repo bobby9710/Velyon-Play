@@ -224,3 +224,15 @@
 .vm-mini button.vm-mini__play {width:46px;height:46px;background:linear-gradient(140deg,#b599ff,#7543ed);box-shadow:0 4px 18px #844bff55;color:white}
 .vm-mini button.vm-mini__play:hover {filter:brightness(1.15)}
 .vm-mini :focus-visible {outline:2px solid #a9dfff;outline-offset:1px}
+.vm-mini__head {gap:0}
+.vm-mini button.vm-grab {display:flex;flex:1;min-width:0;gap:6px;text-align:left;touch-action:none;user-select:none;cursor:grab;border-radius:8px;background:none}
+.vm-mini .vm-grab:active {cursor:grabbing}
+.vm-grab>svg {flex:none;color:#a498ba}
+.vm-volume {display:flex;align-items:center;gap:8px;color:#ded7ff;background:#ffffff09;border-radius:12px;padding-right:10px;margin:6px 0}
+.vm-volume input {min-width:0;width:0;flex:1;accent-color:#ae8aff;cursor:pointer;padding:0}
+.vm-volume output {font:12px system-ui;width:36px;text-align:right}
+@media(max-height:410px){
+  .vm-mini {padding-block:4px}
+  .vm-volume {margin:0}
+  .vm-mini__time {margin:0}
+}

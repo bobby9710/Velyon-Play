@@ -1,3 +1,4 @@
+import {Fullscreen,Minimize} from "lucide-react";
 import {updateMusic} from "./music/library";
 import { applyDriveEdits, parseDriveEdits } from "./driveEdits";
 import PlaybackLoader from "./PlaybackLoader";
@@ -240,6 +241,22 @@ const [radioMounted, setRadioMounted] = useState(false);
 const [musicMinimized, setMusicMinimized] = useState(false);
 
 const musicOpened = useRef(false);
+const dockPosition=useRef<{x:number;y:number}|null>(null);
+const [immersive,setImmersive]=useState(false);
+useEffect(()=>{
+  function changed(){if(!document.fullscreenElement)setImmersive(false)}
+  document.addEventListener("fullscreenchange",changed);
+  return ()=>document.removeEventListener("fullscreenchange",changed);
+},[]);
+function toggleImmersive(){
+  if(immersive){
+    setImmersive(false);
+    if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
+  }else{
+    setImmersive(true);
+    document.documentElement.requestFullscreen?.({navigationUI:"hide"}).catch(()=>{});
+  }
+}
 const musicDock = useRef<HTMLDivElement>(null);
 const musicPlaying = !!playing && !kids && isMusic(playing);
 const miniPlayer = musicPlaying && musicMinimized;
@@ -286,7 +303,7 @@ async function floatMusic() {
 }
 
 function stopPlayback() {
-  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  if (!immersive && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   setPlaying(null);
   setMusicMinimized(false);
   playbackQueueRef.current = null;
@@ -294,7 +311,7 @@ function stopPlayback() {
 }
 
 function minimizeMusic() {
-  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  if (!immersive && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   setMusicMinimized(true);
   requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".music-dock-expand")?.focus());
 }
@@ -342,6 +359,7 @@ useEffect(() => {
     const selector = playing && !miniPlayer
       ? ".player-overlay button,.player-overlay a[data-focusable],.player-overlay select,.player-overlay input,.samsung-player button,.samsung-player select"
       : detail ? ".detail [data-focusable]" : open ? ".sidebar [data-focusable]" : "[data-focusable]";
+    if(target?.matches(".vm-grab") && direction.startsWith("Arrow")) return;
     moveDirectionalFocus(event, selector);
   };
   window.addEventListener("keydown", key, true);
@@ -510,7 +528,7 @@ function navigate(destination: string) {
   setQuery("");
   setOpen(false);
 }
-return <div className={kids ? "app kids-mode" : "app"}>
+return <div className={kids ? "app kids-mode" : "app"} data-immersive={immersive}>
   {open && <button type="button" className="sidebar-scrim" aria-label="Fechar menu" onClick={() => setOpen(false)}/>}
   <aside className={open ? "sidebar open" : "sidebar"} id="app-sidebar">
     <Brand/>
@@ -529,6 +547,9 @@ return <div className={kids ? "app kids-mode" : "app"}>
         aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open}><Menu size={22}/></button>
       <span className="small-brand"><img src={iconUrl} alt=""/>Velyon <b>Play</b></span>
       <span className="spacer"/>
+      <button className="icon-button immersive-toggle" data-focusable aria-pressed={immersive}
+        title={immersive?"Sair do modo imersivo":"Modo imersivo"} aria-label={immersive?"Sair do modo imersivo":"Modo imersivo"}
+        onClick={toggleImmersive}>{immersive?<Minimize size={19}/>:<Fullscreen size={19}/>}</button>
       <button className="header-search" data-focusable aria-label="Abrir pesquisa" onClick={() => navigate("Pesquisar")}>
         <Search size={19}/><span>{kids ? "Buscar no Kids" : "Buscar no catálogo"}</span>
       </button>
@@ -611,7 +632,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} onPlayingCapture={e=>{const el=e.target as HTMLMediaElement;if(musicPlaying && playing && el.dataset.counted!==playing.id){el.dataset.counted=playing.id;updateMusic(playing,"play")}}} className={miniPlayer ? "music-dock" : undefined}
 >
 {miniPlayer && <aside className="music-dock-toolbar" aria-label="Miniplayer de música">
-  <MiniPlayer key={playing.id} item={playing} media={()=>musicDock.current?.querySelector<HTMLMediaElement>("audio,video")}
+  <MiniPlayer position={dockPosition} key={playing.id} item={playing} media={()=>musicDock.current?.querySelector<HTMLMediaElement>("audio,video")}
     onClose={stopPlayback}
     onExpand={() => {
       setMusicMinimized(false);

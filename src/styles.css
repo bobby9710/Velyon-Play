@@ -574,3 +574,17 @@
 }
 
 @media(max-height:500px){.music-dock {bottom:6px;right:8px;width: min(310px,calc(165dvh - 245px));min-width:240px;max-height:96dvh;overflow:auto}.music-dock .player-overlay{flex:none}}
+.music-dock {
+  --dock-left:max(6px,env(safe-area-inset-left));
+  --dock-right:max(6px,env(safe-area-inset-right));
+  --dock-top:max(6px,env(safe-area-inset-top));
+  --dock-bottom:max(6px,env(safe-area-inset-bottom));
+  max-height:calc(100dvh - var(--dock-top) - var(--dock-bottom));
+  overflow:auto;scrollbar-width:none;
+}
+.music-dock .player-overlay {flex:none}
+.app[data-immersive=true] .sidebar:not(.open),.app[data-immersive=true] .mobile-bottom {display:none}
+.app[data-immersive=true] .topbar .mobile-menu {display:inline-grid}
+.app[data-immersive=true] .sidebar.open {position:fixed;inset:0 auto 0 0;z-index:15}
+.app[data-immersive=true] .sidebar-scrim {display:block;position:fixed;inset:0;z-index:14;background:#0008}
+@media(max-width:410px){.topbar .small-brand {font-size:0;gap:0}.topbar .small-brand b{display:none}}

@@ -1,9 +1,11 @@
-import {Maximize2, Pause, PictureInPicture2, Play, SkipBack, SkipForward, X} from "lucide-react";
-import {useEffect,useState} from "react";
+import {useDockDrag} from "./useDockDrag";
+import {GripVertical,Volume2,VolumeX,Maximize2, Pause, PictureInPicture2, Play, SkipBack, SkipForward, X} from "lucide-react";
+import {useEffect,useRef,useState} from "react";
 import {musicPlayerFor} from "../EmbeddedPlayer";
 import type {Item} from "../catalog";
 
 type Props = {
+  position:{current:{x:number;y:number}|null};
   item: Item;
   media: () => HTMLMediaElement | null | undefined;
   onClose: () => void;
@@ -17,13 +19,29 @@ function clock(seconds:number) {
   return Math.floor(seconds/60)+":"+String(Math.floor(seconds%60)).padStart(2,"0");
 }
 
-export function MiniPlayer({item,media,onClose,onExpand,onFloat,previous,next}:Props) {
+export function MiniPlayer({position,item,media,onClose,onExpand,onFloat,previous,next}:Props) {
+  const drag=useDockDrag(position);
+  const [showVolume,show]=useState(false);
+  const [volume,setVolume]=useState(100);
+  const last=useRef(100);
+  function adjustVolume(value:number){
+    const video=media(),player=yt();
+    if(video){video.volume=value/100;video.muted=value===0}
+    else if(player){player.setVolume(value);if(value>0)player.unMute()}
+    if(value>0)last.current=value;
+    setVolume(value);
+  }
   const [playing,setPlaying]=useState(false);
   const [elapsed,setElapsed]=useState(0);
   const [length,setLength]=useState(0);
   const yt=()=>musicPlayerFor(item.id);
   function update(){
     const video=media(),player=yt();
+    const level=video?(video.muted?0:video.volume*100):player?.isMuted?.()?0:player?.getVolume?.();
+    if(typeof level==="number" && Number.isFinite(level)){
+      setVolume(Math.round(level));
+      if(level>0)last.current=Math.round(level);
+    }
     const duration=video?.duration||player?.getDuration?.()||0;
     const position=video?.currentTime??player?.getCurrentTime?.()??0;
     setPlaying(video?!video.paused:player?.getPlayerState?.()===1);
@@ -48,12 +66,26 @@ export function MiniPlayer({item,media,onClose,onExpand,onFloat,previous,next}:P
   return (
     <div className="vm-mini">
       <div className="vm-mini__head">
-        <div className="vm-mini__info">
+        <button {...drag} data-focusable className="vm-grab" aria-label="Mover miniplayer" title="Arraste ou use as setas">
+          <GripVertical size={18}/>
+          <span className="vm-mini__info">
           <strong title={item.title}>{item.title}</strong>
           <small>{artist}</small>
-        </div>
+          </span>
+        </button>
+        <button data-focusable aria-label="Controle de volume" title="Volume" aria-expanded={showVolume} onClick={()=>show(!showVolume)}>
+          {volume?<Volume2 size={19}/>:<VolumeX size={19}/>}
+        </button>
         <button data-focusable onClick={onClose} title="Fechar" aria-label="Fechar miniplayer de música"><X size={18}/></button>
       </div>
+      {showVolume && <div className="vm-volume">
+        <button data-focusable aria-label={volume?"Silenciar":"Ativar som"} onClick={()=>adjustVolume(volume?0:last.current)}>
+          {volume?<Volume2 size={17}/>:<VolumeX size={17}/>}
+        </button>
+        <input data-focusable type="range" aria-label="Volume" min={0} max={100} value={volume}
+          onChange={event=>adjustVolume(Number(event.target.value))}/>
+        <output>{volume}%</output>
+      </div>}
       <div className="vm-mini__time">
         <time>{clock(elapsed)}</time>
         <input data-focusable type="range" min={0} max={length||1} step={1} disabled={!length}
