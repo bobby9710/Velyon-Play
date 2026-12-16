@@ -27,6 +27,8 @@ import {catalogTitle, isCompleteTitle} from "./vodCatalog";
 import VideoTools from "./VideoTools";
 import DrivePlayer from "./DrivePlayer";
 import { useDriveCatalog } from "./driveCatalog";
+import {AudioTrack} from "./music/AudioTrack";
+import {independent} from "./music/independent";
 import MusicPage from "./music/MusicPage";
 import {MiniPlayer} from "./music/MiniPlayer";
 import EmbeddedPlayer, { isYouTubeReady, youtubePosition } from "./EmbeddedPlayer";
@@ -341,8 +343,15 @@ useProfileSync(!!playing, !kids, refreshSyncedProfile);
 async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
 if (radioMounted) flushSync(() => setRadioMounted(false));
 floating.current?.close();
+if(!kids && independent(item.id)){
+  if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
+  setDetail(null);
+  setMusicMinimized(true);
+  setPlaying(item);
+  return;
+}
 const useMusicDock = !kids && isMusic(item) && !samsungAvailable();
-if (!useMusicDock) setMusicMinimized(false);
+if (!useMusicDock || (playing && independent(playing.id))) setMusicMinimized(false);
 const embeddedVod = !!item.youtubeId && !item.driveId && item.kind !== "Canal" && !sourcesFor(item).length;
 const fullscreen = () => {if(!Capacitor.isNativePlatform()&&!((window as Window & {__TAURI__?:unknown}).__TAURI__)){try{if(!document.fullscreenElement)void document.documentElement.requestFullscreen?.().catch(()=>{})}catch{}}};
 if (!embeddedVod && !(useMusicDock && miniPlayer)) fullscreen();
@@ -578,16 +587,19 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} onPlayingCapture={e=>{const el=e.target as HTMLMediaElement;if(musicPlaying && playing && el.dataset.counted!==playing.id){el.dataset.counted=playing.id;updateMusic(playing,"play")}}} className={miniPlayer ? "music-dock" : undefined}
 >
 {miniPlayer && <aside className="music-dock-toolbar" aria-label="Miniplayer de música">
-  <MiniPlayer key={playing.id} item={playing} media={()=>musicDock.current?.querySelector("video")} onClose={stopPlayback}/>
-  <button className="music-dock-expand" data-focusable onClick={() => {
+  <MiniPlayer key={playing.id} item={playing} media={()=>musicDock.current?.querySelector<HTMLMediaElement>("audio,video")} onClose={stopPlayback}/>
+  {!independent(playing.id)&&<button className="music-dock-expand" data-focusable onClick={() => {
     setMusicMinimized(false);
     requestAnimationFrame(() => musicDock.current?.querySelector<HTMLButtonElement>("header button")?.focus());
-  }}>Expandir</button>
-  {(playing.youtubeId ? !!pip : document.pictureInPictureEnabled) &&
+  }}>Expandir</button>}
+  {!independent(playing.id) && (playing.youtubeId ? !!pip : document.pictureInPictureEnabled) &&
     <button data-focusable aria-label="Abrir janela flutuante" onClick={floatMusic}>PiP</button>}
+  {playbackPrevious && <button data-focusable onClick={() => void play(playbackPrevious)}>Anterior</button>}
   {playbackNext && <button data-focusable onClick={() => void play(playbackNext)}>Próxima</button>}
 
 </aside>}
+{independent(displayedPlayback.id)?<AudioTrack key={displayedPlayback.id} item={displayedPlayback}
+  next={playbackNext?()=>void play(playbackNext):undefined} previous={playbackPrevious?()=>void play(playbackPrevious):undefined}/>:
 <Playback kids={kids} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
   episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&
     <button data-focusable onClick={minimizeMusic}>Minimizar música</button>}
@@ -600,4 +612,4 @@ return <div className={kids ? "app kids-mode" : "app"}>
   autoAdvance={autoAdvance || !!playbackQueue} nextTitle={playbackNext?.title}
   onPrevious={playbackPrevious?()=>{void play(playbackPrevious)}:undefined}
   onNext={playbackNext?()=>{void play(playbackNext)}:undefined}
-  onClose={stopPlayback}/></div>}</div>}
+  onClose={stopPlayback}/>}</div>}</div>}

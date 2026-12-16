@@ -1,8 +1,9 @@
 import {useEffect,useState} from "react";
+import {independent} from "./independent";
 import {musicPlayerFor} from "../EmbeddedPlayer";
 import type {Item} from "../catalog";
 
-export function MiniPlayer({item,media,onClose}:{item:Item;media:()=>HTMLVideoElement|null|undefined;onClose:()=>void}) {
+export function MiniPlayer({item,media,onClose}:{item:Item;media:()=>HTMLMediaElement|null|undefined;onClose:()=>void}) {
   const [playing,setPlaying]=useState(false);
   const [progress,setProgress]=useState(0);
   const yt=()=>musicPlayerFor(item.id);
@@ -26,7 +27,7 @@ export function MiniPlayer({item,media,onClose}:{item:Item;media:()=>HTMLVideoEl
     else if(player?.getDuration?.()) player.seekTo(player.getDuration()*value,true);
     update();
   }
-  const track={thumbnail:item.image,title:item.title,artist:item.id.startsWith("music-")?item.description:item.seriesTitle||item.genre};
+  const track={thumbnail:item.image,title:item.title,artist:independent(item.id)||item.id.startsWith("music-")?item.description:item.seriesTitle||item.genre};
   return (
     <div className="vm-mini" role="region" aria-label="Player">
       <img className="vm-mini__cover" src={track.thumbnail} alt="" />

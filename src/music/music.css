@@ -205,3 +205,4 @@
 .music-dock-toolbar .vm-mini__info {flex:1}
 .music-dock-toolbar .vm-mini__bar {display:block;width:100%;flex-basis:100%}
 .music-dock-toolbar .vm-mini__play {background:#fff;color:#0b0b14}
+.vm-credit {display:flex;flex-wrap:wrap;gap:10px;margin-top:5px}.vm-credit a {color:#c7b5ff}.vm-card:has(.vm-credit) img {object-fit:contain}

@@ -2,7 +2,7 @@ import { MongoClient } from "mongodb";
 import { readAccount,isAccountOrigin } from "../scripts/account-session.ts";
 
 let client: MongoClient|undefined;
-type Song={id:string;title:string;artist:string};
+type Song={id:string;title:string;artist:string;image?:string;credit?:string;license?:string};
 type Entry={song:Song;time:number;plays:number};
 type Library={_id:string;revision:number;favorites:Song[];recent:Entry[]};
 
@@ -13,7 +13,12 @@ function validate(input:any) {
        typeof v.id!=="string" || !/^[\w:.-]{1,300}$/.test(v.id) ||
        (v.id.startsWith("music-")&&!/^music-[\w-]{11}$/.test(v.id)) ||
        typeof v.title!=="string" || typeof v.artist!=="string") throw Error();
-    return {op:String(v.op),song:{id:String(v.id),title:v.title.slice(0,240),artist:v.artist.slice(0,160)},
+    const safe=(s:unknown,hosts?:RegExp)=>{
+      if(typeof s!=="string"||s.length>1024)return;
+      try{const u=new URL(s);if(u.protocol==="https:"&&(!hosts||hosts.test(u.hostname)))return u.href}catch{}
+    };
+    const details=/^(audius|jamendo):/.test(v.id)?{image:safe(v.image),credit:safe(v.credit,/(^|\.)(audius\.co|jamendo\.com)$/),license:safe(v.license,/(^|\.)creativecommons\.org$/)}:{};
+    return {op:String(v.op),song:{...details,id:String(v.id),title:v.title.slice(0,240),artist:v.artist.slice(0,160)},
       time:Math.min(Date.now(),Number.isSafeInteger(v.time)?v.time:Date.now()),
       plays:Number.isSafeInteger(v.plays)?Math.max(1,Math.min(v.plays,100000)):1};
   });
