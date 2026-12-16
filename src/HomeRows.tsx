@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Item } from "./catalog";
 import { catalogTitle } from "./vodCatalog";
 import type { buildHome } from "./homeShelves";
+import { posterSources } from "./posterArtwork";
 import BrowseShelf from "./BrowseShelf";
 
 const fallback = import.meta.env.BASE_URL + "favicon.svg";
@@ -28,6 +29,27 @@ function DeferredRow({ children, live }: { children: ReactNode; live: boolean })
     return () => observer.disconnect();
   }, [ready]);
   return ready ? children : <div aria-hidden="true" ref={placeholder} className={live ? "pending-live" : "pending-posters"}/>;
+}
+
+function PosterArt({item}: {item: Item}) {
+  const sources = posterSources(item.seriesId || item.youtubeId || "", item.image, fallback);
+  const [index, setIndex] = useState(0);
+  const [ratio, setRatio] = useState(0);
+  const src = sources[index] || fallback;
+  function next() {
+    if (src === fallback) return;
+    setRatio(0);
+    setIndex(index + 1);
+  }
+  return <span className={ratio >= 1 ? "poster-art wide" : "poster-art"}>
+    {ratio > 0 && Math.abs(ratio - 2/3) > .015 && src !== fallback &&
+      <span className="poster-fill" style={{backgroundImage: "url(" + JSON.stringify(src) + ")"}}/>}
+    <img key={src} loading="lazy" decoding="async" alt="" src={src} onError={next}
+      onLoad={({currentTarget: image}) => {
+        if (image.naturalWidth === 120 && image.naturalHeight === 90 && /ytimg\.com|img\.youtube\.com/.test(src)) next();
+        else setRatio(image.naturalWidth / image.naturalHeight);
+      }}/>
+  </span>;
 }
 
 function Posters({title, items, open, browse}: {
@@ -67,9 +89,7 @@ function Posters({title, items, open, browse}: {
         onClick={() => step(-1)}><ChevronLeft size={30}/></button>
       <div className="poster-track" ref={rail}>
         {items.map(item => <button data-focusable className="home-poster" key={item.id} title={catalogTitle(item)} onClick={() => open(item)}>
-          <img loading="lazy" decoding="async" alt="" src={item.image || fallback} onError={event => {
-            if (event.currentTarget.getAttribute("src") !== fallback) event.currentTarget.src = fallback;
-          }}/>
+          <PosterArt key={item.image} item={item}/>
           <span className="media-title">{catalogTitle(item)}</span>
         </button>)}
       </div>

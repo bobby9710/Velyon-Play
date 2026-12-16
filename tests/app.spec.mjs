@@ -938,15 +938,15 @@ test("Kids oferece personagens infantis e desconsidera escolhas antigas de capas
   await expect(page.locator('.profile-chip [data-character="pica-pau"] img')).toBeVisible();
 });
 
-test("carrossel usa arte própria em Full HD e mantém a miniatura no catálogo", async ({ page }) => {
+test("carrossel usa arte própria em Full HD e a prateleira usa pôster vertical", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("https://m.media-amazon.com/images/S/pv-target-images/**", route => route.fulfill({
     contentType: "image/svg+xml",
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="100%" height="100%" fill="navy"/></svg>',
   }));
-  await page.route("https://i.ytimg.com/vi/zj3f0uvaLEU/hqdefault.jpg", route => route.fulfill({
+  await page.route("https://m.media-amazon.com/images/M/**", route => route.fulfill({
     contentType: "image/svg+xml",
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="720"/>',
   }));
   await page.goto("/");
   const spotlight = page.getByRole("region", { name: "Destaques" });
@@ -955,7 +955,32 @@ test("carrossel usa arte própria em Full HD e mantém a miniatura no catálogo"
   await expect(image).toHaveAttribute("src", /media-amazon\.com/);
   await expect(image).toBeVisible();
   expect(await image.evaluate(element => [element.naturalWidth, element.naturalHeight])).toEqual([1920, 1080]);
-  await expect(page.locator(".home-poster").filter({hasText:"Três Espiãs Demais: O Filme"}).first().locator("img")).toHaveAttribute("src", /zj3f0uvaLEU\/hqdefault\.jpg$/);
+  const poster = page.locator(".home-poster").filter({hasText:"Três Espiãs Demais: O Filme"}).first().locator("img");
+  await poster.scrollIntoViewIfNeeded();
+  await expect(poster).toHaveAttribute("src", /media-amazon\.com\/images\/M\//);
+  await expect.poll(() => poster.evaluate(el => el.naturalHeight)).toBe(720);
+  await expect(poster).toHaveCSS("object-fit", "contain");
+});
+
+test("capas horizontais preservam as laterais se o pôster falhar", async ({ page }) => {
+  await page.route("https://m.media-amazon.com/images/M/**", route => route.abort());
+  await page.route("**/vi/69wDIzrJ3wo/mqdefault.jpg", route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"/>',
+  }));
+  await page.goto("/");
+  const card = page.locator(".home-poster").filter({hasText:"A Cozinha do Amor"}).first();
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator(".wide .poster-fill")).toBeVisible();
+  await expect(card.locator("img")).toHaveCSS("object-fit", "contain");
+  await expect(card.locator("img")).toHaveAttribute("src", /mqdefault\.jpg$/);
+  await expect(card.locator(".media-title")).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({width, height: 800});
+    const box = await card.boundingBox();
+    expect(box.width / box.height).toBeCloseTo(2 / 3, 2);
+  }
+
 });
 
 test("carrossel volta à capa quando a arte falha e a versão maior é só um placeholder", async ({ page }) => {

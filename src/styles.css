@@ -518,10 +518,20 @@
   border: none; background: #212330; color: white;
 }
 .home-poster { scroll-snap-align: start; transition: transform .2s; }
-.home-poster img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.poster-art { position: absolute; inset: 0; overflow: hidden; background: #171824; }
+.poster-fill {
+  position: absolute; inset: -12%; background: center / cover no-repeat;
+  filter: blur(14px) brightness(.56);
+}
+.smart-tv .poster-fill { display: none; }
+.home-poster img {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  object-fit: contain; object-position: center top;
+}
+.home-poster .wide img { object-position: center 42%; }
 .home-poster img[src$="/favicon.svg"] { object-fit: contain; padding: 27%; background: linear-gradient(145deg,#30294f,#181923); }
 .home-poster .media-title {
-  position: absolute; inset: auto 0 0; padding: 46px 11px 13px; text-align: left;
+  position: absolute; inset: auto 0 0; padding: 36px 11px 11px; text-align: left;
   font-size: .875rem; font-weight: 650; line-height: 1.35; white-space: normal; overflow-wrap: anywhere;
   background: linear-gradient(transparent,rgba(0,0,0,.86) 76%); text-shadow: 0 1px 4px #000;
 }
@@ -558,7 +568,6 @@
   .home-poster, .poster-arrow { transition: none; }
   .home-poster:hover, .home-poster:focus-visible { transform: none; }
 }
-.home-poster img { position: absolute; inset: 0; }
 .smart-tv .home-poster { transition: none; }
 .smart-tv .home-poster .media-title { font-size: 1rem; }
 @supports not (aspect-ratio: 2 / 3) {
