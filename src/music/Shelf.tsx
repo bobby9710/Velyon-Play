@@ -12,7 +12,14 @@ export function Shelf({ title, children }: Props) {
   const scroll = (dir: 1 | -1) => {
     const el = ref.current;
     if (!el) return;
-    el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: 'smooth' });
+    const first=el.querySelector<HTMLElement>('.vm-card');
+    if (!first) return;
+    const style=getComputedStyle(el);
+    const step=first.getBoundingClientRect().width + parseFloat(style.columnGap);
+    const columns=Number(style.getPropertyValue('--columns'));
+    const index=Math.round(el.scrollLeft / step);
+    el.scrollTo({left:(index + dir * columns) * step,
+      behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   };
 
   return (

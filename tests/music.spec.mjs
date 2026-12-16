@@ -184,3 +184,39 @@ test("Continuar ouvindo restaura o segundo salvo e retira a faixa concluída",as
   await expect(shelf).toHaveCount(0);
   expect(await page.evaluate(()=>localStorage.getItem("velyon-progress-music-abcdefghijk"))).toBeNull();
 });
+
+test("prateleiras mostram capas e favoritos inteiros até a última página",async({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.route(/^https:/,r=>r.abort());
+  await page.route("**/api/music?*",r=>r.fulfill({json:{tracks:Array.from({length:13},(_,i)=>({
+    id:"t"+String(i).padStart(10,"0"),title:"Uma música com nome comprido "+i,artist:"Grupo"
+  }))}}));
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByRole("button",{name:"Música",exact:true}).click();
+  const shelf=page.getByRole("region",{name:"Gospel · YouTube"});
+  const track=shelf.locator(".vm-shelf__track");
+  await expect(track).toBeVisible();
+  const layout=()=>track.evaluate(el=>{
+    const {left,right}=el.getBoundingClientRect();
+    const cards=[...el.querySelectorAll(".vm-card")].filter(card=>{
+      const r=card.getBoundingClientRect();
+      return r.right>left+1 && r.left<right-1;
+    });
+    const fits=cards.every(card=>[card,card.querySelector(".vm-icon-btn")].every(node=>{
+      const r=node.getBoundingClientRect();
+      return r.left>=left-1 && r.right<=right+1;
+    }));
+    return [fits,cards.length,cards.at(-1).querySelector("h3").title];
+  });
+  for(const [width,n] of [[1650,5],[390,2]]){
+    await page.setViewportSize({width,height:860});
+    await track.evaluate(el=>el.scrollLeft=0);
+    await expect.poll(layout).toEqual([true,n,"Uma música com nome comprido "+(n-1)]);
+    for(let i=1;i<Math.ceil(13/n);i++){
+      await shelf.getByLabel("Próximo").click();
+      await expect.poll(layout).toEqual([true,n,"Uma música com nome comprido "+Math.min(12,(i+1)*n-1)]);
+    }
+    await shelf.getByLabel("Anterior").click();
+    await expect.poll(layout).toEqual([true,n,"Uma música com nome comprido "+(12-n)]);
+  }
+});

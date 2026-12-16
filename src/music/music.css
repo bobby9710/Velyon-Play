@@ -42,15 +42,28 @@
 .vm-chip--active, .vm-chip--active:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* Prateleira */
-.vm-shelf { margin-top: 32px; }
+.vm-shelf { margin-top: 32px; container-type: inline-size; }
 .vm-shelf__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .vm-shelf__arrows { display: flex; gap: 8px; }
 .vm-shelf__track {
-  display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x proximity;
+  --columns: 1;
+  --gap: 16px;
+  display: flex; gap: var(--gap); overflow-x: auto; scroll-snap-type: x mandatory;
   padding-bottom: 8px; scrollbar-width: none;
 }
 .vm-shelf__track::-webkit-scrollbar { display: none; }
-.vm-shelf__track > .vm-card { flex: none; width: clamp(200px, 22vw, 260px); scroll-snap-align: start; }
+@container (min-width: 312px) { .vm-shelf__track { --columns: 2; --gap: 12px; } }
+@container (min-width: 600px) { .vm-shelf__track { --columns: 3; --gap: 16px; } }
+@container (min-width: 840px) { .vm-shelf__track { --columns: 4; } }
+@container (min-width: 1080px) { .vm-shelf__track { --columns: 5; } }
+@container (min-width: 1390px) { .vm-shelf__track { --columns: 6; } }
+.vm-shelf__track > .vm-card {
+  flex: 0 0 calc((100% + var(--gap)) / var(--columns) - var(--gap));
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.vm-shelf__track .vm-card__artist {overflow-wrap:anywhere}
+.vm-shelf__track .vm-card__body .vm-icon-btn {flex-shrink:0}
 
 /* Card */
 .vm-card { display: flex; flex-direction: column; gap: 10px; }
