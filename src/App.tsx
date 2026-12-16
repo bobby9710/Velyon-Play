@@ -1,3 +1,5 @@
+import {Users} from "lucide-react";
+import {drivePreview} from "./communitySource";
 import {Fullscreen,Minimize} from "lucide-react";
 import {updateMusic} from "./music/library";
 import { applyDriveEdits, parseDriveEdits } from "./driveEdits";
@@ -40,8 +42,9 @@ const RadioScreen = lazy(() => import("./RadioScreen"));
 const SettingsScreen = lazy(() => import("./SettingsScreen"));
 const CloudDriveSettings = lazy(() => import("./CloudDriveSettings"));
 const CatalogEditor = lazy(() => import("./CatalogEditor"));
+const Community = lazy(()=>import("./Community"));
 const SharedCatalogAdmin = lazy(() => import("./SharedCatalogAdmin"));
-const NAV=[{id:"Início",icon:Home},{id:"TV ao Vivo",icon:Tv},{id:"Rádio",icon:Radio},{id:"Filmes",icon:Clapperboard},{id:"Séries",icon:Layers},{id:"Animes",icon:Sparkles},{id:"Doramas",icon:Globe},{id:"Curtas",icon:Scissors},{id:"Música",icon:Music},{id:"Pesquisar",icon:Search},{id:"Favoritos",icon:Heart},{id:"Histórico",icon:History},{id:"Configurações",icon:Settings},{id:"Admin",icon:SlidersHorizontal}];
+const NAV=[{id:"Início",icon:Home},{id:"TV ao Vivo",icon:Tv},{id:"Rádio",icon:Radio},{id:"Filmes",icon:Clapperboard},{id:"Séries",icon:Layers},{id:"Animes",icon:Sparkles},{id:"Doramas",icon:Globe},{id:"Curtas",icon:Scissors},{id:"Música",icon:Music},{id:"Pesquisar",icon:Search},{id:"Favoritos",icon:Heart},{id:"Histórico",icon:History},{id:"Configurações",icon:Settings},{id:"Comunidade",icon:Users},{id:"Admin",icon:SlidersHorizontal}];
 function OfficialChannelLink({ item }: { item: Item }) {
   const address = liveCatalog.find(channel => channel.id === item.id)?.sourcePage;
   return address ? <a className="secondary" data-focusable href={address} target="_blank" rel="noreferrer">
@@ -148,6 +151,13 @@ if(hls && (n===-1 || hls.subtitleTracks[n])) {
   <OfficialChannelLink item={item}/></div>}
 </section></div>}</div>}
 function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; preloadOnly?: boolean; onYoutubeReady?: (id: string) => void }) {
+  const preview=drivePreview(props.item.stream);
+  if(preview)return <div className="player-overlay" style={{display:"flex",flexDirection:"column",background:"black"}}>
+    <div style={{padding:10}}><button data-focusable className="secondary" onClick={props.onClose}><ArrowLeft/> Voltar</button> {props.item.title}
+      {props.onPrevious&&<button data-focusable className="secondary" onClick={props.onPrevious}>Anterior</button>}
+      {props.onNext&&<button data-focusable className="secondary" onClick={props.onNext}>Próximo</button>}</div>
+    <iframe src={preview} title={props.item.title} allow="autoplay; fullscreen" allowFullScreen style={{width:"100%",flex:1,border:0}}/>
+  </div>;
   if (props.item.driveId) return <DrivePlayer {...props}/>;
   if((props.item.youtubeId || props.item.spallaLiveId) && !sourcesFor(props.item).length) return <EmbeddedPlayer {...props}/>;
   return samsungAvailable() ? <SamsungPlayer {...props}/> : <Player {...props}/>;
@@ -410,7 +420,7 @@ if(playbackQueueRef.current&&!playbackQueueRef.current.some(entry=>entry.id===it
   if (!(useMusicDock && miniPlayer)) fullscreen();
   return;
 }
-if (useMusicDock) {
+if (useMusicDock || drivePreview(item.stream)) {
   setDetail(null);
   setHistory(history => [item.id, ...history.filter(id => id !== item.id)].slice(0, 30));
   setPlaying(item);
@@ -607,6 +617,7 @@ return <div className={kids ? "app kids-mode" : "app"} data-immersive={immersive
       </>}
     </div>
   </>}/></Suspense>
+:page==="Comunidade"&&!kids?<Suspense fallback={<p>Abrindo comunidade…</p>}><Community/></Suspense>
 :page==="Admin"&&!kids?<Suspense fallback={<p role="status">Abrindo painel…</p>}>
   <SharedCatalogAdmin driveItems={driveItems} refreshDrive={drive.refresh} onUpdate={updateSharedCatalog}/>
     <CatalogEditor draft={editorDraft} setDraft={setEditorDraft} active={revisions.active} previous={revisions.previous}

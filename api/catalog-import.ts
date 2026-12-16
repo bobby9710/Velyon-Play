@@ -73,7 +73,7 @@ function durationMinutes(value?: string) {
   if (minutes > 0) return Math.round(minutes * 100) / 100;
 }
 
-async function youtubeMetadata(ids: string[], fetcher: typeof fetch, key?: string) {
+export async function youtubeMetadata(ids: string[], fetcher: typeof fetch, key?: string) {
   const result = new Map<string, Metadata>();
   let checkedDataApi = false;
   if (!ids.length) return result;

@@ -30,7 +30,7 @@ function driveVisible(req: Request) {
   return timingSafeEqual(Buffer.from(cookie[2], "hex"), createHmac("sha256", code).update(cookie[1]).digest());
 }
 
-function readStoredCatalog(stored: SharedCatalog): SharedCatalog {
+export function readStoredCatalog(stored: SharedCatalog): SharedCatalog {
   // Earlier saves serialized omitted optional fields as BSON null.
   const items = stored.items.map(item => Object.fromEntries(Object.entries(item)
     .filter(([field, value]) => value !== null || !optionalStoredFields.has(field))));

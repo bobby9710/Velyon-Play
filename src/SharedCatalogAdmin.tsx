@@ -1,3 +1,4 @@
+import Community from "./Community";
 import { LibraryTable } from "./admin/LibraryTable";
 import "./admin/admin.css";
 import type { DriveEdit } from "./driveEdits";
@@ -353,10 +354,13 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           <div key={label} className="adm-stat"><strong>{value}</strong><span>{label}</span></div>)}
       </section>
       <div className="adm-tabs" role="tablist" aria-label="Painel">
-        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar"].map(name =>
+        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições"].map(name =>
           <button key={name} role="tab" data-focusable aria-selected={tab === name}
             onClick={() => setTab(name)}>{name}</button>)}
       </div>
+      {tab==="Contribuições"&&<Community adminKey={key.trim()} onPublish={updated=>{
+        setCatalog(updated);onUpdate(updated);setRefreshId(id=>id+1);
+      }}/>}
       <div hidden={tab !== "Biblioteca"}>
         <LibraryTable items={items} onCreate={() => editVideo("")} onEdit={v => editVideo(v.id)}/>
       </div>

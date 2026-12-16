@@ -1,0 +1,18 @@
+.vc-community {max-width:880px;margin:20px 0;color:#f6f5ff;overflow-wrap:anywhere}
+.vc-community .vc-panel {padding:clamp(16px,3vw,28px);background:#141722;border:1px solid #ffffff1e;border-radius:18px}
+.vc-community h2,.vc-community a,.vc-community .vc-check,.vc-line {display:flex;gap:10px;align-items:center}
+.vc-community h2 {font-size:1.2rem;margin:0}
+.vc-community h2 svg,.vc-community a {color:#bb9aff}
+.vc-community p {line-height:1.5;font-size:.93rem;color:#c4c4da}
+.vc-community fieldset,.vc-community label,.vc-fields,.vc-numbers {display:grid;gap:12px;min-width:0}
+.vc-community fieldset {margin:16px 0 0;border:0;padding:0}
+.vc-community label {gap:6px;font-size:.9rem}
+.vc-community :is(input:not([type=checkbox]),select,textarea) {width:100%;min-width:0;background:#0c0e17;color:white;border:1px solid #47405e;border-radius:9px;padding:12px;font:inherit}
+.vc-community .vc-check {display:flex}
+.vc-community .vc-check input {width:18px;height:18px;flex:none;accent-color:#8b59ff}
+.vc-community button {width:fit-content;min-height:42px}
+.vc-fields,.vc-numbers {grid-template-columns:repeat(2,minmax(0,1fr))}
+.vc-wide {grid-column:1/-1}
+.vc-line {justify-content:space-between;flex-wrap:wrap}
+.vc-community article {margin-top:16px;padding-top:16px;border-top:1px solid #ffffff24}
+@media(max-width:620px){.vc-fields{grid-template-columns:1fr}}
