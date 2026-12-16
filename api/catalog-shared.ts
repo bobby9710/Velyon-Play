@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MongoAPIError, MongoClient, MongoError, MongoInvalidArgumentError, MongoNetworkError, MongoParseError, MongoServerError,
@@ -19,6 +20,15 @@ const optionalStoredFields = new Set([
   "stream", "youtubeId", "trailerId", "year", "durationMinutes", "seriesId", "seriesTitle",
   "season", "episode", "audioLanguages", "subtitleLanguages", "kidsApproved",
 ]);
+
+// Follow the same access policy as /api/acervo for private library metadata.
+function driveVisible(req: Request) {
+  if (process.env.VELYON_DRIVE_PUBLIC === "1") return true;
+  const code = process.env.VELYON_DRIVE_ACCESS_CODE;
+  const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-velyon-drive=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
+  if (!code || code.length < 32 || !cookie || Number(cookie[1]) <= Date.now()) return false;
+  return timingSafeEqual(Buffer.from(cookie[2], "hex"), createHmac("sha256", code).update(cookie[1]).digest());
+}
 
 function readStoredCatalog(stored: SharedCatalog): SharedCatalog {
   // Earlier saves serialized omitted optional fields as BSON null.
@@ -110,7 +120,9 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
       const collection = openCollection(uri);
       if (!next) {
         const stored = await collection.findOne({ _id }, { projection: { _id: 0 } });
-        return res.json(stored ? readStoredCatalog(stored) : empty);
+        const catalog = stored ? readStoredCatalog(stored) : empty;
+        if (catalog.driveEdits && !auth && !driveVisible(req)) delete catalog.driveEdits;
+        return res.json(catalog);
       }
       const revision = next.revision;
       next.revision++;

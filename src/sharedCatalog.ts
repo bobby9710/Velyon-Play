@@ -1,7 +1,8 @@
+import { parseDriveEdits, type DriveEdit } from "./driveEdits.ts";
 import type { Item } from "./catalog";
 import { httpsUrl, parseCatalog } from "./catalogValidation.ts";
 
-export type SharedCatalog = { version: 1; revision: number; items: Item[]; featuredIds?: string[]; hiddenShelves?: string[] };
+export type SharedCatalog = { version: 1; revision: number; driveEdits?: DriveEdit[]; items: Item[]; featuredIds?: string[]; hiddenShelves?: string[] };
 export const homeShelves = ["Ao vivo no RS", "Lançamentos recentes", "Curtas", "Doramas", "Música",
   "Filmes em destaque", "Séries", "Animes", "TV ao Vivo"] as const;
 
@@ -39,6 +40,7 @@ export function parseSharedCatalog(value: unknown): SharedCatalog {
     throw new Error("Seleção de prateleiras inválida.");
   }
   return {
+    ...(data.driveEdits !== undefined && { driveEdits: parseDriveEdits(data.driveEdits) }),
     ...(hidden && { hiddenShelves: hidden }),
     ...(ids && { featuredIds: ids.filter(id => items.some(item => item.id === id)) }),
     version: 1,

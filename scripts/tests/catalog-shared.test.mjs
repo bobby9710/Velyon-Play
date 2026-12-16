@@ -102,6 +102,24 @@ test("publishes shared series, rejects invalid writes and prevents stale edits",
   const revised = await request("POST", { ...draft, revision: 2, items: [] }, authorization);
   assert.equal(revised.status, 200);
   assert.deepEqual((await request("GET")).data.items, []);
+  const edit = { key:"cloud-series-Google Drive:fixture:Solo", title:"Solo Leveling", genre:"Ação",
+    audio:"pt-BR", subtitles:false, description:"Teste" };
+  const change = { ...draft, revision:3, driveEdits:[edit] };
+  assert.equal((await request("POST", { ...change, driveEdits:[{...edit, image:"http://invalid"}] }, authorization)).status, 400);
+  const result = await request("POST", { ...change, driveEdits:[{ ...edit, stream:"https://example.org/video" }] }, authorization);
+  assert.equal(result.status, 200);
+  assert.equal(result.data.driveEdits[0].stream, undefined);
+  assert.equal((await request("GET", null, authorization)).data.driveEdits[0].title, edit.title);
+  const previous = process.env.VELYON_DRIVE_PUBLIC;
+  try {
+    process.env.VELYON_DRIVE_PUBLIC = "0";
+    assert.equal((await request("GET")).data.driveEdits, undefined);
+    process.env.VELYON_DRIVE_PUBLIC = "1";
+    assert.equal((await request("GET")).data.driveEdits[0].title, edit.title);
+  } finally {
+    if (previous === undefined) delete process.env.VELYON_DRIVE_PUBLIC;
+    else process.env.VELYON_DRIVE_PUBLIC = previous;
+  }
 });
 
 test("explains malformed Atlas credentials without returning the URI", async t => {

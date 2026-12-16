@@ -226,3 +226,46 @@ test("imports all 195 videos from a playlist as one animated series", async ({ p
   expect(catalog.items[194]).toMatchObject({ kind: "Série", genre: "Animação", seriesTitle: "Pica-Pau", season: 1, episode: 195 });
   expect(new Set(catalog.items.map(item => item.seriesId)).size).toBe(1);
 });
+
+test("edita Solo Leveling do Drive sem duplicar ou trocar a fonte", async ({page}) => {
+  let catalog = {version:1, revision:0, items:[]};
+  const items = [1,2].map(episode => ({
+    id:"drive-file"+episode, driveId:"file"+episode, cloudDrive:true, kind:"Anime",
+    seriesId:"cloud-series-Google Drive:fixture:Solo", seriesTitle:"SOLO LEVELING DUBLADO - TEMPORADA 1 E 2",
+    season:1, episode, title:"Online HD", genre:"Google Drive", image:"/favicon.svg",
+    description:"Arquivo da sua pasta no Google Drive.",
+  }));
+  await page.route("**/api/drive/catalog*", r => r.fulfill({json:{items}}));
+  await page.route("**/api/catalog-shared", r => {
+    if (r.request().method() === "POST") catalog = {...r.request().postDataJSON(),revision:catalog.revision+1};
+    return r.fulfill({json:catalog});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Admin",exact:true}).first().click();
+  await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByLabel("Buscar na biblioteca").fill("solo leveling");
+  await page.getByRole("combobox",{name:"Fonte de vídeo",exact:true}).selectOption("Google Drive");
+  const rows = page.locator(".curation-grid article");
+  await expect(rows).toHaveCount(2);
+  await rows.first().getByText("Editar").click();
+  await expect(page.getByLabel("Link do vídeo",{exact:true})).toHaveCount(0);
+  await page.getByLabel("Nome da série ou anime").fill("Solo Leveling");
+  await page.getByLabel("Título do episódio",{exact:true}).fill("Despertar");
+  await page.getByRole("combobox",{name:"Áudio",exact:true}).selectOption("pt-BR");
+  await page.getByLabel("Número do episódio").fill("2");
+  await page.getByText("Salvar e publicar",{exact:true}).click();
+  await expect(page.getByText(/Já existe um episódio/)).toBeVisible();
+  await page.getByLabel("Número do episódio").fill("1");
+  await page.getByText("Salvar e publicar",{exact:true}).click();
+  await expect(page.getByText("Salvo e publicado no Velyon.")).toBeVisible();
+  expect(catalog.items).toEqual([]);
+  expect(catalog.driveEdits).toHaveLength(2);
+  await expect(rows.last()).toContainText("Solo Leveling · T1 E2");
+  await expect(rows.last()).toContainText("Online HD");
+  await page.reload();
+  await page.getByRole("button",{name:"Animes",exact:true}).first().click();
+  const anime = page.locator(".media-card").filter({hasText:"Solo Leveling"});
+  await expect(anime).toHaveCount(1);
+  await expect(anime).toContainText("Dublado PT-BR");
+});

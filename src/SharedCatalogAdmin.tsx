@@ -1,3 +1,4 @@
+import type { DriveEdit } from "./driveEdits";
 import PlaybackDiagnostics from "./PlaybackDiagnostics";
 import CatalogStudio, { sourceLabel } from "./CatalogStudio";
 import { useEffect, useMemo, useState, useRef } from "react";
@@ -49,7 +50,7 @@ async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<Sha
   return parseSharedCatalog(data);
 }
 
-export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: SharedCatalog) => void }) {
+export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive }: { driveItems: Item[]; refreshDrive: (force: boolean) => Promise<void>; onUpdate: (catalog: SharedCatalog) => void }) {
   const [key, setKey] = useState("");
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const [selected, select] = useState("");
@@ -60,7 +61,12 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
   const [shelfDraft, setShelfDraft] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
-  const items = catalog?.items ?? [];
+  const orderedDrive = useMemo(() => [...driveItems].sort((a, b) =>
+    (a.seriesTitle || a.title).localeCompare(b.seriesTitle || b.title, "pt-BR", { numeric: true }) ||
+    (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0)), [driveItems]);
+  const items = useMemo(() => [...(catalog?.items ?? []), ...orderedDrive], [catalog, orderedDrive]);
+  const drive = driveItems.find(item => item.id === selected);
+  const editingDrive = selected.startsWith("drive-");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Todos");
   const [source, setSource] = useState("Todas");
@@ -78,13 +84,13 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
       seriesName([item.seriesTitle, item.title, item.genre, item.season && "T" + item.season,
         item.episode && "E" + item.episode].filter(Boolean).join(" ")).includes(term));
   }, [items, query, filter, source]);
-  const episodic = draft.kind !== "Filme";
+  const episodic = editingDrive ? !!drive?.seriesId : draft.kind !== "Filme";
   const series = Array.from(new Set(items.filter(item => item.kind === draft.kind).flatMap(item => item.seriesTitle || [])));
 
   const hidden = shelfDraft ?? catalog?.hiddenShelves ?? [];
   async function saveShelves() {
     try {
-      if (await publish(items, catalog?.featuredIds, hidden)) {
+      if (await publish(catalog?.items ?? [], catalog?.featuredIds, hidden)) {
         setShelfDraft(null);
         report("Prateleiras atualizadas.");
       }
@@ -100,7 +106,10 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
     report("");
     setDraft(item && item.kind !== "Canal" ? {
       kind: item.kind, title: item.title, video: item.stream || item.sourcePage || "",
-      genre: item.genre, description: item.description, image: item.image, license: item.license || "",
+      genre: item.genre,
+      description: item.driveId && item.description.startsWith("Arquivo da sua pasta no ") ? "" : item.description,
+      image: item.driveId && !catalog?.driveEdits?.some(e => e.key === (item.seriesId || item.id) && e.image) ? "" : item.image,
+      license: item.license || "",
       trailerId: item.trailerId,
       year: String(item.year ?? ""), duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
       season: item.season ?? 1, episode: item.episode ?? 1, audio: item.audioLanguages?.[0] || "",
@@ -167,20 +176,21 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
   async function refresh() {
     setBusy(true);
     try {
+      if (catalog) void refreshDrive(true);
       const updated = await catalogRequest(key.trim());
       setRefreshId(id => id + 1);
       setShelfDraft(null);
       setCatalog(updated);
       onUpdate(updated);
       choose("");
-      report(updated.items.length + " títulos e episódios publicados.");
+      report(updated.items.length + " vídeos no catálogo compartilhado.");
     } catch (error) { report((error as Error).message); }
     finally { setBusy(false); }
   }
 
-  async function publish(entries: Item[], featuredIds = catalog?.featuredIds, hiddenShelves = catalog?.hiddenShelves) {
+  async function publish(entries: Item[], featuredIds = catalog?.featuredIds, hiddenShelves = catalog?.hiddenShelves, driveEdits = catalog?.driveEdits) {
     if (!catalog) return false;
-    const validated = parseSharedCatalog({ ...catalog, items: entries, featuredIds, hiddenShelves });
+    const validated = parseSharedCatalog({ ...catalog, driveEdits, items: entries, featuredIds, hiddenShelves });
     setBusy(true);
     try {
       const updated = await catalogRequest(key.trim(), validated);
@@ -196,13 +206,33 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
     setTmdbStatus("");
     const addNext = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next";
     try {
+      if (editingDrive) {
+        if (!drive || !catalog) throw new Error("Arquivo indisponível. Atualize a lista.");
+        const edits: DriveEdit[] = [{
+          key: drive.seriesId || drive.id, title: (drive.seriesId ? draft.series : draft.title).trim(),
+          genre: draft.genre.trim() || "Outros", image: draft.image.trim() || undefined,
+          description: draft.description.trim(), year: draft.year ? Number(draft.year) : undefined,
+          trailerId: draft.trailerId, audio: draft.audio, subtitles: draft.subtitles,
+        }];
+        if (drive.seriesId) {
+          if ((drive.season !== draft.season || drive.episode !== draft.episode) &&
+              driveItems.some(i => i.id !== selected && i.seriesId === drive.seriesId &&
+                i.season === draft.season && i.episode === draft.episode))
+            throw new Error("Já existe um episódio com esse número na temporada.");
+          edits.push({ key: drive.id, title: draft.title.trim(), season: draft.season, episode: draft.episode });
+        }
+        const kept = (catalog.driveEdits ?? []).filter(e => !edits.some(edit => edit.key === e.key));
+        if (await publish(catalog.items, catalog.featuredIds, catalog.hiddenShelves, [...kept, ...edits]))
+          report("Salvo e publicado no Velyon.");
+        return;
+      }
       const source = videoSource(draft.video.trim());
       const image = httpsUrl(draft.image.trim()) ||
         (!draft.image.trim() && source.youtubeId && "https://i.ytimg.com/vi/" + source.youtubeId + "/hqdefault.jpg");
       if (!image) throw new Error("Informe um link HTTPS para a capa.");
       const title = draft.title.trim();
       const seriesTitle = draft.series.trim();
-      const existingSeries = items.find(item => item.kind === draft.kind &&
+      const existingSeries = catalog?.items.find(item => item.kind === draft.kind &&
         seriesName(item.seriesTitle ?? "") === seriesName(seriesTitle));
       const seriesId = existingSeries?.seriesId || "shared-series-" + crypto.randomUUID();
       const entry: Item = {
@@ -221,7 +251,8 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
           item.season === entry.season && item.episode === entry.episode)) {
         throw new Error("Já existe um episódio com esse número na temporada.");
       }
-      const updated = selected ? items.map(item => item.id === selected ? entry : item) : [...items, entry];
+      const shared = catalog?.items ?? [];
+      const updated = selected ? shared.map(item => item.id === selected ? entry : item) : [...shared, entry];
       if (await publish(updated)) {
         if (addNext && episodic) {
           const last = Math.max(draft.episode, ...updated.filter(item => item.seriesId === seriesId &&
@@ -239,7 +270,7 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
   async function remove() {
     if (!window.confirm("Remover este título do catálogo publicado?")) return;
     try {
-      if (await publish(items.filter(item => item.id !== selected))) {
+      if (catalog && await publish(catalog.items.filter(item => item.id !== selected))) {
         choose("");
         report("Título removido do catálogo.");
       }
@@ -290,8 +321,9 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
           setKey(""); setCatalog(null); setShelfDraft(null); setQuery(""); setFilter("Todos"); setSource("Todas"); choose("");
         }}>Sair do painel</button>
       </div>
-      <CatalogBatchImport adminKey={key.trim()} items={items} busy={busy} publish={publish}/>
+      <CatalogBatchImport adminKey={key.trim()} items={catalog.items} busy={busy} publish={publish}/>
       <h3>Biblioteca</h3>
+      {driveItems.length > 0 && <small>{driveItems.length} vídeos do acervo incluídos na lista. Busque pelo nome da série ou do episódio.</small>}
       <div className="studio-search">
         <label>Buscar na biblioteca<input data-focusable type="search" value={query}
           onChange={event => setQuery(event.target.value)} placeholder="Título, série, gênero ou T1 E2"/></label>
@@ -299,13 +331,13 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
           {["Todos", "Filme", "Série", "Anime", "Kids"].map(name => <option key={name}>{name}</option>)}
         </select></label>
         <label>Fonte de vídeo<select data-focusable value={source} onChange={event => setSource(event.target.value)}>
-          {["Todas", "YouTube", "HLS", "Link direto"].map(name => <option key={name}>{name}</option>)}
+          {["Todas", "Google Drive", "TeraBox", "YouTube", "HLS", "Link direto"].map(name => <option key={name}>{name}</option>)}
         </select></label>
       </div>
       <small>{matches.length} de {items.length} vídeos encontrados</small>
       <CatalogStudio key={refreshId} items={items} matches={matches} busy={busy} saved={catalog.featuredIds ?? []}
         edit={id => { choose(id); editor.current?.scrollIntoView({ block: "start" }); editor.current?.focus({ preventScroll: true }); }}
-        save={ids => publish(items, ids)}/>
+        save={ids => publish(catalog.items, ids)}/>
       <label>Título cadastrado<select data-focusable value={selected} disabled={busy} onChange={event => choose(event.target.value)}>
         <option value="">Novo título</option>
         {selected && !matches.some(item => item.id === selected) &&
@@ -317,7 +349,9 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
       <form ref={editor} tabIndex={-1} onSubmit={save}>
         <fieldset disabled={busy}>
           <legend>{selected ? "Editar título" : "Cadastrar título"}</legend>
-          <label>Tipo<select data-focusable value={draft.kind} onChange={event => update("kind", event.target.value as Kind)}>
+          {editingDrive && <p>O arquivo original permanece no acervo. {episodic &&
+            "Nome da série, capa, gênero, ano, sinopse, áudio e legendas valem para todos os episódios. Título, temporada e número valem só para este episódio."}</p>}
+          <label>Tipo<select disabled={editingDrive} data-focusable value={draft.kind} onChange={event => update("kind", event.target.value as Kind)}>
             <option value="Filme">Filme ou curta</option><option>Série</option><option>Anime</option>
           </select></label>
           {episodic && <>
@@ -329,11 +363,12 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
             <label>Número do episódio<input data-focusable required type="number" min="1" value={draft.episode}
               onChange={event => update("episode", event.target.valueAsNumber || 0)}/></label>
           </>}
-          <label>Título<input data-focusable required maxLength={250} value={draft.title}
+          <label>{editingDrive && episodic ? "Título do episódio" : "Título"}<input data-focusable required maxLength={editingDrive ? 500 : 250} value={draft.title}
             onChange={event => update("title", event.target.value)}/></label>
+          {!editingDrive && <>
           <label>Link do vídeo<input data-focusable required type="url" value={draft.video} aria-describedby="shared-video-help"
             onChange={event => setDraft(previous => ({ ...previous, video: event.target.value, kidsApproved: false }))}/></label>
-          <small id="shared-video-help">Use um vídeo do YouTube com incorporação permitida ou um link direto HTTPS, como MP4, WebM ou HLS.</small>
+          <small id="shared-video-help">Use um vídeo do YouTube com incorporação permitida ou um link direto HTTPS, como MP4, WebM ou HLS.</small></>}
           <button type="button" data-focusable disabled={!(episodic ? draft.series : draft.title).trim()}
             onClick={() => void enrich(lookupType, lookupTitle, key.trim())}>Buscar no TMDB</button>
           {tmdbStatus && <small role="status">{tmdbStatus}</small>}
@@ -341,7 +376,7 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
             onClick={() => void enrich(lookupType, lookupTitle, key.trim(), match.id)}>{match.title} {match.year && "(" + match.year + ")"}</button>)}
           {draft.trailerId && <button type="button" data-focusable onClick={() => update("trailerId", undefined)}>Remover trailer</button>}
           <label>Link da capa<input data-focusable type="url" value={draft.image}
-            placeholder="Opcional para vídeos do YouTube" onChange={event => update("image", event.target.value)}/></label>
+            placeholder={editingDrive ? "Em branco para usar a miniatura original" : "Opcional para vídeos do YouTube"} onChange={event => update("image", event.target.value)}/></label>
           <label>Gênero<input data-focusable list="studio-genres" value={draft.genre} onChange={event => update("genre", event.target.value)}/></label>
           <datalist id="studio-genres">
             {["Dorama", "Musical", "Animação", "Drama", "Comédia", "Aventura", "Documentário"].map(name => <option key={name} value={name}/>)}
@@ -355,12 +390,13 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
             update("description", cleaned);
             report(cleaned === draft.description ? "Nenhum trecho de divulgação encontrado." : "Revise a sinopse e salve para publicar a alteração.");
           }}>Limpar divulgação da sinopse</button>}
+          {!editingDrive && <>
           <label><input data-focusable type="checkbox" checked={draft.kidsApproved}
             onChange={event => update("kidsApproved", event.target.checked)}/> Aprovar este vídeo para o Kids</label>
           <label>Licença ou autorização<input data-focusable required value={draft.license}
             onChange={event => update("license", event.target.value)}/></label>
           <label>Duração em minutos<input data-focusable type="number" min="0.01" step="any" value={draft.duration}
-            onChange={event => update("duration", event.target.value)}/></label>
+            onChange={event => update("duration", event.target.value)}/></label></>}
           <label>Áudio<select data-focusable value={draft.audio} onChange={event => update("audio", event.target.value)}>
             <option value="">Não informado</option><option value="pt-BR">Português do Brasil</option>
             <option value="ja">Japonês</option><option value="en">Inglês</option>
@@ -369,8 +405,8 @@ export default function SharedCatalogAdmin({ onUpdate }: { onUpdate: (catalog: S
             onChange={event => update("subtitles", event.target.checked)}/> Legendas em português do Brasil</label>
           <div className="catalog-editor-actions">
             <button data-focusable type="submit">Salvar e publicar</button>
-            {episodic && <button data-focusable type="submit" value="next">Salvar e cadastrar próximo episódio</button>}
-            {selected && <button data-focusable type="button" onClick={() => void remove()}>Remover título</button>}
+            {!editingDrive && episodic && <button data-focusable type="submit" value="next">Salvar e cadastrar próximo episódio</button>}
+            {!editingDrive && selected && <button data-focusable type="button" onClick={() => void remove()}>Remover título</button>}
             {selected && <button data-focusable type="button" onClick={() => choose("")}>Novo título</button>}
           </div>
         </fieldset>

@@ -1,3 +1,4 @@
+import { applyDriveEdits } from "./driveEdits";
 import PlaybackLoader from "./PlaybackLoader";
 import { useProfileSync } from "./profileSync";
 import type { ReactNode } from "react";
@@ -183,7 +184,7 @@ function updateSpotlight(settings: SpotlightSettings) {
 }
 const [page,setPageState]=useState("Início");const {items:catalogItems,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists(!Capacitor.isNativePlatform() || page === "TV ao Vivo" || page === "Animes");
 const drive = useDriveCatalog();
-const { catalog: sharedCatalog, update: updateSharedCatalog } = useSharedCatalog();
+const { catalog: sharedCatalog, update: updateSharedCatalog } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess);
 const [revisions, setRevisions] = useState(readRevisions);
 const [editorDraft, setEditorDraft] = useState<Item[] | null>(null);
 const [draftPreview, setDraftPreview] = useState<Item[] | null>(null);
@@ -211,11 +212,12 @@ function toggleKidsApproval(item: Item) {
 const baseItems=useMemo(()=>mergeCatalogs([liveCatalog,visibleCatalog,...iptvLists])
   .filter(item=>isCompleteTitle(item)&&(!isAnimeBroadcast(item)||sourcesFor(item).length>0)),
   [visibleCatalog,iptvLists]);
+const driveItems = useMemo(() => applyDriveEdits(drive.items, sharedCatalog?.driveEdits), [drive.items, sharedCatalog]);
 const items = useMemo(() => {
   const shared = sharedCatalog?.items ?? [];
-  return kids ? kidsItems([...baseItems, ...drive.items], shared, new Set(kidsApprovals), kidsYoutubeAllowed())
-    : [...baseItems, ...shared, ...drive.items];
-}, [baseItems, sharedCatalog, drive.items, kids, kidsApprovals]);
+  return kids ? kidsItems([...baseItems, ...driveItems], shared, new Set(kidsApprovals), kidsYoutubeAllowed())
+    : [...baseItems, ...shared, ...driveItems];
+}, [baseItems, sharedCatalog, driveItems, kids, kidsApprovals]);
 function canOpen(item: Item) {
   return !kids || items.some(entry => kidsMediaKey(entry) === kidsMediaKey(item));
 }
@@ -560,7 +562,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
     </div>
   </>}/></Suspense>
 :page==="Admin"&&!kids?<Suspense fallback={<p role="status">Abrindo painel…</p>}>
-  <SharedCatalogAdmin onUpdate={updateSharedCatalog}/>
+  <SharedCatalogAdmin driveItems={driveItems} refreshDrive={drive.refresh} onUpdate={updateSharedCatalog}/>
     <CatalogEditor draft={editorDraft} setDraft={setEditorDraft} active={revisions.active} previous={revisions.previous}
       previewing={draftPreview !== null} onPreview={setDraftPreview} onApply={applyRevision} onOpenPreview={() => setPage("Filmes")}/>
 </Suspense>:matching.length?<>{cards(page==="TV ao Vivo"?matching.slice(0,channelLimit):visibleMatching.slice(0,contentLimit))}{page==="TV ao Vivo"&&matching.length>channelLimit&&<button data-focusable className="secondary" onClick={()=>setChannelLimit(n=>n+48)}>Carregar mais canais</button>}{page!=="TV ao Vivo"&&visibleMatching.length>contentLimit&&<button data-focusable className="secondary" onClick={()=>setContentLimit(n=>n+48)}>Carregar mais títulos</button>}</>:<p className="empty">{page==="Doramas"?"Nenhum dorama encontrado. Esta coleção reúne séries do gênero Dorama.":page==="Música"?"Nenhum clipe ou musical encontrado para esta seleção.":page==="Animes"?"Nenhum anime sob demanda disponível para este filtro.":page==="TV ao Vivo"?"Nenhum canal disponível nesta lista.":"Nenhum título disponível nesta seção."}</p>}</section>}

@@ -4,6 +4,7 @@ import type { Item } from "./catalog";
 import "./catalogStudio.css";
 
 export function sourceLabel(item: Item) {
+  if (item.driveId) return item.driveId.startsWith("tb-") ? "TeraBox" : "Google Drive";
   return item.youtubeId ? "YouTube" : /\.m3u8(?:[?#]|$)/i.test(item.stream || "") ? "HLS" : "Link direto";
 }
 
@@ -51,9 +52,9 @@ export default function CatalogStudio({ items, matches, busy, saved, edit, save 
             <strong>{item.title}</strong></div>
           <footer>
             <button data-focusable disabled={busy} onClick={() => edit(item.id)}>Editar</button>
-            <button data-focusable aria-pressed={added} disabled={busy || (!added && ids.length >= 8)}
+            {!item.driveId && <button data-focusable aria-pressed={added} disabled={busy || (!added && ids.length >= 8)}
               onClick={() => change(added ? ids.filter(id => id !== item.id) : [...ids, item.id])}>
-              {added ? "Em destaque" : "Destacar"}</button>
+              {added ? "Em destaque" : "Destacar"}</button>}
           </footer>
         </article>;
       })}
