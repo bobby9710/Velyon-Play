@@ -243,6 +243,8 @@ const [musicMinimized, setMusicMinimized] = useState(false);
 
 const musicDock = useRef<HTMLDivElement>(null);
 const musicPlaying = !!playing && !kids && isMusic(playing);
+const audioFailures=useRef(0);
+const [audioStatus,setAudioStatus]=useState({id:"",loading:false,error:""});
 const miniPlayer = musicPlaying && musicMinimized;
 const pip = (window as Window & {documentPictureInPicture?:{requestWindow:(options:{width:number;height:number})=>Promise<Window>}}).documentPictureInPicture;
 const floating = useRef<Window|null>(null);
@@ -340,7 +342,7 @@ const refreshSyncedProfile = useCallback(() => {
   refreshProgress(value => value + 1);
 }, []);
 useProfileSync(!!playing, !kids, refreshSyncedProfile);
-async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
+async function play(item:Item,restart=false,skipFailed=false){if(!skipFailed)audioFailures.current=0;if(nativeBusy.current||!canOpen(item))return;
 if (radioMounted) flushSync(() => setRadioMounted(false));
 floating.current?.close();
 if(!kids && independent(item.id)){
@@ -587,7 +589,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
 </div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} onPlayingCapture={e=>{const el=e.target as HTMLMediaElement;if(musicPlaying && playing && el.dataset.counted!==playing.id){el.dataset.counted=playing.id;updateMusic(playing,"play")}}} className={miniPlayer ? "music-dock" : undefined}
 >
 {miniPlayer && <aside className="music-dock-toolbar" aria-label="Miniplayer de música">
-  <MiniPlayer key={playing.id} item={playing} media={()=>musicDock.current?.querySelector<HTMLMediaElement>("audio,video")} onClose={stopPlayback}/>
+  <MiniPlayer status={audioStatus.id===playing.id?audioStatus:undefined} key={playing.id} item={playing} media={()=>musicDock.current?.querySelector<HTMLMediaElement>("audio,video")} onClose={stopPlayback}/>
   {!independent(playing.id)&&<button className="music-dock-expand" data-focusable onClick={() => {
     setMusicMinimized(false);
     requestAnimationFrame(() => musicDock.current?.querySelector<HTMLButtonElement>("header button")?.focus());
@@ -599,6 +601,8 @@ return <div className={kids ? "app kids-mode" : "app"}>
 
 </aside>}
 {independent(displayedPlayback.id)?<AudioTrack key={displayedPlayback.id} item={displayedPlayback}
+  failures={audioFailures} status={setAudioStatus}
+  skip={playbackNext && independent(playbackNext.id)?()=>void play(playbackNext,false,true):undefined}
   next={playbackNext?()=>void play(playbackNext):undefined} previous={playbackPrevious?()=>void play(playbackPrevious):undefined}/>:
 <Playback kids={kids} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
   episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&

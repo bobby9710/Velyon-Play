@@ -92,9 +92,9 @@ export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])
           loading={trending.loading} error={trending.error} {...actions(results)}/>
         <TrackShelf title={(genre==="Em alta"?"Novos lançamentos":"Novidades em "+genre)+" · YouTube"}
           tracks={releases} loading={fresh.loading} error={fresh.error} {...actions(releases)}/>
-        <TrackShelf title="Independentes para ouvir em segundo plano" tracks={audio} loading={open.loading} error={open.error} {...actions(audio)}/>
-        <TrackShelf title="Lançamentos independentes" tracks={newest} loading={openNew.loading} error={openNew.error} {...actions(newest)}/>
         <TrackShelf title="Tocadas recentemente" tracks={recent.slice(0,12)} {...actions(recent)}/>
+        <TrackShelf minItems={6} title="Independentes para ouvir em segundo plano" tracks={audio} loading={open.loading} error={open.error} {...actions(audio)}/>
+        <TrackShelf minItems={6} title={genre==="Em alta"?"Lançamentos independentes":"Novidades independentes em "+genre} tracks={newest} loading={openNew.loading} error={openNew.error} {...actions(newest)}/>
         <TrackShelf title="Mais ouvidas por você" tracks={popular} {...actions(popular)}/>
         <TrackShelf title="Do seu catálogo" tracks={catalog} {...actions(catalog)}/>
         {mix.length>0&&<button data-focusable className="vm-btn vm-mix" onClick={()=>play(shuffleMusicQueue(mix))}>Tocar mix aleatório · {mix.length}</button>}

@@ -2,7 +2,7 @@ import type { Track } from './types.ts';
 import { OPEN } from './types.ts';
 
 const BASE = 'https://api.jamendo.com/v3.0';
-const CLIENT_ID = process.env.JAMENDO_CLIENT_ID;
+const CLIENT_ID = process.env.JAMENDO_CLIENT_ID?.trim();
 
 // Tags do Jamendo. Gêneros sem mapa => lista vazia.
 const TAGS: Record<string, string> = {
@@ -52,13 +52,13 @@ async function get(params: Record<string, string>): Promise<Track[]> {
 export async function jamendoTrending(genre: string): Promise<Track[]> {
   const tag = TAGS[genre];
   if (!OPEN(genre) && !tag) return [];
-  return get({ order: 'popularity_week', ...(tag ? { tags: tag } : {}) });
+  return get({ limit:'60', order: 'popularity_week', ...(tag ? { tags: tag } : {}) });
 }
 
 export async function jamendoNew(genre: string): Promise<Track[]> {
   const tag = TAGS[genre];
   if (!OPEN(genre) && !tag) return [];
-  return get({ order: 'releasedate_desc', ...(tag ? { tags: tag } : {}) });
+  return get({ limit:'60', order: 'releasedate_desc', ...(tag ? { tags: tag } : {}) });
 }
 
 export async function jamendoSearch(q: string): Promise<Track[]> {

@@ -5,13 +5,14 @@ import type { Track } from './types';
 interface Props extends CardActions {
   title: string;
   tracks: Track[];
+  minItems?: number;
   loading?: boolean;
   error?: string | null;
 }
 
 /** Prateleira pronta: skeleton ao carregar, erro, ou cards. Some se estiver vazia. */
-export function TrackShelf({ title, tracks, loading, error, ...actions }: Props) {
-  if (!loading && !error && tracks.length === 0) return null;
+export function TrackShelf({ title, tracks, loading, error, minItems=1, ...actions }: Props) {
+  if (!loading && !error && tracks.length < minItems) return null;
 
   return (
     <Shelf title={title}>

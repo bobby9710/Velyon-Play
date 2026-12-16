@@ -39,8 +39,18 @@ export default async function handler(req:any,res:any){
   const settled=await Promise.allSettled(jobs);
   const lists=settled.flatMap(result=>result.status==="fulfilled"?[result.value]:[]);
   if(jobs.length&&!lists.length)return res.status(502).json({error:"Catálogo independente indisponível no momento."});
+  const curated=kind==="search"?lists:lists.map(list=>{
+    const counts=new Map<string,number>();
+    return list.filter(track=>{
+      if(!track.thumbnail?.trim())return false;
+      const name=track.artist.trim().toLowerCase();
+      const n=counts.get(name)??0;
+      counts.set(name,n+1);
+      return n<2;
+    }).slice(0,20);
+  });
   const merged=[];
-  for(let i=0;i<Math.max(0,...lists.map(l=>l.length));i++)for(const list of lists){
+  for(let i=0;i<Math.max(0,...curated.map(l=>l.length));i++)for(const list of curated){
     const t=list[i];
     if(t){
       const {streamUrl,...publicTrack}=t;

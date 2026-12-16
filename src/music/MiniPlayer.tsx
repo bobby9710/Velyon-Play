@@ -3,7 +3,7 @@ import {independent} from "./independent";
 import {musicPlayerFor} from "../EmbeddedPlayer";
 import type {Item} from "../catalog";
 
-export function MiniPlayer({item,media,onClose}:{item:Item;media:()=>HTMLMediaElement|null|undefined;onClose:()=>void}) {
+export function MiniPlayer({item,media,onClose,status}:{status?:{loading:boolean;error:string};item:Item;media:()=>HTMLMediaElement|null|undefined;onClose:()=>void}) {
   const [playing,setPlaying]=useState(false);
   const [progress,setProgress]=useState(0);
   const yt=()=>musicPlayerFor(item.id);
@@ -17,6 +17,10 @@ export function MiniPlayer({item,media,onClose}:{item:Item;media:()=>HTMLMediaEl
   useEffect(()=>{update();const timer=setInterval(update,500);return ()=>clearInterval(timer)},[item.id]);
   function onToggle(){
     const video=media();
+    if(video && independent(item.id) && (status?.error||video.paused)){
+      video.dispatchEvent(new Event("music-retry"));
+      return;
+    }
     if(video) {if(video.paused)void video.play().catch(()=>{});else video.pause()}
     else if(playing)yt()?.pauseVideo?.();
     else yt()?.playVideo?.();
@@ -33,7 +37,8 @@ export function MiniPlayer({item,media,onClose}:{item:Item;media:()=>HTMLMediaEl
       <img className="vm-mini__cover" src={track.thumbnail} alt="" />
       <div className="vm-mini__info">
         <strong title={track.title}>{track.title}</strong>
-        <span>{track.artist}</span>
+        {status?.error?<span className="vm-mini__error" role="alert">{status.error}</span>:
+          <span>{status?.loading?"Carregando…":track.artist}</span>}
       </div>
 
       <button data-focusable className="vm-mini__play" onClick={onToggle} aria-label={playing ? 'Pausar' : 'Tocar'}>
