@@ -9,11 +9,11 @@ let ttl:Promise<string> | undefined;
 const pending = new Map<string,Promise<Track[]>>();
 const limits = new Map<string,number>();
 
-export async function lookup(q:string, key:string, request = fetch) {
+export async function lookup(q:string, key:string, request = fetch, fresh=false) {
   const url = new URL("https://www.googleapis.com/youtube/v3/" + (q ? "search" : "videos"));
   url.search = new URLSearchParams({
     key, part:q ? "snippet" : "snippet,status", regionCode:"BR", videoCategoryId:"10", maxResults:"50",
-    ...(q ? {q,type:"video",videoEmbeddable:"true",videoSyndicated:"true",safeSearch:"moderate",relevanceLanguage:"pt"} :
+    ...(q ? {q,...(fresh?{order:"date",publishedAfter:new Date(Date.now()-30*86400000).toISOString()}:{}),type:"video",videoEmbeddable:"true",videoSyndicated:"true",safeSearch:"moderate",relevanceLanguage:"pt"} :
       {chart:"mostPopular"})
   }).toString();
   const response = await request(url,{signal:AbortSignal.timeout(8500)});
@@ -35,8 +35,9 @@ export default async function handler(req:any,res:any) {
   const key = process.env.VELYON_YOUTUBE_API_KEY?.trim();
   if(!key) return res.status(503).json({error:"A integração com o YouTube ainda não está configurada."});
   const q = String(req.query.q ?? "").trim().replace(/\s+/g," ").toLowerCase();
-  if(q.length > 90 || (q && q.length < 3)) return res.status(400).end();
-  const id = createHash("sha256").update("BR:music:"+q).digest("hex");
+  const fresh=req.query.fresh==="1" && !!q;
+  if(q.length > 90 || (q && q.length < 2)) return res.status(400).end();
+  const id = createHash("sha256").update("BR:music:"+fresh+":"+q).digest("hex");
   try {
     const uri = process.env.VELYON_MONGODB_URI;
     const db = uri ? (client ??= new MongoClient(uri,{serverSelectionTimeoutMS:2200,maxPoolSize:3})).db("velyon_play") : null;
@@ -48,9 +49,9 @@ export default async function handler(req:any,res:any) {
     if(!job) {
       const now = Date.now();
       for(const [a,until] of limits) if(until<=now) limits.delete(a);
-      if(q && limits.has(account)) return res.status(429).json({error:"Aguarde um instante e tente novamente."});
-      if(q) limits.set(account,now+700);
-      job = lookup(q,key).then(async tracks=>{
+      if(q && limits.has(account+fresh)) return res.status(429).json({error:"Aguarde um instante e tente novamente."});
+      if(q) limits.set(account+fresh,now+700);
+      job = lookup(q,key,fetch,fresh).then(async tracks=>{
         const expires = new Date(Date.now()+(q?3600000:900000));
         await cache?.replaceOne({_id:id},{tracks,expires},{upsert:true}).catch(()=>{});
         return tracks;

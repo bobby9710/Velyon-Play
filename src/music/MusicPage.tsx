@@ -1,23 +1,16 @@
 import {useEffect,useRef,useState} from 'react';
 import './music.css';
 import {GenreChips} from './GenreChips';
+import {Hero,HeroSkeleton} from './Hero';
+import {SearchResults,type Scope} from './SearchResults';
 import {LibrarySection} from './LibrarySection';
-import {Shelf} from './Shelf';
-import {TrackCard,TrackCardSkeleton} from './TrackCard';
+import {TrackShelf} from './TrackShelf';
 import {useTrending} from './useTrending';
 import type {Genre,Track} from './types';
 import type {Item} from '../catalog';
-import {profileKey} from '../profiles';
-import {recentMusic} from '../musicHistory';
+import {favorites,recentMusic,syncMusic,updateMusic} from './library';
 import {shuffleMusicQueue} from '../kidsCatalog';
 
-const libraryKey=()=>profileKey("velyon-music-library");
-function readLibrary():Item[] {
-  try {
-    const saved=JSON.parse(localStorage.getItem(libraryKey())||"[]");
-    return saved.filter((i:Item)=>i && typeof i.title==="string" && /^[\w-]{11}$/.test(i.youtubeId||"") && i.id==="music-"+i.youtubeId);
-  } catch {return []}
-}
 function track(item:Item):Track {
   return {item,id:item.id,title:item.title,thumbnail:item.image,videoId:item.youtubeId,
     artist:item.id.startsWith("music-")?item.description:item.seriesTitle||item.genre,
@@ -27,60 +20,78 @@ function track(item:Item):Track {
 export default function MusicPage({items,play}:{items:Item[];play:(queue:Item[])=>void}) {
   const [genre,setGenre]=useState<Genre>("Em alta");
   const [query,setQuery]=useState("");
-  const [saved,setSaved]=useState(readLibrary);
-  const [history,setHistory]=useState(recentMusic);
-  const [selected,select]=useState<Track|null>(null);
+  const [scope,setScope]=useState<Scope>("youtube");
   const [notice,report]=useState("");
-  const dialog=useRef<HTMLDialogElement>(null);
+  const [,refresh]=useState(0);
   const top=useRef<HTMLInputElement>(null);
+  const term=query.trim();
+  const searching=term.length>=2;
+  const trending=useTrending(genre,searching?term:"",false,!searching||scope==="youtube");
+  const fresh=useTrending(genre,"",true,!searching);
   useEffect(()=>{
-    const update=()=>setHistory(recentMusic());
+    function update(e:Event){refresh(n=>n+1);report((e as CustomEvent).detail||"")}
+    function keys(e:KeyboardEvent){
+      if(e.target instanceof HTMLElement && e.target.matches("input,textarea,select,[contenteditable=true]"))return;
+      if(e.key==="/"&&!document.querySelector(".player-overlay:not(.music-dock *)")){e.preventDefault();top.current?.focus()}
+      if(e.key===" " && !(e.target as HTMLElement)?.closest("button")){
+        const button=document.querySelector<HTMLButtonElement>(".vm-mini__play");
+        if(button){e.preventDefault();button.click()}
+      }
+    }
     window.addEventListener("music-plays",update);
-    return ()=>window.removeEventListener("music-plays",update);
+    window.addEventListener("keydown",keys);
+    window.addEventListener("online",syncMusic);
+    window.addEventListener("focus",syncMusic);
+    void syncMusic();
+    return ()=>{
+      window.removeEventListener("music-plays",update);
+      window.removeEventListener("keydown",keys);
+      window.removeEventListener("online",syncMusic);
+      window.removeEventListener("focus",syncMusic);
+    };
   },[]);
-  const {tracks,status,retry}=useTrending(genre,query);
-  const library=[...saved,...items].map(track);
-  const term=query.trim().toLowerCase();
-  const matches=library.filter(t=>(t.title+" "+t.artist).toLowerCase().includes(term));
-  const results=tracks.map(track);
-  const popular=[...history].sort((a,b)=>b.plays-a.plays).map(r=>track(r.item));
-  const included=saved.some(v=>v.id===selected?.id);
-  function start(t:Track,list:Track[]) {
-    play(list.slice(list.indexOf(t)).map(v=>v.item));
-  }
-  function more(t:Track) {select(t);dialog.current?.showModal()}
-  function toggle(t:Track) {
-    const next=included?saved.filter(v=>v.id!==t.id):[{...t.item,addedAt:Date.now()},...saved];
-    try {
-      localStorage.setItem(libraryKey(),JSON.stringify(next));
-      setSaved(next);
-      report(included?"Música removida da biblioteca.":"Música salva neste perfil e dispositivo.");
-    } catch {report("Sem espaço para salvar a biblioteca.")}
-    dialog.current?.close();
-  }
-  const cards=(list:Track[])=>list.map(t=><TrackCard key={t.id} track={t} onPlay={v=>start(v,list)} onMore={more}/>);
+  const catalog=items.map(track);
+  const resolve=(item:Item)=>catalog.find(t=>t.id===item.id)??(item.id.startsWith("music-")?track(item):null);
+  const saved=favorites().map(resolve).filter((v):v is Track=>!!v);
+  const history=recentMusic();
+  const recent=history.map(r=>resolve(r.item)).filter((v):v is Track=>!!v);
+  const popular=history.filter(r=>r.plays>1).sort((a,b)=>b.plays-a.plays).map(r=>resolve(r.item)).filter((v):v is Track=>!!v);
+  const results=trending.tracks.map(track);
+  const releases=fresh.tracks.map(track).filter(t=>!results.some(v=>v.id===t.id));
+  const isFavorite=(t:Track)=>saved.some(v=>v.id===t.id);
+  const actions=(list:Track[])=>({
+    isFavorite,
+    onToggleFavorite:(t:Track)=>updateMusic(t.item,isFavorite(t)?"remove":"save"),
+    onPlay:(t:Track)=>play(list.slice(Math.max(0,list.findIndex(v=>v.id===t.id))).map(v=>v.item))
+  });
+  const local=[...saved,...catalog.filter(t=>!isFavorite(t))];
+  const mix=local.map(t=>t.item);
   return <section className="vm-music" aria-label="Explorar no YouTube">
     <header className="vm-music__head">
       <h1>Música</h1>
-      <input data-focusable ref={top} className="vm-input vm-input--search" type="search" maxLength={90}
-        aria-label="Buscar música, artista ou álbum" placeholder="Buscar música, artista ou álbum"
-        value={query} onChange={e=>setQuery(e.target.value)}/>
-      <GenreChips value={genre} onChange={g=>{setGenre(g);setQuery("")}}/>
+      <div className="vm-search">
+        <input data-focusable ref={top} className="vm-input vm-input--search" type="search" maxLength={90}
+          aria-label="Buscar música, artista ou álbum" placeholder="Buscar música, artista ou álbum"
+          value={query} onChange={e=>{setQuery(e.target.value);if(!e.target.value)setScope("youtube")}}
+          onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();setQuery("");setScope("youtube");e.currentTarget.blur()}}}/>
+        {!query&&<kbd className="vm-search__kbd" aria-hidden="true">/</kbd>}
+      </div>
+      {!searching&&<GenreChips value={genre} onChange={g=>{setGenre(g);setQuery("")}}/>}
     </header>
-    <div role="status">{notice}</div>
-    <Shelf key={genre+term} title={(term?"Resultados":genre==="Em alta"?"Em alta no Brasil":genre)+" · YouTube"}>
-      {status==="Buscando músicas…"?Array.from({length:8},(_,i)=><TrackCardSkeleton key={i}/>):status?
-        <p className="vm-muted">{status} {(!term||term.length>=3)&&<button data-focusable className="vm-btn" onClick={retry}>Tentar novamente</button>}</p>:cards(results)}
-    </Shelf>
-    {!term && popular.length>0 && <Shelf title="Mais ouvidas por você · YouTube">{cards(popular)}</Shelf>}
-    {matches.length>0 && <button data-focusable className="vm-btn vm-mix" onClick={()=>play(shuffleMusicQueue(matches.map(t=>t.item)))}>Tocar mix aleatório · {matches.length}</button>}
-    {term && !matches.length ? <p className="vm-muted">Nenhum resultado na sua biblioteca.</p> :
-      <LibrarySection items={matches} onPlay={start} onMore={more} onExplore={()=>{setGenre("Em alta");setQuery("");top.current?.focus();top.current?.scrollIntoView()}}/>}
-    <dialog ref={dialog} aria-label="Opções da música">
-      {selected && <><h2>{selected.title}</h2>
-        <button data-focusable className="vm-btn" onClick={()=>{dialog.current?.close();play([selected.item])}}>Tocar agora</button>
-        {selected.id.startsWith("music-") && <button data-focusable className="vm-btn" onClick={()=>toggle(selected)}>{included?"Remover da biblioteca":"Salvar na biblioteca"}</button>}
-        <button data-focusable className="vm-btn" onClick={()=>dialog.current?.close()}>Fechar</button></>}
-    </dialog>
+    {notice&&<p role="status">{notice} <button data-focusable className="vm-btn" onClick={()=>void syncMusic()}>Sincronizar</button></p>}
+    {searching?<SearchResults query={term} scope={scope} onScope={setScope}
+      remote={{...trending,tracks:results}} library={local} {...actions(scope==="youtube"?results:local.filter(t=>(t.title+" "+t.artist).toLowerCase().includes(term.toLowerCase())))}/>:
+      <>
+        {trending.loading?<HeroSkeleton/>:results[0]&&<Hero track={results[0]} {...actions(results)}/>}
+        <TrackShelf title={(genre==="Em alta"?"Em alta no Brasil":genre)+" · YouTube"} tracks={results.slice(1)}
+          loading={trending.loading} error={trending.error} {...actions(results)}/>
+        <TrackShelf title={(genre==="Em alta"?"Novos lançamentos":"Novidades em "+genre)+" · YouTube"}
+          tracks={releases} loading={fresh.loading} error={fresh.error} {...actions(releases)}/>
+        <TrackShelf title="Tocadas recentemente" tracks={recent.slice(0,12)} {...actions(recent)}/>
+        <TrackShelf title="Mais ouvidas por você" tracks={popular} {...actions(popular)}/>
+        <TrackShelf title="Do seu catálogo" tracks={catalog} {...actions(catalog)}/>
+        {mix.length>0&&<button data-focusable className="vm-btn vm-mix" onClick={()=>play(shuffleMusicQueue(mix))}>Tocar mix aleatório · {mix.length}</button>}
+        <LibrarySection items={saved} onExplore={()=>{top.current?.focus();top.current?.scrollIntoView()}} {...actions(saved)}/>
+      </>}
   </section>
 }

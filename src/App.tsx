@@ -1,3 +1,4 @@
+import {updateMusic} from "./music/library";
 import { applyDriveEdits } from "./driveEdits";
 import PlaybackLoader from "./PlaybackLoader";
 import { useProfileSync } from "./profileSync";
@@ -574,7 +575,7 @@ return <div className={kids ? "app kids-mode" : "app"}>
   {approvalError && <p role="alert">{approvalError}</p>}
 </div>}{detail.seriesId && <EpisodeGuide item={detail} episodes={detailEpisodes} choose={openDetail} progressOf={progressOf}/>}
 {related.length>0 && <RelatedTitles items={related} genre={detail.genre} choose={openDetail}/>}
-</div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} className={miniPlayer ? "music-dock" : undefined}
+</div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} onPlayingCapture={e=>{const el=e.target as HTMLMediaElement;if(musicPlaying && playing && el.dataset.counted!==playing.id){el.dataset.counted=playing.id;updateMusic(playing,"play")}}} className={miniPlayer ? "music-dock" : undefined}
 >
 {miniPlayer && <aside className="music-dock-toolbar" aria-label="Miniplayer de música">
   <MiniPlayer key={playing.id} item={playing} media={()=>musicDock.current?.querySelector("video")} onClose={stopPlayback}/>

@@ -4,7 +4,7 @@ test("busca música, minimiza e transfere o clipe para PiP",async({page})=>{
   const queries=[];
   await page.route("**/api/music?*",r=>{
     const q=new URL(r.request().url()).searchParams.get("q");
-    queries.push(q);
+    if(!r.request().url().includes("fresh=1"))queries.push(q);
     return r.fulfill({json:{tracks:[{id:"abcdefghijk",title:q||"Em destaque",artist:"Banda"}]}});
   });
   await page.goto("/");
@@ -34,15 +34,15 @@ test("biblioteca musical salva, filtra e remove no celular",async({page})=>{
   }
   await open();
   await page.setViewportSize({width:390,height:820});
-  await page.locator(".vm-shelf").getByLabel(/Mais opções/).first().click();
-  await page.getByText("Salvar na biblioteca").click();
+
+  await page.locator(".vm-hero").getByText("Salvar",{exact:true}).click();
   const library=page.locator(".vm-library");
   await expect(library.getByText("Amanhecer",{exact:true})).toBeVisible();
   expect(await page.locator(".vm-music").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
   await page.setViewportSize({width:1280,height:800});
   await open();
   await library.getByLabel("Buscar na biblioteca").fill("Banda");
-  await library.getByLabel(/Mais opções de Banda/).click();
-  await page.getByText("Remover da biblioteca").click();
+
+  await library.getByLabel("Remover da biblioteca").click();
   await expect(library.getByText("Amanhecer",{exact:true})).toHaveCount(0);
 });

@@ -1,18 +1,16 @@
 import { useMemo, useState } from 'react';
-import { TrackCard } from './TrackCard';
+import { TrackCard, type CardActions } from './TrackCard';
 import type { SortKey, Track, TrackKind } from './types';
 
-interface Props {
+interface Props extends CardActions {
   items: Track[];
-  onPlay: (t: Track, list:Track[]) => void;
-  onMore: (t:Track)=>void;
   onExplore: () => void;
 }
 
-export function LibrarySection({ items, onPlay, onMore, onExplore }: Props) {
+export function LibrarySection({ items, onExplore, ...actions }: Props) {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<TrackKind | 'todos'>('todos');
-  const [sort, setSort] = useState<SortKey>('destaques');
+  const [sort, setSort] = useState<SortKey>('recentes');
 
   const visible = useMemo(() => {
     const list = items.filter(
@@ -20,7 +18,6 @@ export function LibrarySection({ items, onPlay, onMore, onExplore }: Props) {
         (kind === 'todos' || t.kind === kind) &&
         `${t.title} ${t.artist}`.toLowerCase().includes(q.toLowerCase()),
     );
-    if (sort === 'recentes') list.sort((a,b)=>(b.item.addedAt??0)-(a.item.addedAt??0));
     if (sort === 'az') list.sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
     return list;
   }, [items, q, kind, sort]);
@@ -31,13 +28,13 @@ export function LibrarySection({ items, onPlay, onMore, onExplore }: Props) {
 
       {items.length === 0 ? (
         <div className="vm-empty">
-          <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true">
             <path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" strokeWidth="1.6" />
             <circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
             <circle cx="18" cy="16" r="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
           </svg>
           <h3>Sua biblioteca está vazia</h3>
-          <p>Salve clipes e músicas para encontrá-los rapidamente aqui.</p>
+          <p>Toque no coração de uma música para salvá-la aqui.</p>
           <button data-focusable className="vm-btn" onClick={onExplore}>Explorar músicas em alta</button>
         </div>
       ) : (
@@ -62,8 +59,7 @@ export function LibrarySection({ items, onPlay, onMore, onExplore }: Props) {
             <label className="vm-select">
               <span>Ordem</span>
               <select data-focusable value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-                <option value="destaques">Destaques</option>
-                <option value="recentes">Mais recentes</option>
+                <option value="recentes">Salvos recentemente</option>
                 <option value="az">A–Z</option>
               </select>
             </label>
@@ -74,7 +70,7 @@ export function LibrarySection({ items, onPlay, onMore, onExplore }: Props) {
             <p className="vm-muted">Nada encontrado com esses filtros.</p>
           ) : (
             <div className="vm-grid">
-              {visible.map((t) => <TrackCard key={t.id} track={t} onPlay={v=>onPlay(v,visible)} onMore={onMore} />)}
+              {visible.map((t) => <TrackCard key={t.id} track={t} {...actions} />)}
             </div>
           )}
         </>
