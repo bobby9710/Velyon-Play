@@ -69,3 +69,72 @@ for(const width of [1280,390])test.describe(String(width),()=>{
 });
 
 });
+
+for(const width of [1280,390])test.describe("Kids "+width,()=>{
+ test.use({hasTouch:width===390});
+ test("Kids Shorts separados, sem interações públicas "+width,async({page})=>{
+  await page.setViewportSize({width,height:820});
+  const kidId="12345678-1234-1234-1234-123456789abc";
+  await page.addInitScript(id=>{
+    localStorage.setItem("velyon-profiles",JSON.stringify([{id,name:"Kids",kids:true}]));
+    localStorage.setItem("velyon-active-profile",id);
+    localStorage.setItem("velyon-kids-youtube","on");
+    sessionStorage.setItem("velyon-profile-chosen","1");
+  },kidId);
+  const clips=["abcdefghijk","12345678901","bbbbbbbbbbb"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:["Brincadeira com Maria Clara e JP","Adivinhe a música","Aprender as cores"][i],category:["Diversão","Desafios","Aprender"][i],author:"Canal infantil",image:""}));
+  const calls=[];
+  await page.route("**/api/community?shorts=1**",r=>{
+    calls.push(r.request().url());
+    expect(r.request().method()).toBe("GET");
+    expect(new URL(r.request().url()).searchParams.get("kids")).toBe("1");
+    expect(new URL(r.request().url()).searchParams.has("profile")).toBe(false);
+    return r.fulfill({json:{clips,more:false,savedIds:[],extra:[]}});
+  });
+  await page.route("https://www.youtube-nocookie.com/**",r=>r.fulfill({contentType:"text/html",body:"player"}));
+  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;setTimeout(()=>this.events.onReady({target:this}),0)} destroy(){this.frame.remove()} getOptions(){return ["captions"]} unloadModule(m){window.captionsOff=m} unMute(){} setVolume(){} playVideo(){this.events.onStateChange({data:1,target:this})} pauseVideo(){this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`}));
+  await page.goto("/");
+  const nav=page.locator(width>600?"#app-sidebar":".mobile-bottom");
+  await nav.getByText("Shorts",{exact:true}).click();
+  const feed=page.locator(".vs-kids");
+  const btn=name=>feed.getByRole("button",{name,exact:true});
+  await expect(btn("Começar a assistir")).toBeVisible();
+  await expect(feed.locator("iframe")).toHaveCount(0);
+  await btn("Começar a assistir").click();
+  await expect(feed.locator("iframe")).toHaveAttribute("src",/youtube-nocookie\.com.*cc_load_policy=0/);
+  await expect(feed.locator("iframe")).toHaveAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
+  await expect.poll(()=>page.evaluate(()=>window.captionsOff)).toBe("captions");
+  await expect(btn("Comentários")).toHaveCount(0);
+  await expect(btn("Compartilhar")).toHaveCount(0);
+  await expect(btn("Enviar um Short")).toHaveCount(0);
+  await expect(btn("Comunidade")).toHaveCount(0);
+  await expect(btn("Rolagem automática")).toHaveAttribute("aria-pressed","false");
+  await btn("Desafios").click();
+  await expect(feed.getByText("Adivinhe a música",{exact:true})).toBeVisible();
+  await btn("Salvar nos favoritos").click();
+  await btn("Salvos").click();
+  await expect(feed.getByText("Adivinhe a música",{exact:true})).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer?.frame.src)).toContain("12345678901");
+  await page.evaluate(()=>window.testPlayer.events.onStateChange({data:0,target:window.testPlayer}));
+  await expect(btn("Assistir novamente")).toBeVisible();
+  await expect(feed.locator("iframe")).toHaveCount(0);
+  expect(calls).toHaveLength(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+});
+
+test("Kids respeita bloqueio de YouTube pelo responsável",async({page})=>{
+  await page.addInitScript(()=>{
+    const id="12345678-1234-1234-1234-123456789abc";
+    localStorage.setItem("velyon-profiles",JSON.stringify([{id,name:"Kids",kids:true}]));
+    localStorage.setItem("velyon-active-profile",id);
+    localStorage.setItem("velyon-kids-youtube","off");
+  });
+  let calls=0;
+  await page.route("**/api/community?shorts=1**",r=>{calls++;return r.fulfill({json:{clips:[]}})});
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByText("Shorts",{exact:true}).click();
+  await expect(page.getByText(/Peça ao responsável para permitir/)).toBeVisible();
+  expect(calls).toBe(0);
+  await expect(page.locator(".vs-feed iframe")).toHaveCount(0);
+});

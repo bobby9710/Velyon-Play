@@ -1,5 +1,6 @@
 import {randomUUID} from "node:crypto";
 import type {Db} from "mongodb";
+import {kidsShorts} from "./kids-shorts.ts";
 type Clip={id:string;youtubeId:string;title:string;author:string;image:string};
 type Batch={_id:string;clips:Clip[];next?:string;until:number};
 type Reaction={_id:string;owner:string;clip:string;liked?:boolean;saved?:boolean;updated:number};
@@ -46,6 +47,10 @@ export function recommend(clips:Clip[],liked:Set<string>){
   return [...clips].sort((a,b)=>Number(authors.has(b.author))-Number(authors.has(a.author)));
 }
 export async function shorts(db:Db,req:any,res:any,account:string,env:string,admin:boolean){
+  if(req.query.kids==="1"){
+    if(req.method!=="GET"||req.query.clip||req.query.moderate)return res.status(403).end();
+    return res.json({...await kidsShorts(db,env),more:false,extra:[],savedIds:[]});
+  }
   const profile=req.query.profile;
   if(typeof profile!=="string"||!/^(default|[a-f0-9-]{36})$/.test(profile))return res.status(400).end();
   const owner=[env,account,profile].join(":");

@@ -42,3 +42,58 @@ test("curtidas idempotentes, favoritos privados e comentários compartilhados po
   assert.equal((await call("a",{action:"delete",id})).count,0);
   assert.equal(await call("a",{action:"comment",text:" "}),400);
 });
+
+test("Kids exclui vídeos sem MadeForKids, canais externos e títulos ou duração incompatíveis",async()=>{
+  const {kidsClip,kidsChannels,fetchKidsShorts}=await import("../kids-shorts.ts");
+  const make=(channel,title,id="abcdefghijk")=>({id,snippet:{title,channelId:channel,channelTitle:"Canal infantil",liveBroadcastContent:"none"},contentDetails:{duration:"PT1M20S"},status:{madeForKids:true,embeddable:true,privacyStatus:"public",uploadStatus:"processed"}});
+  const maria=kidsChannels[0].id,learn=kidsChannels[1].id,quiz=kidsChannels.find(c=>c.category==="Desafios").id;
+  const good=make(maria,"Brincando de escola");
+  const educational=make(learn,"Aprenda as vogais","bbbbbbbbbbb");
+  const challenge=make(quiz,"Adivinhe a música","ccccccccccc");
+  assert.equal(kidsClip(good).category,"Diversão");
+  assert.equal(kidsClip(educational).category,"Aprender");
+  assert.equal(kidsClip(challenge).category,"Desafios");
+  for(const invalid of [
+    make("external","Aprenda a contar"),make(maria,"Pegadinha assustadora"),make(quiz,"Ganhei dinheiro"),
+    {...good,status:{...good.status,madeForKids:false}},{...good,status:{...good.status,madeForKids:undefined}},
+    {...good,status:{...good.status,embeddable:false}},{...good,status:{...good.status,privacyStatus:"private"}},
+    {...good,contentDetails:{duration:"PT3M1S"}},{...good,contentDetails:{duration:"PT1M",contentRating:{ytRating:"ytAgeRestricted"}}},
+    {...good,contentDetails:{duration:"PT1M",regionRestriction:{blocked:["BR"]}}},
+    {...good,snippet:{...good.snippet,liveBroadcastContent:"live"}}
+  ])assert.equal(kidsClip(invalid),undefined);
+  const clips=await fetchKidsShorts("fixture",async input=>{
+    const url=new URL(input),path=url.pathname,params=url.searchParams;
+    if(path.endsWith("/channels")){
+      assert.ok(params.get("id").includes(maria));
+      return Response.json({items:[maria,learn,quiz].map(id=>({id,contentDetails:{relatedPlaylists:{uploads:id}}}))});
+    }
+    if(path.endsWith("/playlistItems")){
+      const item=[good,educational,challenge].find(v=>v.snippet.channelId===params.get("playlistId"));
+      return Response.json({items:[{contentDetails:{videoId:item.id}}]});
+    }
+    assert.ok(path.endsWith("/videos"));
+    assert.equal(params.get("part"),"snippet,contentDetails,status");
+    return Response.json({items:[good,educational,challenge,make("external","Quiz infantil","ddddddddddd")]});
+  });
+  assert.deepEqual(clips.map(v=>v.category),["Diversão","Aprender","Desafios"]);
+});
+test("endpoint Kids é somente leitura, sem perfil, comentários ou recomendações adultas",async()=>{
+  const cache={_id:"testing:kids:v1",until:Date.now()+10000,clips:[{id:"yt-abcdefghijk",category:"Aprender"}]};
+  const db={collection(name){assert.equal(name,"shorts_feed");return {findOne:f=>{assert.equal(f._id,cache._id);return cache}}}};
+  const call=(query,method="GET")=>shorts(db,{query:{kids:"1",...query},method},{json:x=>x,status:n=>({end:()=>n})},"account","testing",false);
+  const result=await call({});
+  assert.deepEqual(result.clips,cache.clips);
+  assert.equal(result.more,false);
+  assert.equal(await call({clip:"yt-abcdefghijk"}),403);
+  assert.equal(await call({},"POST"),403);
+  assert.equal(await call({moderate:"1"}),403);
+});
+test("legendas do YouTube são desligadas uma vez na inicialização quando o SDK permite",async()=>{
+  const {defaultCaptionsOff}=await import("../../src/youtubeCaptions.ts");
+  let loaded=false,calls=0;
+  const player={getOptions:()=>loaded?["captions"]:[],unloadModule:m=>{assert.equal(m,"captions");calls++}};
+  const off=defaultCaptionsOff();
+  off(player);assert.equal(calls,0);
+  loaded=true;off(player);off(player);assert.equal(calls,1);
+  defaultCaptionsOff()({});
+});

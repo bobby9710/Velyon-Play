@@ -91,3 +91,11 @@
   .vs-gesture{min-height:31px;margin-top:5px}
   .vs-meta{gap:5px}
 }
+/* Kids keeps an independent, calm feed; no public social controls. */
+.vs-kids .vs-head{flex-wrap:wrap;justify-content:space-between}
+.vs-kids .vs-head>div{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.vs-kids .vs-head>div button{flex:none}
+.vs-kids .vs-empty p{max-width:340px;color:#c9c4d9;text-align:center;margin:0}
+.vs-kids .vs-kids-start>svg{color:#c5b3ff}
+.vs-feed .vs-replay{background:#382a60;color:white;padding:14px 18px;z-index:1;border-radius:12px}
+@media(max-width:600px){.vs-kids .vs-head>div{width:100%;border-radius:14px}.vs-kids .vs-head>div button{font-size:12px;padding:9px 12px}.vs-kids .vs-actions{justify-content:center;gap:12px}.vs-kids .vs-actions button{flex:initial;min-width:54px}}

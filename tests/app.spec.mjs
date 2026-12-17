@@ -1329,3 +1329,18 @@ test("modo imersivo mantém acesso à navegação e permite sair",async({page})=
   await page.getByLabel("Sair do modo imersivo").click();
   await expect(page.locator("#app-sidebar")).toBeVisible();
 });
+
+test("legendas nativas começam desativadas e podem ser ativadas no player", async ({page})=>{
+  await page.goto("/");
+  await nav(page,"Pesquisar").click();
+  await page.getByLabel("Pesquisar no catálogo").fill("Aventura de Teste");
+  await card(page,"Aventura de Teste").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await expect(media(page)).toBeVisible();
+  await media(page).evaluate(video=>{const t=video.addTextTrack("captions","Português","pt");t.mode="showing"});
+  const select=player(page).getByRole("combobox",{name:"Legendas"});
+  await expect(select).toHaveValue("-1");
+  await expect.poll(()=>media(page).evaluate(v=>v.textTracks[0].mode)).toBe("disabled");
+  await select.selectOption("0");
+  await expect.poll(()=>media(page).evaluate(v=>v.textTracks[0].mode)).toBe("showing");
+});

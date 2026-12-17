@@ -1,3 +1,4 @@
+import {defaultCaptionsOff,type CaptionPlayer} from "./youtubeCaptions";
 import {countMusic} from "./musicHistory";
 import PlaybackLoader from "./PlaybackLoader";
 import type { ReactNode } from "react";
@@ -9,7 +10,7 @@ import { catalogTitle } from "./vodCatalog";
 import { profileKey } from "./profiles";
 import { useTouchSwipe } from "./useTouchSwipe";
 
-type YouTubePlayer = {
+type YouTubePlayer = CaptionPlayer & {
   getCurrentTime(): number;
   getDuration(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
@@ -26,6 +27,8 @@ type YouTubeApi = {
   Player: new (iframe: HTMLIFrameElement, options: {
     events: {
       onAutoplayBlocked: (event: { target: YouTubePlayer }) => void;
+      onApiChange?: (event: { target: YouTubePlayer }) => void;
+      onError?: (event: { target: YouTubePlayer; data: number }) => void;
       onReady: (event: { target: YouTubePlayer }) => void;
       onStateChange: (event: { data: number; target: YouTubePlayer }) => void;
     };
@@ -194,14 +197,17 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     };
     const saveOnHide = () => saveProgress();
     window.addEventListener("pagehide",saveOnHide);
+    const captionsOff=defaultCaptionsOff();
     void loadYouTubeApi().then(api => {
       if (!active || !iframe.current) return;
       player = new api.Player(iframe.current, {
         events: {
           onAutoplayBlocked: blocked,
+          onApiChange: event=>{if(active)captionsOff(event.target)},
           onReady: event => {
             if (!active) return;
             player = event.target;
+            captionsOff(event.target);
             embeddedYouTubePlayers.set(item.id, event.target);
             onYoutubeReady?.(item.id);
             startPrepared.current = start;
@@ -216,6 +222,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
           onStateChange: event => {
             if (!active || preview.current) return;
             if (event.data === api.PlayerState.PLAYING) {
+              if(!started)captionsOff(event.target);
               finished = false;
               if (!started && !kids) countMusic(item);
               if (!started) setNeedsSound(event.target.isMuted());
@@ -245,7 +252,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   }, [attempt, item.id, item.youtubeId, live]);
   const source = item.spallaLiveId
     ? new URL("https://beyond.spalla.io/player/?live=" + item.spallaLiveId)
-    : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=" + (preloadOnMount.current ? "0" : "1") + "&playsinline=1&cc_load_policy=0&hl=pt-BR");
+    : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=" + (preloadOnMount.current ? "0" : "1") + "&playsinline=1&cc_load_policy=0&cc_lang_pref=pt&hl=pt-BR");
 
   source.searchParams.set("fs", "0");
   if (kids && !live) source.searchParams.set("rel", "0");
