@@ -159,8 +159,8 @@ export default async function handler(req:any,res:any){
     const db=client.db("velyon_play");
     if(cover)return await serveCover(db,res,req.query.cover,environment,owner,admin);
     if(req.query?.shorts==="1"){
-      if(!owner)return res.status(401).end();
-      return await shorts(db,req,res,owner,environment,admin);
+      if(!owner&&!(admin&&req.query.kids==="1"&&req.query.manage==="1"))return res.status(401).end();
+      return await shorts(db,req,res,owner||"",environment,admin);
     }
     const rows=db.collection<Row>("community_submissions");
     if(req.method==="GET"){

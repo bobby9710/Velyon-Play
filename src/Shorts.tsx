@@ -20,6 +20,13 @@ function rotate<T>(items:T[],offset:number):T[]{
   const i=offset%items.length;
   return [...items.slice(i),...items.slice(0,i)];
 }
+function kidsList(remote:Clip[],tab:number,saved:string[],entry:number){
+  if(tab===kidsTabs.length-1)return saved.flatMap(id=>remote.find(v=>v.id===id)||[]);
+  const home=rotate(remote,entry);
+  if(tab===0)return home;
+  const filtered=rotate(remote.filter(v=>v.category===kidsTabs[tab]),entry);
+  return filtered.length>1&&filtered[0]?.id===home[0]?.id?rotate(filtered,1):filtered;
+}
 type YTPlayer=InstanceType<Awaited<ReturnType<typeof loadYouTubeApi>>["Player"]>;
 function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:()=>void;auto:boolean;muted:boolean;sound:(muted:boolean)=>void;visible:boolean;kids?:boolean}){
   const mount=useRef<HTMLDivElement>(null);
@@ -200,12 +207,7 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
   const clips=useMemo(()=>{
     if(kids){
       if(!allowed)return [];
-      if(tab===savedTab)return saved.flatMap(id=>remote.find(v=>v.id===id)||[]);
-      const home=rotate(remote,entry);
-      if(tab===0)return home;
-      const filtered=rotate(remote.filter(v=>v.category===options[tab]),entry);
-      // Avoid the same opening clip in the general and filtered tabs when possible.
-      return filtered.length>1&&filtered[0]?.id===home[0]?.id?rotate(filtered,1):filtered;
+      return kidsList(remote,tab,saved,entry);
     }
     const byId=new Map([...extra,...remote,...local].map(v=>[v.id,v]));
     if(tab===2)return saved.flatMap(id=>byId.get(id)||[]);
@@ -223,6 +225,8 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
     return unique;
   },[local,remote,extra,saved,tab,kids,allowed,savedTab,options,entry]);
   const current=clips[Math.min(index,clips.length-1)],id=current?.id;
+  const selection=useRef({id,tab,saved,index});
+  selection.current={id,tab,saved,index};
   const endpoint=url+"&clip="+encodeURIComponent(id||"");
   useEffect(()=>{setTab(!kids&&savedOnly?2:0);setIndex(0)},[savedOnly,kids]);
   useEffect(()=>{
@@ -235,14 +239,27 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
       const received:Clip[]=Array.isArray(data.clips)?data.clips:[];
       const validated=kids?received.filter(v=>v&&typeof v.youtubeId==="string"&&/^[-\w]{11}$/.test(v.youtubeId)&&v.id==="yt-"+v.youtubeId&&kidsTabs.slice(1,-1).includes(v.category||"")&&!v.stream):received;
       const ordered=kids?validated:rotate(validated,entry);
+      if(kids){
+        const current=selection.current;
+        const nextIndex=kidsList(ordered,current.tab,current.saved,entry).findIndex(v=>v.id===current.id);
+        if(current.id)setIndex(nextIndex>=0?nextIndex:0);
+      }
       setRemote(old=>page?[...old,...ordered]:ordered);
       setMore(!kids&&data.more);
       setOffline(!!data.offline);
       if(!page&&!kids){setExtra(data.extra);setSaved(data.savedIds)}
-    }).catch(()=>{if(!controller.signal.aborted){setOffline(true);tell("Não foi possível atualizar o feed.")}})
+    }).catch(()=>{if(!controller.signal.aborted){setOffline(true);if(kids){setRemote([]);setIndex(0)}tell("Não foi possível atualizar o feed.")}})
       .finally(()=>{if(!controller.signal.aborted)setReady(true)});
     return ()=>controller.abort();
   },[url,page,retry,kids,allowed,entry]);
+  // Recheck server moderation for an already open Kids feed without tracking views.
+  useEffect(()=>{
+    if(!kids||!allowed)return;
+    const refresh=()=>{if(!document.hidden)reload(n=>n+1)};
+    const timer=window.setInterval(refresh,30000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",refresh)};
+  },[kids,allowed]);
   useEffect(()=>{
     root.current?.focus({preventScroll:true});
     const media=matchMedia("(max-width:960px)");

@@ -174,3 +174,26 @@ test("Kids respeita bloqueio de YouTube pelo responsável",async({page})=>{
   expect(calls).toBe(0);
   await expect(page.locator(".vs-feed iframe")).toHaveCount(0);
 });
+
+test("Kids retira vídeo bloqueado durante a sessão",async({page})=>{
+  await page.clock.install();
+  await page.addInitScript(()=>{
+    const id="12345678-1234-1234-1234-123456789abc";
+    localStorage.setItem("velyon-profiles",JSON.stringify([{id,name:"Kids",kids:true}]));
+    localStorage.setItem("velyon-active-profile",id);localStorage.setItem("velyon-kids-youtube","on");
+    sessionStorage.setItem("velyon-profile-chosen","1");
+  });
+  let blocked=false,calls=0;
+  const clips=["abcdefghijk","bbbbbbbbbbb"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo infantil "+i,author:"Canal",image:"",category:"Aprender"}));
+  await page.route("**/api/community?shorts=1**",r=>{calls++;return r.fulfill({json:{clips:blocked?clips.slice(1):clips,more:false}})});
+  await page.route("https://www.youtube-nocookie.com/**",r=>r.fulfill({contentType:"text/html",body:"player"}));
+  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;setTimeout(()=>{this.events.onReady({target:this});this.events.onStateChange({data:1,target:this})},0)} loadVideoById(id){window.currentVideo=id;this.events.onStateChange({data:1,target:this})} destroy(){this.frame.remove()}},PlayerState:{PLAYING:1}};window.onYouTubeIframeAPIReady();`}));
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByText("Shorts",{exact:true}).click();
+  await expect(page.getByText("Vídeo infantil 0",{exact:true})).toBeVisible();
+  blocked=true;
+  await page.clock.fastForward(31000);
+  await expect(page.getByText("Vídeo infantil 1",{exact:true})).toBeVisible();
+  await expect(page.getByText("Vídeo infantil 0",{exact:true})).toHaveCount(0);
+  expect(calls).toBeGreaterThanOrEqual(2);
+});

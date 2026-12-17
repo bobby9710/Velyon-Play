@@ -78,15 +78,18 @@ test("Kids exclui vídeos sem MadeForKids, canais externos e títulos ou duraç�
   assert.deepEqual(clips.map(v=>v.category),["Diversão","Aprender","Desafios"]);
 });
 test("endpoint Kids é somente leitura, sem perfil, comentários ou recomendações adultas",async()=>{
-  const cache={_id:"testing:kids:v1",until:Date.now()+10000,clips:[{id:"yt-abcdefghijk",category:"Aprender"}]};
-  const db={collection(name){assert.equal(name,"shorts_feed");return {findOne:f=>{assert.equal(f._id,cache._id);return cache}}}};
-  const call=(query,method="GET")=>shorts(db,{query:{kids:"1",...query},method},{json:x=>x,status:n=>({end:()=>n})},"account","testing",false);
+  const {defaultKidsPolicy,policyFingerprint,kidsChannels}=await import("../kids-shorts.ts");
+  const policy=defaultKidsPolicy("testing");
+  const cache={_id:"testing:kids:v2",fingerprint:policyFingerprint(policy),until:Date.now()+10000,clips:[{id:"yt-abcdefghijk",youtubeId:"abcdefghijk",channelId:kidsChannels[1].id,category:"Aprender"}]};
+  const db={collection(name){return {findOne:f=>name==="kids_shorts_policy"?policy:(assert.equal(f._id,cache._id),cache)}}};
+  const call=(query,method="GET")=>shorts(db,{query:{kids:"1",...query},method},{json:x=>x,status:n=>({end:()=>n,json:()=>({status:n})})},"account","testing",false);
   const result=await call({});
   assert.deepEqual(result.clips,cache.clips);
   assert.equal(result.more,false);
   assert.equal(await call({clip:"yt-abcdefghijk"}),403);
   assert.equal(await call({},"POST"),403);
   assert.equal(await call({moderate:"1"}),403);
+  assert.equal((await call({manage:"1"})).status,403);
 });
 test("legendas do YouTube são desligadas uma vez na inicialização quando o SDK permite",async()=>{
   const {defaultCaptionsOff}=await import("../../src/youtubeCaptions.ts");

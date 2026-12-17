@@ -1,3 +1,4 @@
+import KidsShortsAdmin from "./admin/KidsShortsAdmin";
 import MetadataPanel from "./MetadataPanel";
 import {sameMetadataTitle,type MetadataMatch,type MetadataProvider} from "./metadataSources";
 import StoragePanel from "./StoragePanel";
@@ -368,10 +369,11 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           <div key={label} className="adm-stat"><strong>{value}</strong><span>{label}</span></div>)}
       </section>
       <div className="adm-tabs" role="tablist" aria-label="Painel">
-        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento","Metadados"].map(name =>
+        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento","Metadados","Shorts Kids"].map(name =>
           <button key={name} role="tab" data-focusable aria-selected={tab === name}
             onClick={() => setTab(name)}>{name}</button>)}
       </div>
+      {tab==="Shorts Kids"&&<KidsShortsAdmin adminKey={key.trim()}/>}
       {tab==="Metadados"&&<MetadataPanel adminKey={key.trim()}/>}
       {tab==="Armazenamento"&&<StoragePanel adminKey={key.trim()}/>}
       {tab==="Contribuições"&&<Community adminKey={key.trim()} onPublish={updated=>{

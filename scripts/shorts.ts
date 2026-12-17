@@ -1,5 +1,6 @@
 import {randomUUID} from "node:crypto";
 import type {Db} from "mongodb";
+import {manageKidsShorts} from "./kids-shorts-admin.ts";
 import {kidsShorts} from "./kids-shorts.ts";
 type Clip={id:string;youtubeId:string;title:string;author:string;image:string};
 type Batch={_id:string;clips:Clip[];next?:string;until:number};
@@ -48,6 +49,7 @@ export function recommend(clips:Clip[],liked:Set<string>){
 }
 export async function shorts(db:Db,req:any,res:any,account:string,env:string,admin:boolean){
   if(req.query.kids==="1"){
+    if(req.query.manage==="1")return manageKidsShorts(db,req,res,env,admin);
     if(req.method!=="GET"||req.query.clip||req.query.moderate)return res.status(403).end();
     return res.json({...await kidsShorts(db,env),more:false,extra:[],savedIds:[]});
   }
