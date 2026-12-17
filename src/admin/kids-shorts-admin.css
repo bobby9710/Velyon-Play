@@ -28,3 +28,8 @@
 .vks-admin .vks-danger{color:#f1a0a7}.vks-block-channel{justify-self:start}.vks-page{justify-content:center;margin-top:16px}
 .vks-confirm{position:fixed;inset:0;z-index:2000;background:#000a;display:grid;place-items:center;padding:16px}.vks-confirm>div{max-width:450px;width:100%}.vks-confirm h3{margin-top:0}.vks-toast{position:fixed;bottom:20px;right:20px;z-index:2100;padding:14px 18px;border-radius:12px;background:#245344;color:#eaffe8;box-shadow:0 8px 32px #0005;max-width:calc(100vw - 40px)}.vks-toast.is-error{background:#7b2934;color:#ffe8e9}
 @media(max-width:600px){.vks-admin .vc-panel{padding:12px}.vks-stats{gap:5px}.vks-stats>div{padding:8px}.vks-stats strong{font-size:19px}.vks-stats span{font-size:10px}.vks-channel-info{flex-basis:100%}.vks-add .vks-input{flex-basis:100%}.vks-filters select{max-width:100%;flex:1}.vks-grid{grid-template-columns:1fr}}
+
+.vks-import{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;flex-basis:100%;border-top:1px solid #ffffff14;padding-top:12px}
+.vks-import span{flex:1 1 240px;font-size:13px;line-height:1.5;color:#c5c1d8}
+.vks-admin label.vks-only{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;padding:8px 6px}
+.vks-admin .vks-only input[type=checkbox]{appearance:auto;accent-color:#9c78fc;width:18px;height:18px;margin:0;padding:0;cursor:pointer}

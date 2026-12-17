@@ -25,7 +25,7 @@ async function fakeYoutube(input){
     if(p.get("part")==="snippet"){assert.equal(p.get("forHandle"),"@infantil");return Response.json({items:[{id:external,snippet:{title:"Novo canal"}}]})}
     return Response.json({items:[learn,external].filter(id=>p.get("id").split(",").includes(id)).map(id=>({id,contentDetails:{relatedPlaylists:{uploads:id}}}))});
   }
-  if(url.pathname.endsWith("/playlistItems"))return Response.json({items:videos.filter(v=>v.snippet.channelId===p.get("playlistId")).map(v=>({contentDetails:{videoId:v.id}}))});
+  if(url.pathname.endsWith("/playlistItems"))return Response.json({items:videos.filter(v=>v.snippet.channelId===p.get("playlistId").replace(/^UUSH/,"UC")).map(v=>({contentDetails:{videoId:v.id}}))});
   assert.ok(url.pathname.endsWith("/videos"));
   return Response.json({items:videos.filter(v=>p.get("id").split(",").includes(v.id))});
 }
@@ -77,5 +77,35 @@ test("Admin aplica bloqueio de vídeo, canal e remoção em cache, permite resta
     await send({action:"channelState",id:external,state:"removed"});
     assert.ok(!(await ids()).includes(c.id));
     assert.equal((await kidsShorts(db,"isolated",fakeYoutube)).clips.length,2);
+  }finally{if(prev===undefined)delete process.env.VELYON_YOUTUBE_API_KEY;else process.env.VELYON_YOUTUBE_API_KEY=prev}
+});
+test("Somente Shorts exclui uploads comuns mesmo com hashtag e invalida cache ao mudar o modo",async()=>{
+  const prev=process.env.VELYON_YOUTUBE_API_KEY;process.env.VELYON_YOUTUBE_API_KEY="fixture";
+  try{
+    const db=fakeDb(),env="mode",normal=clip(b.id,learn,"Aprender #Shorts");
+    let uploads=0,failed=false;
+    const yt=async input=>{
+      const url=new URL(input),p=url.searchParams;
+      if(url.pathname.endsWith("/playlistItems")){
+        const shorts=p.get("playlistId").startsWith("UUSH");
+        if(shorts&&failed)return new Response("",{status:404});
+        if(!shorts)uploads++;
+        return Response.json({items:(shorts?[a]:[normal]).map(v=>({contentDetails:{videoId:v.id}}))});
+      }
+      if(url.pathname.endsWith("/videos"))return Response.json({items:[a,normal]});
+      return fakeYoutube(input);
+    };
+    const call=body=>manageKidsShorts(db,{method:"POST",body},{json:data=>({status:200,data}),status:n=>({json:data=>({status:n,data})})},env,true,yt);
+    const ids=async()=> (await kidsShorts(db,env,yt)).clips.map(v=>v.youtubeId);
+    assert.deepEqual(await ids(),[a.id]);assert.equal(uploads,0);
+    const edit=(revision,shortsOnly)=>call({action:"channelMode",revision,id:learn,shortsOnly});
+    assert.equal((await edit(0,"false")).status,400);
+    assert.equal((await edit(0,false)).status,200);
+    assert.deepEqual(await ids(),[a.id,b.id]);assert.equal(uploads,1);
+    assert.equal((await edit(1,true)).status,200);
+    assert.deepEqual(await ids(),[a.id]);assert.equal(uploads,1);
+    failed=true;
+    assert.deepEqual((await call({action:"refresh"})).data.clips,[]);
+    assert.equal(uploads,1);
   }finally{if(prev===undefined)delete process.env.VELYON_YOUTUBE_API_KEY;else process.env.VELYON_YOUTUBE_API_KEY=prev}
 });

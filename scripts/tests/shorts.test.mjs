@@ -68,7 +68,7 @@ test("Kids exclui vídeos sem MadeForKids, canais externos e títulos ou duraç�
       return Response.json({items:[maria,learn,quiz].map(id=>({id,contentDetails:{relatedPlaylists:{uploads:id}}}))});
     }
     if(path.endsWith("/playlistItems")){
-      const item=[good,educational,challenge].find(v=>v.snippet.channelId===params.get("playlistId"));
+      const item=[good,educational,challenge].find(v=>v.snippet.channelId===params.get("playlistId").replace(/^UUSH/,"UC"));
       return Response.json({items:[{contentDetails:{videoId:item.id}}]});
     }
     assert.ok(path.endsWith("/videos"));
@@ -80,7 +80,7 @@ test("Kids exclui vídeos sem MadeForKids, canais externos e títulos ou duraç�
 test("endpoint Kids é somente leitura, sem perfil, comentários ou recomendações adultas",async()=>{
   const {defaultKidsPolicy,policyFingerprint,kidsChannels}=await import("../kids-shorts.ts");
   const policy=defaultKidsPolicy("testing");
-  const cache={_id:"testing:kids:v2",fingerprint:policyFingerprint(policy),until:Date.now()+10000,clips:[{id:"yt-abcdefghijk",youtubeId:"abcdefghijk",channelId:kidsChannels[1].id,category:"Aprender"}]};
+  const cache={_id:"testing:kids:v2",fingerprint:policyFingerprint(policy),until:Date.now()+10000,clips:[{fromShorts:true,id:"yt-abcdefghijk",youtubeId:"abcdefghijk",channelId:kidsChannels[1].id,category:"Aprender"}]};
   const db={collection(name){return {findOne:f=>name==="kids_shorts_policy"?policy:(assert.equal(f._id,cache._id),cache)}}};
   const call=(query,method="GET")=>shorts(db,{query:{kids:"1",...query},method},{json:x=>x,status:n=>({end:()=>n,json:()=>({status:n})})},"account","testing",false);
   const result=await call({});
@@ -126,7 +126,7 @@ test("Shorts tenta captions e cc separadamente com SDK parcial, eventos recursiv
 
 test("Kids prioriza Shorts antes do limite, alterna canais e mantém fallback de uploads",async()=>{
   const {fetchKidsShorts,kidsChannels}=await import("../kids-shorts.ts");
-  const sources=[kidsChannels[1],kidsChannels[2]], [a,b]=sources.map(s=>s.id);
+  const sources=[kidsChannels[1],kidsChannels[2]].map(c=>({...c,shortsOnly:false})), [a,b]=sources.map(s=>s.id);
   const make=(channelId,n,title="Aprender as cores")=>({id:String(n).padStart(11,"0"),snippet:{channelId,title,liveBroadcastContent:"none"},contentDetails:{duration:"PT45S"},status:{madeForKids:true,embeddable:true,privacyStatus:"public",uploadStatus:"processed"}});
   const normal=Array.from({length:25},(_,i)=>make(a,i));
   const short=make(a,30),second=make(a,31),another=make(b,32),tagged=make(b,33,"Aprender #Shorts"),bad=make(a,34);

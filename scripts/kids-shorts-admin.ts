@@ -81,12 +81,18 @@ export async function manageKidsShorts(db:Db,req:any,res:any,env:string,admin:bo
     const next:KidsPolicy={...policy,revision:policy.revision+1,channels:policy.channels.map(c=>({...c})),videos:policy.videos.map(v=>({...v}))};
     if(body.action==="addChannel"){
       if(!validCategory(body.category))throw new AdminError("Selecione uma categoria.");
-      const source=await verifyChannel(body.input,body.category,request);
+      if(body.shortsOnly!==undefined&&typeof body.shortsOnly!=="boolean")throw new AdminError("Modo de importação inválido.");
+      const source={...await verifyChannel(body.input,body.category,request),shortsOnly:body.shortsOnly!==false};
       const previous=next.channels.find(c=>c.id===source.id);
       if(previous)Object.assign(previous,source);else{
         if(next.channels.length>=30)throw new AdminError("Limite de 30 canais cadastrados.");
         next.channels.push(source);
       }
+    }else if(body.action==="channelMode"){
+      if(typeof body.shortsOnly!=="boolean")throw new AdminError("Modo de importação inválido.");
+      const source=next.channels.find(c=>c.id===body.id&&!c.restrictionOnly&&c.state!=="removed");
+      if(!source)throw new AdminError("Canal não cadastrado.");
+      source.shortsOnly=body.shortsOnly;
     }else if(body.action==="channelState"){
       if(!validState(body.state)||typeof body.id!=="string"||!channelPattern.test(body.id))throw new AdminError("Canal inválido.");
       const source=next.channels.find(c=>c.id===body.id);

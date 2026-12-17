@@ -5,10 +5,10 @@ import "./kids-shorts-admin.css";
 
 type Category="Aprender"|"Desafios"|"Diversão"|"Música";
 type State="active"|"blocked"|"removed";
-type Channel={id:string;name?:string;category:Category;state?:State;restrictionOnly?:boolean};
+type Channel={id:string;shortsOnly?:boolean;name?:string;category:Category;state?:State;restrictionOnly?:boolean};
 type Clip={id:string;youtubeId:string;title:string;author:string;channelId:string;image:string;duration:number;category?:Category;state:State;individualState?:State;channelState?:State;manual:boolean;eligible:boolean};
 type Snapshot={revision:number;channels:Channel[];clips:Clip[];offline:boolean};
-type Action={action:string;id?:string;state?:State;input?:string;category?:Category};
+type Action={action:string;shortsOnly?:boolean;id?:string;state?:State;input?:string;category?:Category};
 const categories:Category[]=["Aprender","Desafios","Diversão","Música"];
 const stateLabel={active:"Permitido",blocked:"Bloqueado",removed:"Removido"};
 const endpoint="/api/community?shorts=1&kids=1&manage=1";
@@ -21,6 +21,7 @@ function Status({state,eligible=true}:{state:State;eligible?:boolean}){
 export default function KidsShortsAdmin({adminKey}:{adminKey:string}){
   const [data,setData]=useState<Snapshot>(),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(false);
   const [view,setView]=useState<"videos"|"channels">("videos");
+  const [shortsOnly,setShortsOnly]=useState(true);
   const [mode,setMode]=useState<"addChannel"|"addVideo">("addChannel"),[input,setInput]=useState(""),[category,setCategory]=useState<Category>("Aprender");
   const [query,setQuery]=useState(""),[filter,setFilter]=useState("all"),[channel,setChannel]=useState("all"),[page,setPage]=useState(0);
   const [confirm,setConfirm]=useState<{action:Action;name:string}>();
@@ -31,7 +32,7 @@ export default function KidsShortsAdmin({adminKey}:{adminKey:string}){
       const json=await result.json().catch(()=>null);
       if(!result.ok||!json||!Array.isArray(json.channels)||!Array.isArray(json.clips))throw Error(json?.error||"Não foi possível consultar Shorts Kids.");
       setData(json);setConfirm(undefined);
-      if(action?.action==="addChannel"||action?.action==="addVideo"){setInput("");setView(action.action==="addChannel"?"channels":"videos")}
+      if(action?.action==="addChannel"||action?.action==="addVideo"){setInput("");setShortsOnly(true);setView(action.action==="addChannel"?"channels":"videos")}
       if(action)setNotice(action.action==="refresh"?"Catálogo consultado.":"Alteração salva no catálogo infantil.");
     }catch(e){setError(true);setNotice((e as Error).message)}finally{setBusy(false)}
   }
@@ -59,11 +60,15 @@ export default function KidsShortsAdmin({adminKey}:{adminKey:string}){
       <p>Gerencie os vídeos que aparecem no perfil infantil. O bloqueio de canal prevalece sobre qualquer vídeo individual. Somente conteúdo público, incorporável e marcado como infantil é elegível.</p>
       <div className="vks-stats"><div><strong>{data?.channels.filter(c=>c.state!=="removed"&&!c.restrictionOnly).length??"—"}</strong><span>Canais cadastrados</span></div><div><strong>{data?enabled:"—"}</strong><span>Vídeos disponíveis</span></div><div><strong>{data?.clips.filter(c=>c.state==="blocked").length??"—"}</strong><span>Bloqueados</span></div></div>
       {data?.offline&&<p className="vks-warning" role="status">Não foi possível consultar o catálogo infantil agora. As decisões salvas permanecem válidas; nenhum vídeo sem validação é liberado.</p>}
-      <form className="vks-add" onSubmit={e=>{e.preventDefault();if(input.trim())void request({action:mode,input:input.trim(),category})}}>
+      <form className="vks-add" onSubmit={e=>{e.preventDefault();if(input.trim())void request({action:mode,input:input.trim(),category,shortsOnly:mode==="addChannel"?shortsOnly:undefined})}}>
         <label>Adicionar<select aria-label="Tipo de conteúdo" data-focusable value={mode} onChange={e=>{setMode(e.target.value as typeof mode);setInput("")}}><option value="addChannel">Canal</option><option value="addVideo">Vídeo</option></select></label>
         <label className="vks-input">{mode==="addChannel"?"Link, @canal ou ID":"Link ou ID do vídeo"}<input data-focusable required maxLength={600} value={input} onChange={e=>setInput(e.target.value)} placeholder={mode==="addChannel"?"https://youtube.com/@canal":"https://youtube.com/shorts/…"}/></label>
         <label>Categoria<select data-focusable value={category} onChange={e=>setCategory(e.target.value as Category)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
         <button className="primary" data-focusable disabled={busy||!data||!input.trim()}><Plus size={17}/> Adicionar</button>
+        {mode==="addChannel"&&<div className="vks-import">
+          <label className="vks-only"><input data-focusable type="checkbox" checked={shortsOnly} disabled={busy} onChange={e=>setShortsOnly(e.target.checked)}/>Somente Shorts</label>
+          <span>{shortsOnly?"Importa apenas da aba Shorts do canal. Se ela estiver indisponível, nenhum vídeo comum será incluído.":"Prioriza Shorts e completa a lista com vídeos de até 3 minutos, inclusive horizontais."} Vídeos adicionados manualmente não mudam.</span>
+        </div>}
       </form>
     </section>
     <section className="vc-panel">
@@ -71,7 +76,7 @@ export default function KidsShortsAdmin({adminKey}:{adminKey:string}){
       {busy&&<p role="status">Consultando catálogo…</p>}
       {view==="channels"?<div className="vks-channels">{data?.channels.map(c=><article className="vks-channel" key={c.id}>
         <div className="vks-channel-info"><strong>{c.name||c.id}</strong><span>{c.category}{c.restrictionOnly?" · Somente restrição":""}</span><Status state={c.state||"active"}/><a href={channelUrl(c.id)} target="_blank" rel="noreferrer">Ver canal <ExternalLink size={13}/></a></div>
-        <div className="vks-actions"><button data-focusable className="secondary" onClick={()=>chooseChannel(c.id)}>Ver vídeos</button>{stateActions("channelState",c.id,c.state||"active",c.name||c.id)}</div>
+        <div className="vks-actions">{!c.restrictionOnly&&c.state!=="removed"&&<label className="vks-only"><input data-focusable type="checkbox" aria-label={"Somente Shorts de "+(c.name||c.id)} disabled={busy} checked={c.shortsOnly!==false} onChange={e=>void request({action:"channelMode",id:c.id,shortsOnly:e.target.checked})}/>Somente Shorts</label>}<button data-focusable className="secondary" onClick={()=>chooseChannel(c.id)}>Ver vídeos</button>{stateActions("channelState",c.id,c.state||"active",c.name||c.id)}</div>
       </article>)}</div>:<>
         <div className="vks-filters"><label className="vks-input"><Search size={16}/> <input data-focusable aria-label="Buscar vídeos Kids" placeholder="Buscar título ou canal" value={query} onChange={e=>setQuery(e.target.value)}/></label>
           <select data-focusable aria-label="Filtrar situação" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todas as situações</option><option value="active">Permitidos</option><option value="blocked">Bloqueados</option><option value="removed">Removidos</option><option value="unavailable">Indisponíveis</option></select>

@@ -9,10 +9,11 @@ test("Admin gerencia canais e vídeos infantis com revisão e confirmação",asy
     if(r.request().method()==="POST"){
       const b=r.request().postDataJSON();
       if(b.action!=="refresh"){expect(b.revision).toBe(revision);revision++}
+      if(b.action==="channelMode")channels=channels.map(c=>c.id===b.id?{...c,shortsOnly:b.shortsOnly}:c);
       if(b.action==="channelState")channels=channels.map(c=>c.id===b.id?{...c,state:b.state}:c);
       if(b.action==="videoState")rules[b.id]=b.state;
       if(b.action==="addChannel"){
-        expect(b.input).toBe("@novocanal");channels.push({id:newId,name:"Novo canal",category:b.category,state:"active"});
+        expect(b.shortsOnly).toBe(true);expect(b.input).toBe("@novocanal");channels.push({id:newId,name:"Novo canal",category:b.category,state:"active"});
       }
       if(b.action==="addVideo"){expect(b.input).toContain("bbbbbbbbbbb");clips.push({id:"yt-bbbbbbbbbbb",youtubeId:"bbbbbbbbbbb",title:"Novo vídeo",author:"Novo canal",channelId:newId,image:"",duration:30,category:b.category,manual:true,eligible:true});rules.bbbbbbbbbbb="active"}
     }
@@ -38,6 +39,11 @@ test("Admin gerencia canais e vídeos infantis com revisão e confirmação",asy
   const row=panel.locator(".vks-channel").filter({hasText:"Canal aprovado"});
   await row.getByRole("button",{name:"Desbloquear"}).click();
   await expect(row.getByText("Permitido",{exact:true})).toBeVisible();
+  const only=row.getByRole("checkbox",{name:"Somente Shorts de Canal aprovado"});
+  await expect(only).toBeChecked();
+  await only.click();await expect(only).not.toBeChecked();
+  await only.click();await expect(only).toBeChecked();
+  await expect(panel.getByRole("checkbox",{name:"Somente Shorts",exact:true})).toBeChecked();
   await panel.getByLabel("Link, @canal ou ID").fill("@novocanal");
   await panel.getByRole("button",{name:"Adicionar",exact:true}).click();
   await expect(panel.getByText("Novo canal",{exact:true})).toBeVisible();
