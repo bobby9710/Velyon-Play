@@ -29,9 +29,10 @@ export function validateDraft(d:ImportDraft):ImportDraft{
     throw new Invalid("Revise título, tipo e link HTTPS da capa.");
   if(kind!=="Filme"&&(!seriesTitle||![d.season,d.episode].every(n=>Number.isSafeInteger(n)&&n>0&&n<100000)))
     throw new Invalid("Informe série, temporada e episódio.");
+  if(d.durationMinutes!==undefined&&(!Number.isFinite(d.durationMinutes)||d.durationMinutes<=0||d.durationMinutes>1440))throw new Invalid("Duração inválida.");
   if(d.year!==undefined&&(!Number.isInteger(d.year)||d.year<1888||d.year>2100))throw new Invalid("Ano inválido.");
   return {title,kind,url,original:"",seriesTitle,season:kind==="Filme"?1:d.season,episode:kind==="Filme"?0:d.episode,
-    image,genre:field(d.genre,100),description:field(d.description,4000),year:d.year};
+    image,genre:field(d.genre,100),description:field(d.description,4000),year:d.year,durationMinutes:d.durationMinutes};
 }
 
 export async function identify(input:string,hint="",fetcher=fetch){

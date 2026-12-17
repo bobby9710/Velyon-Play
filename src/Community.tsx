@@ -3,6 +3,7 @@ import CommunitySources from "./CommunitySources";
 import {useEffect,useState,useRef} from "react";
 import {CloudUpload,Link2,Sparkles} from "lucide-react";
 import {apiFetch} from "./apiBase";
+import {communityCategory,uploadFolders,type CommunityCategory} from "./communityCategory";
 import type {ImportDraft} from "./catalogImport";
 import {normalizeLink,type Submission} from "./communitySource";
 import type {SharedCatalog} from "./sharedCatalog";
@@ -17,14 +18,41 @@ async function request(key?:string,body?:object){
   return result;
 }
 
+function readVideoDuration(file:File):Promise<number|undefined>{
+  return new Promise(resolve=>{
+    const video=document.createElement("video");
+    const url=URL.createObjectURL(file);
+    let done=false;
+    const finish=(value?:number)=>{
+      if(done)return;
+      done=true;clearTimeout(timer);video.onloadedmetadata=null;video.onerror=null;
+      video.removeAttribute("src");video.load();URL.revokeObjectURL(url);resolve(value);
+    };
+    const timer=window.setTimeout(()=>finish(),2500);
+    video.preload="metadata";
+    video.onloadedmetadata=()=>finish(Number.isFinite(video.duration)&&video.duration>0&&video.duration<=86400?
+      Math.max(0.1,Math.round(video.duration/6)/10):undefined);
+    video.onerror=()=>finish();
+    video.src=url;
+  });
+}
 function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>void}){
+  const category=communityCategory(draft);
+  function changeType(value:CommunityCategory){
+    const episodic=["Série","Dorama","Anime"].includes(value);
+    const marker=["Dorama","Curta","Documentário"].includes(category);
+    change({...draft,kind:value==="Anime"?"Anime":episodic?"Série":"Filme",
+      genre:["Dorama","Curta","Documentário"].includes(value)?value:marker?"":draft.genre,
+      ...(value==="Filme"&&draft.durationMinutes!==undefined&&draft.durationMinutes<40?{durationMinutes:undefined}:{})});
+  }
   const text=(field:"title"|"genre"|"seriesTitle"|"image",label:string)=><label>{label}
     <input data-focusable required={field==="title"||field==="seriesTitle"} maxLength={field==="image"?2048:field==="genre"?100:250}
       type={field==="image"?"url":"text"} value={draft[field]} onChange={e=>change({...draft,[field]:e.target.value})}/></label>;
   return <div className="vc-fields">
-    <label>Tipo<select data-focusable value={draft.kind} onChange={e=>change({...draft,kind:e.target.value as ImportDraft["kind"]})}>
-      <option>Filme</option><option>Série</option><option>Anime</option></select></label>
-    {text("genre","Gênero")}
+    <label>Tipo<select data-focusable value={category} onChange={e=>changeType(e.target.value as CommunityCategory)}>
+      {["Filme","Série","Dorama","Anime","Curta","Documentário"].map(v=><option key={v}>{v}</option>)}</select></label>
+    {["Dorama","Curta","Documentário"].includes(draft.genre)?<label>Gênero<input value={draft.genre} readOnly/></label>:text("genre","Gênero")}
+    {draft.kind==="Filme"&&<label>Duração em minutos (opcional)<input data-focusable type="number" min="0.1" max="1440" step="any" value={draft.durationMinutes||""} onChange={e=>change({...draft,durationMinutes:Number(e.target.value)||undefined})}/></label>}
     {draft.kind!=="Filme"&&<>
       {text("seriesTitle","Nome da série ou anime")}
       <div className="vc-numbers">{(["season","episode"] as const).map(k=><label key={k}>{k==="season"?"Temporada":"Episódio"}
@@ -86,8 +114,11 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
     clearTimeout(pending.current);
     void run(async()=>{
       if(uploadMode&&!file)throw Error("Escolha um arquivo de vídeo.");
-      const result=await request(undefined,{action:"identify",...(uploadMode?{fileName:file?.name}:{url:normalizeLink(url)}),hint});
-      setDraft(result.draft);
+      const [result,duration]=await Promise.all([
+        request(undefined,{action:"identify",...(uploadMode?{fileName:file?.name}:{url:normalizeLink(url)}),hint}),
+        uploadMode&&file?readVideoDuration(file):Promise.resolve(undefined)
+      ]);
+      setDraft({...result.draft,durationMinutes:duration??result.draft.durationMinutes});
       setNotice("Confira os dados sugeridos e complete os campos que faltam.");
     });
   }
@@ -154,6 +185,7 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
             onChange={e=>{setHint(e.target.value);reset()}}/></label>
           {!draft?<button data-focusable className="primary"><Sparkles size={18}/> Identificar conteúdo</button>:<>
             <fieldset disabled={!!transfer.current}><Fields draft={draft} change={setDraft}/></fieldset>
+            {uploadMode&&<p className="vc-wide">Destino: Velyon Comunidade / {uploadFolders(draft).join(" / ")}</p>}
             <label className="vc-check"><input data-focusable required type="checkbox" checked={allowed} onChange={e=>allow(e.target.checked)}/>
               Tenho autorização para compartilhar este vídeo e publicar o link no catálogo.</label>
             <button data-focusable className="primary">{transfer.current?"Retomar envio":"Enviar para análise"}</button>

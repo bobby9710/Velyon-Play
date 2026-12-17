@@ -38,3 +38,9 @@
 .vc-community code {display:block;padding:12px;background:#090b14;border-radius:8px;user-select:all}
 .vc-storage-status {margin-top:18px;padding:14px;border:1px solid #8a73cb60;border-radius:12px;background:#211a32}
 .vc-storage-status p {margin:0 0 12px}
+
+.vc-storage-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.vc-community .vc-remove {display:inline-flex;align-items:center;gap:7px;color:#ffb5c0;background:#331d2b;border:1px solid #b95e735e}
+.vc-community .vc-remove:is(:hover,:focus-visible):not(:disabled) {background:#602b3c;border-color:#e38c9f}
+.vc-remove-confirm {margin-top:14px;padding:14px;background:#271b28;border:1px solid #b95e735e;border-radius:12px}
+.vc-remove-confirm p {margin:8px 0 12px}

@@ -2,15 +2,16 @@ import {randomUUID,randomBytes,createHash} from "node:crypto";
 import {MongoClient,type Db} from "mongodb";
 import {readAccount,readCookie,isAccountOrigin} from "../scripts/account-session.ts";
 import {catalogAdminAuthorized} from "../scripts/catalog-admin-auth.ts";
-import {accounts,access,about,drive,eligible,configured,exchange,environment,redirect,scope,protect,reveal,DriveError,type Account} from "../scripts/storage-drive.ts";
+import {accounts,access,about,drive,eligible,configured,exchange,environment,redirect,scope,protect,reveal,forgetAccess,prepareUploadFolders,verifyUploadPath,DriveError,type Account} from "../scripts/storage-drive.ts";
 import {validateDraft} from "./community.ts";
+import {uploadFolders,uploadName} from "../src/communityCategory.ts";
 import type {ImportDraft} from "../src/catalogImport.ts";
 
 let client:MongoClient|undefined;
 const cookie="__Host-velyon-storage";
 const max=5*1024**3;
 const day=86400000;
-type Ticket={_id:string;owner:string;env:string;account:string;file:string;bytes:number;mime:string;created:number;expires:Date;draft:ImportDraft;sessionUrl?:string;done?:boolean};
+type Ticket={_id:string;owner:string;env:string;account:string;file:string;bytes:number;mime:string;created:number;expires:Date;draft:ImportDraft;sessionUrl?:string;folders?:string[];done?:boolean};
 const tickets=(db:Db)=>db.collection<Ticket>("storage_transfers");
 const states=(db:Db)=>db.collection<{_id:string;expires:Date;binding:string}>("storage_oauth");
 const digest=(value:string)=>createHash("sha256").update(value).digest("hex");
@@ -47,6 +48,23 @@ async function refresh(db:Db,account:Account){
   await accounts(db).updateOne({_id},{$set:{used,limit}});
   return {...account,used,limit,token};
 }
+// Use the same account document as allocation/finalization to serialize disconnects.
+async function removeAccount(db:Db,id:string){
+  const env=environment();
+  await client!.withSession(session=>session.withTransaction(async()=>{
+    const filter={_id:id,environment:env};
+    const account=await accounts(db).findOne(filter,{session});
+    if(!account)return;
+    if(await tickets(db).findOne({account:id,env,done:{$ne:true},expires:{$gt:new Date()}},{session}))
+      throw new DriveError("Há envios em andamento nesta conta. Pause os envios e aguarde a conclusão ou expiração.");
+    if(await db.collection("community_submissions").findOne({environment:env,"managed.account":id,status:"Pendente"},{session}))
+      throw new DriveError("Há conteúdos aguardando aprovação nesta conta. Revise as contribuições antes de removê-la.");
+    await accounts(db).deleteOne(filter,{session});
+    await db.collection("storage_folders").deleteMany({account:id},{session});
+  }));
+  forgetAccess(id);
+  return {ok:true};
+}
 async function allocate(db:Db,owner:string,size:number){
   const env=environment();
   const pool=await accounts(db).find({environment:env,active:true}).toArray();
@@ -80,18 +98,17 @@ async function start(db:Db,owner:string,b:any){
   await db.collection("storage_limits").createIndex({expires:1},{expireAfterSeconds:0});
   const {id,dest,token}=await allocate(db,owner,bytes);
   try{
-    const folder=await drive(token,"files/"+encodeURIComponent(dest.folder)+"?fields=trashed,ownedByMe,permissions(role)");
-    if(folder.trashed||!folder.ownedByMe||!folder.permissions?.length||folder.permissions.some((p:any)=>p.role!=="owner"))
-      throw new DriveError("A pasta de envios precisa estar privada e disponível. Avise o administrador.");
+    const folders=await prepareUploadFolders(db,dest,token,uploadFolders(draft));
+    const folder=folders[folders.length-1];
     const file=(await drive(token,"files/generateIds?count=1&space=drive")).ids[0];
     const r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size",{
       method:"POST",signal:AbortSignal.timeout(7000),redirect:"error",
       headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Upload-Content-Type":mime,"X-Upload-Content-Length":String(bytes)},
-      body:JSON.stringify({id:file,mimeType:mime,name:id.slice(0,8)+"-"+b.name.replace(/[\\/\x00-\x1f]/g,"_"),parents:[dest.folder],appProperties:{transfer:id}})});
+      body:JSON.stringify({id:file,mimeType:mime,name:uploadName(draft,id,b.name),parents:[folder],appProperties:{transfer:id}})});
     const url=r.headers.get("location");
     if(!r.ok||!url||new URL(url).origin!=="https://www.googleapis.com")throw new DriveError("O Drive recusou o envio.");
     draft.url="https://drive.google.com/file/d/"+file+"/preview";
-    await tickets(db).updateOne({_id:id},{$set:{file,draft,mime,sessionUrl:protect(url,id)}});
+    await tickets(db).updateOne({_id:id},{$set:{file,draft,mime,folders,sessionUrl:protect(url,id)}});
     return {id,url};
   }catch(e){await tickets(db).deleteOne({_id:id});throw e}
 }
@@ -103,13 +120,23 @@ async function finish(db:Db,owner:string,id:string){
   const account=await accounts(db).findOne({_id:job.account,environment:env});
   if(!account)throw new DriveError("Conta indisponível.");
   const token=await access(account);
+  const folder=await verifyUploadPath(token,account.folder,job.folders);
   const info=await drive(token,"files/"+job.file+"?fields=id,trashed,ownedByMe,size,mimeType,parents,appProperties");
-  if(info.trashed||!info.ownedByMe||info.appProperties?.transfer!==id||!info.parents?.includes(account.folder)||
+  if(info.trashed||!info.ownedByMe||info.appProperties?.transfer!==id||!info.parents?.includes(folder)||
     info.mimeType!==job.mime||Number(info.size)!==job.bytes)throw new DriveError("O arquivo não corresponde ao envio.");
-  const row={owner,environment:env,authorized:true,draft:job.draft,created:Date.now(),status:"Pendente",managed:{account:job.account,file:job.file,email:account.email}};
-  await db.collection<{_id:string}&typeof row>("community_submissions").updateOne({_id:"upload-"+id},{$setOnInsert:row},{upsert:true});
-  await tickets(db).updateOne({_id:id},{$set:{done:true},$unset:{sessionUrl:1}});
-  return {ok:true};
+  const row={owner,environment:env,authorized:true,draft:job.draft,created:Date.now(),status:"Pendente",managed:{account:job.account,file:job.file,email:account.email,folders:job.folders}};
+  return client!.withSession(session=>session.withTransaction(async()=>{
+    const latest=await tickets(db).findOne({_id:id,env,owner,expires:{$gt:new Date()}},{session});
+    if(!latest)throw new DriveError("Envio expirado ou inválido.");
+    if(latest.done)return {ok:true};
+    // A real write prevents a concurrent removal from orphaning a pending submission.
+    const locked=await accounts(db).updateOne({_id:job.account,environment:env,folder:account.folder},
+      {$inc:{completedTransfers:1}},{session});
+    if(!locked.matchedCount)throw new DriveError("Conta indisponível.");
+    await db.collection<{_id:string}&typeof row>("community_submissions").updateOne({_id:"upload-"+id},{$setOnInsert:row},{session,upsert:true});
+    await tickets(db).updateOne({_id:id},{$set:{done:true},$unset:{sessionUrl:1}},{session});
+    return {ok:true};
+  }));
 }
 // Fallback for browsers that cannot send the cross-origin resumable PUT directly.
 async function relay(db:Db,owner:string,id:string,offset:number,body:Buffer){
@@ -167,6 +194,10 @@ export default async function handler(req:any,res:any){
     const b=req.body;
     if(!b||JSON.stringify(b).length>16000)return res.status(400).end();
     if(admin&&b.action==="connect")return await connect(db,res);
+    if(b.action==="remove"&&typeof b.id==="string"&&b.id.length<=200){
+      if(!admin)return res.status(403).json({error:"Apenas administradores podem remover contas."});
+      return res.json(await removeAccount(db,b.id));
+    }
     if(admin&&b.action==="toggle"&&typeof b.id==="string"&&typeof b.active==="boolean"){
       await accounts(db).updateOne({_id:b.id,environment:environmentId},{$set:{active:b.active}});
       return res.json({ok:true});

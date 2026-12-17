@@ -36,6 +36,7 @@ for(const relay of [false,true])test("envia vídeo para análise "+(relay?"retom
   await page.getByText("Enviar arquivo",{exact:true}).click();
   await page.getByLabel("Escolher vídeo").setInputFiles({name:"Minha.serie.S01E02.mp4",mimeType:"video/mp4",buffer:Buffer.from("abcdef")});
   await expect(page.getByLabel("Título do episódio")).toHaveValue("Piloto");
+  await expect(page.getByText("Destino: Velyon Comunidade / Séries / Minha série / Temporada 01")).toBeVisible();
   expect(started).toBe(false);
   await page.locator(".vc-community").getByRole("checkbox").check();
   await page.getByText("Enviar para análise").click();
@@ -74,4 +75,41 @@ test("explica a indisponibilidade e habilita o seletor depois de conectar o Driv
   state={enabled:true};
   await page.getByText("Verificar armazenamento").click();
   await expect(page.getByLabel("Escolher vídeo")).toBeEnabled();
+});
+
+test("Admin confirma ou cancela a remoção de uma conta sem apagar outras",async({page})=>{
+  let accounts=["a","b"].map(id=>({id,email:id+"@example.org",limit:15000000000,used:2000000000,active:true,online:true}));
+  let removals=0,blocked=true;
+  await page.route("**/api/catalog-shared",r=>r.fulfill({json:{version:1,revision:0,items:[]}}));
+  await page.route("**/api/storage",r=>{
+    if(r.request().method()==="POST"){
+      const b=r.request().postDataJSON();
+      expect(b).toEqual({action:"remove",id:"a"});
+      removals++;
+      if(blocked)return r.fulfill({status:400,json:{error:"Há envios em andamento."}});
+      accounts=accounts.filter(a=>a.id!==b.id);
+      return r.fulfill({json:{ok:true}});
+    }
+    return r.fulfill({json:{configured:true,accounts}});
+  });
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByText("Admin",{exact:true}).click();
+  await page.getByLabel("Chave de administração").fill("x".repeat(32));
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab",{name:"Armazenamento"}).click();
+  const card=page.locator(".vc-community article").filter({hasText:"a@example.org"});
+  await card.getByRole("button",{name:"Remover conta"}).click();
+  await card.getByRole("button",{name:"Cancelar"}).click();
+  expect(removals).toBe(0);
+  await expect(card).toBeVisible();
+  await card.getByRole("button",{name:"Remover conta"}).click();
+  await card.getByRole("button",{name:"Confirmar remoção"}).click();
+  await expect(page.getByText("Há envios em andamento.")).toBeVisible();
+  await expect(card).toBeVisible();
+  blocked=false;
+  await card.getByRole("button",{name:"Confirmar remoção"}).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByText("b@example.org")).toBeVisible();
+  await expect(page.getByText("Conta removida. Os arquivos do Google Drive foram preservados.")).toBeVisible();
+  expect(removals).toBe(2);
 });

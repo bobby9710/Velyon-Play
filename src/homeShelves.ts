@@ -2,7 +2,7 @@ import type { Item } from "./catalog";
 import type { SharedCatalog } from "./sharedCatalog";
 import { discover, uniqueWorks } from "./discovery.ts";
 
-export const isShort = (item: Item) => item.kind === "Filme" && !!item.durationMinutes && item.durationMinutes > 0 && item.durationMinutes < 40;
+export const isShort = (item: Item) => item.kind === "Filme" && (/^curtas?(?:-metragem)?$/i.test(item.genre.trim()) || (!!item.durationMinutes && item.durationMinutes > 0 && item.durationMinutes < 40));
 export const isDorama = (item: Item) => /\b(doramas?|[kcj][- ]?drama)\b/i.test(item.genre);
 export const isMusic = (item: Item) => item.kind !== "Canal" && /^(musicais|musical|m[uú]sicas?|clipes?|videoclipes?)$/i.test(item.genre.trim());
 
