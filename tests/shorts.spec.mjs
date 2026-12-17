@@ -7,7 +7,7 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   const clips=["abcdefghijk","12345678901"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo "+i,author:"Canal teste",image:""}));
   let saved=false,liked=false,comments=[];
   await page.route("https://www.youtube.com/**",r=>{
-    if(r.request().url().endsWith("/iframe_api"))return r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;setTimeout(()=>this.events.onReady({target:this}),0)} destroy(){this.frame.remove()} unMute(){} setVolume(){} playVideo(){this.events.onStateChange({data:1,target:this})} pauseVideo(){this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`});
+    if(r.request().url().endsWith("/iframe_api"))return r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();setTimeout(()=>{this.events.onReady({target:this});this.playVideo()},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.playVideo();setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} unMute(){this.muted=false} mute(){this.muted=true} setVolume(v){this.volume=v} playVideo(){this.events.onStateChange({data:1,target:this})} pauseVideo(){this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`});
     return r.fulfill({contentType:"text/html",body:"player"});
   });
   await page.route("**/api/community?shorts=1**",r=>{
@@ -40,8 +40,11 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   await btn("Fechar comentários").click();
   await btn("Compartilhar").click();
   await expect(feed.getByText("Link copiado")).toBeVisible();
+  const initialPlayer=await page.evaluate(()=>window.playerCreations);
   await btn("Próximo").click();
   await expect(feed.locator("iframe")).toHaveCount(1);
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).toBe("12345678901");
+  expect(await page.evaluate(()=>window.playerCreations)).toBe(initialPlayer);
   await expect(feed.getByText("Vídeo 1")).toBeVisible();
   await btn("Salvos").click();
   await expect(feed.getByText("Vídeo 0")).toBeVisible();
@@ -81,7 +84,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
     localStorage.setItem("velyon-kids-youtube","on");
     sessionStorage.setItem("velyon-profile-chosen","1");
   },kidId);
-  const clips=["abcdefghijk","12345678901","bbbbbbbbbbb"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:["Brincadeira com Maria Clara e JP","Adivinhe a música","Aprender as cores"][i],category:["Diversão","Desafios","Aprender"][i],author:"Canal infantil",image:""}));
+  const clips=["abcdefghijk","12345678901","bbbbbbbbbbb","ccccccccccc"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:["Brincadeira com Maria Clara e JP","Adivinhe a música","Aprender as cores","Encontre a cor"][i],category:["Diversão","Desafios","Aprender","Desafios"][i],author:"Canal infantil",image:""}));
   const calls=[];
   await page.route("**/api/community?shorts=1**",r=>{
     calls.push(r.request().url());
@@ -91,34 +94,56 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
     return r.fulfill({json:{clips,more:false,savedIds:[],extra:[]}});
   });
   await page.route("https://www.youtube-nocookie.com/**",r=>r.fulfill({contentType:"text/html",body:"player"}));
-  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;setTimeout(()=>this.events.onReady({target:this}),0)} destroy(){this.frame.remove()} getOptions(){return ["captions"]} unloadModule(m){window.captionsOff=m} unMute(){} setVolume(){} playVideo(){this.events.onStateChange({data:1,target:this})} pauseVideo(){this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`}));
+  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();setTimeout(()=>{this.events.onReady({target:this});this.playVideo()},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.playVideo();setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} getOptions(){return this.captionsAvailable?["captions"]:[]} unloadModule(m){window.captionsOff=m;window.captionCalls=(window.captionCalls||0)+1;this.captionsAvailable=false} unMute(){this.muted=false} mute(){this.muted=true} setVolume(v){this.volume=v} playVideo(){this.events.onStateChange({data:1,target:this})} pauseVideo(){this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`}));
   await page.goto("/");
   const nav=page.locator(width>600?"#app-sidebar":".mobile-bottom");
   await nav.getByText("Shorts",{exact:true}).click();
   const feed=page.locator(".vs-kids");
   const btn=name=>feed.getByRole("button",{name,exact:true});
-  await expect(btn("Começar a assistir")).toBeVisible();
-  await expect(feed.locator("iframe")).toHaveCount(0);
-  await btn("Começar a assistir").click();
+  await expect(btn("Começar a assistir")).toHaveCount(0);
+  await expect(feed.locator("iframe")).toHaveAttribute("src",/mute=0/);
+  await expect(btn("Silenciar")).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer?.videoId)).toBe("abcdefghijk");
   await expect(feed.locator("iframe")).toHaveAttribute("src",/youtube-nocookie\.com.*cc_load_policy=0/);
+  await expect(feed.locator("iframe")).not.toHaveAttribute("src",/cc_lang_pref/);
   await expect(feed.locator("iframe")).toHaveAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
   await expect.poll(()=>page.evaluate(()=>window.captionsOff)).toBe("captions");
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(75);
+  // Simulate browser blocking audible autoplay, then recover using the real sound control.
+  await page.evaluate(()=>window.testPlayer.events.onAutoplayBlocked({target:window.testPlayer}));
+  await expect(btn("Ativar som")).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(0);
+  await btn("Ativar som").click();
+  await expect(btn("Silenciar")).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(75);
   await expect(btn("Comentários")).toHaveCount(0);
   await expect(btn("Compartilhar")).toHaveCount(0);
   await expect(btn("Enviar um Short")).toHaveCount(0);
   await expect(btn("Comunidade")).toHaveCount(0);
   await expect(btn("Rolagem automática")).toHaveAttribute("aria-pressed","false");
+  const initialPlayer=await page.evaluate(()=>window.playerCreations);
   await btn("Desafios").click();
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).toBe("12345678901");
+  expect(await page.evaluate(()=>window.playerCreations)).toBe(initialPlayer);
   await expect(feed.getByText("Adivinhe a música",{exact:true})).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window.captionCalls)).toBeGreaterThanOrEqual(2);
   await btn("Salvar nos favoritos").click();
   await btn("Salvos").click();
   await expect(feed.getByText("Adivinhe a música",{exact:true})).toBeVisible();
-  await expect.poll(()=>page.evaluate(()=>window.testPlayer?.frame.src)).toContain("12345678901");
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer?.videoId)).toBe("12345678901");
   await page.evaluate(()=>window.testPlayer.events.onStateChange({data:0,target:window.testPlayer}));
   await expect(btn("Assistir novamente")).toBeVisible();
   await expect(feed.locator("iframe")).toHaveCount(0);
   expect(calls).toHaveLength(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.reload();
+  await nav.getByText("Shorts",{exact:true}).click();
+  await expect(feed.locator("iframe")).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer?.videoId)).not.toBe("abcdefghijk");
+  const firstAfterReload=await page.evaluate(()=>window.testPlayer?.videoId);
+  await btn("Desafios").click();
+  await expect.poll(()=>page.evaluate(()=>window.testPlayer?.videoId)).not.toBe(firstAfterReload);
+  expect(calls).toHaveLength(2);
 });
 
 });

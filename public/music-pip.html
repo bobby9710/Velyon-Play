@@ -11,7 +11,7 @@
   if (id && /^[\w-]{11}$/.test(id)) {
     const video = document.createElement("iframe");
     const query = new URLSearchParams({
-      enablejsapi:"1", autoplay:"1", playsinline:"1", cc_load_policy:"0", cc_lang_pref:"pt", hl:"pt-BR", origin:location.origin,
+      enablejsapi:"1", autoplay:"1", playsinline:"1", cc_load_policy:"0", hl:"pt-BR", origin:location.origin,
       start:String(Math.max(0, Math.floor(Number(params.get("start")) || 0)))
     });
     video.title = "YouTube · Velyon Play";
@@ -27,7 +27,7 @@
     let captionApplied=false;
     const captionsOff=player=>{
       if(captionApplied||Date.now()-captionStartup>10000)return;
-      try{if(player.unloadModule&&player.getOptions?.().includes("captions")){captionApplied=true;player.unloadModule("captions")}}catch{}
+      try{if(player.unloadModule&&player.getOptions?.().includes("captions")){player.unloadModule("captions");captionApplied=true}}catch{}
     };
     window.onYouTubeIframeAPIReady = () => {
       new YT.Player(video, {events:{

@@ -15,10 +15,12 @@ type YouTubePlayer = CaptionPlayer & {
   getDuration(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   playVideo(): void;
+  loadVideoById(videoId: string): void;
   pauseVideo(): void;
   getVolume(): number;
   setVolume(volume: number): void;
   unMute(): void;
+  mute?(): void;
   isMuted(): boolean;
   getPlayerState(): number;
   destroy(): void;
@@ -252,7 +254,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   }, [attempt, item.id, item.youtubeId, live]);
   const source = item.spallaLiveId
     ? new URL("https://beyond.spalla.io/player/?live=" + item.spallaLiveId)
-    : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=" + (preloadOnMount.current ? "0" : "1") + "&playsinline=1&cc_load_policy=0&cc_lang_pref=pt&hl=pt-BR");
+    : new URL("https://www.youtube-nocookie.com/embed/" + item.youtubeId + "?autoplay=" + (preloadOnMount.current ? "0" : "1") + "&playsinline=1&cc_load_policy=0&hl=pt-BR");
 
   source.searchParams.set("fs", "0");
   if (kids && !live) source.searchParams.set("rel", "0");

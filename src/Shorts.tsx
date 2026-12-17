@@ -14,47 +14,116 @@ type Social={liked:boolean;saved:boolean;likes:number;count:number;comments:{id:
 const tabs=["Para você","Comunidade","Salvos"];
 const kidsTabs=["Para você","Aprender","Desafios","Diversão","Música","Salvos"];
 const deepLink=new URLSearchParams(location.search).get("short");
+// A non-behavioral local counter rotates the existing curated list, without tracking views.
+function rotate<T>(items:T[],offset:number):T[]{
+  if(items.length<2)return items;
+  const i=offset%items.length;
+  return [...items.slice(i),...items.slice(0,i)];
+}
 type YTPlayer=InstanceType<Awaited<ReturnType<typeof loadYouTubeApi>>["Player"]>;
-function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:()=>void;auto:boolean;muted:boolean;sound:()=>void;visible:boolean;kids?:boolean}){
+function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:()=>void;auto:boolean;muted:boolean;sound:(muted:boolean)=>void;visible:boolean;kids?:boolean}){
   const mount=useRef<HTMLDivElement>(null);
   const video=useRef<HTMLVideoElement>(null);
+  const mediaBox=useRef<HTMLDivElement>(null);
+  const [onScreen,setOnScreen]=useState(false);
+  useEffect(()=>{
+    const el=mediaBox.current;if(!el)return;
+    if(!window.IntersectionObserver){setOnScreen(true);return}
+    const observer=new IntersectionObserver(entries=>setOnScreen(entries[0]?.intersectionRatio>0.5),{threshold:[0,.5,.51,1]});
+    observer.observe(el);return ()=>observer.disconnect();
+  },[]);
+  const canPlay=visible&&onScreen;
   const player=useRef<YTPlayer|null>(null);
-  const advance=useRef({next,auto,muted});advance.current={next,auto,muted};
-  const [error,fail]=useState(false),[playing,setPlaying]=useState(true),[ready,setReady]=useState(false),[nativeControls,setNativeControls]=useState(false),[ended,setEnded]=useState(false);
   const yt=clip.youtubeId,drive=drivePreview(clip.stream);
+  const advance=useRef({next,auto,muted,clip,sound});advance.current={next,auto,muted,clip,sound};
+  const switchClip=useRef<(()=>void)|null>(null);
+  const [failedId,setFailedId]=useState<string|null>(null),[endedId,setEndedId]=useState<string|null>(null);
+  const error=failedId===clip.id,ended=endedId===clip.id;
+  const [playing,setPlaying]=useState(true),[ready,setReady]=useState(false),[nativeControls,setNativeControls]=useState(false);
+  const youtube=!!yt;
   useEffect(()=>{
     const host=mount.current;
-    if(!yt||!host||!visible||ended||error)return;
-    // The YouTube SDK owns its iframe and can remove it on destroy. React owns only this wrapper.
-    let disposed=false;
-    const captionsOff=defaultCaptionsOff();
+    if(!youtube||!host||!canPlay||ended||error)return;
+    // Retain a single visible iframe across YouTube clips; do not cover its UI.
+    let disposed=false,apiReady=false,fallback=false,started=false,mutedRetry=false;
+    let active=advance.current.clip;
+    let captionsOff=defaultCaptionsOff();
+    let captionTimers:number[]=[];
+    const clearCaptions=()=>{captionTimers.forEach(t=>window.clearTimeout(t));captionTimers=[]};
+    const checkCaptions=(p:YTPlayer)=>{
+      clearCaptions();
+      captionsOff(p);
+      // The module may arrive after the first PLAYING event.
+      captionTimers=[250,800,1600,3000].map(ms=>window.setTimeout(()=>{
+        if(!disposed&&active.id===advance.current.clip.id)captionsOff(p);
+      },ms));
+    };
     const frame=document.createElement("iframe");
-    frame.title=clip.title;frame.allowFullscreen=true;frame.tabIndex=-1;
+    frame.title=active.title;frame.allowFullscreen=true;frame.tabIndex=-1;
     if(kids)frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
     frame.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
     frame.referrerPolicy="strict-origin-when-cross-origin";
-    frame.src=(kids?"https://www.youtube-nocookie.com/embed/":"https://www.youtube.com/embed/")+yt+"?autoplay=1&mute="+(advance.current.muted?1:0)+"&playsinline=1&controls=0&cc_load_policy=0&cc_lang_pref=pt&enablejsapi=1&rel=0&origin="+encodeURIComponent(location.origin);
+    const embed=(id:string,controls=0)=>(kids?"https://www.youtube-nocookie.com/embed/":"https://www.youtube.com/embed/")+id+"?autoplay=1&mute="+(advance.current.muted?1:0)+"&playsinline=1&controls="+controls+"&cc_load_policy=0&enablejsapi=1&rel=0&origin="+encodeURIComponent(location.origin);
+    frame.src=embed(active.youtubeId!);
     host.replaceChildren(frame);
-    setReady(false);setNativeControls(false);
+    setReady(false);setNativeControls(false);setPlaying(true);
+    const sync=()=>{
+      const desired=advance.current.clip;
+      if(disposed||!desired.youtubeId||active.id===desired.id||!apiReady&&!fallback)return;
+      active=desired;frame.title=desired.title;started=false;mutedRetry=false;setPlaying(true);
+      clearCaptions();captionsOff=defaultCaptionsOff();
+      if(fallback){frame.src=embed(desired.youtubeId,1);return}
+      const p=player.current;
+      if(!p)return;
+      try{
+        // Loading within the same player keeps its existing playback preferences.
+        p.loadVideoById(desired.youtubeId);
+        checkCaptions(p);
+      }catch{
+        // Do not keep a stale video playing when the SDK cannot switch clips.
+        setFailedId(desired.id);
+      }
+    };
+    switchClip.current=sync;
     void loadYouTubeApi().then(api=>{
       if(disposed)return;
       player.current=new api.Player(frame,{events:{
-        onReady:e=>{if(disposed)return;captionsOff(e.target);setReady(true);if(!advance.current.muted){e.target.unMute();e.target.setVolume(75)}},
-        onApiChange:e=>{if(!disposed)captionsOff(e.target)},
-        onError:()=>{if(!disposed)fail(true)},
-        onAutoplayBlocked:()=>{if(!disposed)setPlaying(false)},
-        onStateChange:e=>{
+        onReady:e=>{
           if(disposed)return;
-          if(e.data===1){captionsOff(e.target);setPlaying(true)}
+          apiReady=true;setReady(true);
+          if(!advance.current.muted){e.target.unMute();e.target.setVolume(75)}
+          if(active.id!==advance.current.clip.id)sync();else checkCaptions(e.target);
+        },
+        onApiChange:e=>{if(!disposed&&active.id===advance.current.clip.id)captionsOff(e.target)},
+        onError:()=>{if(!disposed&&active.id===advance.current.clip.id)setFailedId(active.id)},
+        onAutoplayBlocked:e=>{
+          if(disposed)return;
+          if(!advance.current.muted&&!mutedRetry){
+            // Browser policy can require silent autoplay; keep the real sound button available.
+            mutedRetry=true;
+            advance.current.sound(true);
+            e.target.mute?.();e.target.setVolume(0);e.target.playVideo();
+          }else setPlaying(false);
+        },
+        onStateChange:e=>{
+          if(disposed||active.id!==advance.current.clip.id)return;
+          if(e.data===1){started=true;captionsOff(e.target);setPlaying(true)}
           if(e.data===2||e.data===0)setPlaying(false);
-          if(e.data===0){if(advance.current.auto)advance.current.next();else if(kids)setEnded(true);else{e.target.seekTo(0,true);e.target.playVideo()}}
+          if(e.data===0&&started){
+            started=false;
+            if(advance.current.auto)advance.current.next();else if(kids)setEndedId(active.id);else{e.target.seekTo(0,true);e.target.playVideo()}
+          }
         }
       }});
     }).catch(()=>{
-      if(!disposed){if(kids)fail(true);else{setNativeControls(true);frame.src=frame.src.replace("controls=0","controls=1")}}
+      if(!disposed){
+        if(kids)setFailedId(advance.current.clip.id);
+        else{fallback=true;active=advance.current.clip;setNativeControls(true);frame.title=active.title;frame.src=embed(active.youtubeId!,1)}
+      }
     });
-    return ()=>{disposed=true;try{player.current?.destroy()}catch{}player.current=null;host.replaceChildren()};
-  },[yt,visible,ended,error,kids]);
+    return ()=>{disposed=true;clearCaptions();switchClip.current=null;try{player.current?.destroy()}catch{}player.current=null;host.replaceChildren()};
+  },[youtube,canPlay,ended,error,kids]);
+  useEffect(()=>{setFailedId(null);setEndedId(null);switchClip.current?.()},[clip.id,yt]);
   function toggle(){
     if(yt){const p=player.current;if(!p)return;if(playing)p.pauseVideo();else p.playVideo()}
     else if(video.current){if(video.current.paused)void video.current.play().catch(()=>{});else video.current.pause()}
@@ -64,16 +133,27 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
       const p=player.current;
       if(muted){p.unMute();p.setVolume(75);p.playVideo()}else p.setVolume(0);
     }
-    sound();
+    sound(!muted);
   }
+  useEffect(()=>{
+    const el=video.current;
+    if(!el||!canPlay||error||ended)return;
+    let cancelled=false;
+    void el.play().catch(()=>{
+      if(cancelled)return;
+      if(!el.muted){el.muted=true;advance.current.sound(true);void el.play().catch(()=>{if(!cancelled)setPlaying(false)})}
+      else setPlaying(false);
+    });
+    return ()=>{cancelled=true};
+  },[canPlay,clip.id,error,ended]);
   return <>
-    <div className="vs-media" style={{backgroundImage:'url('+JSON.stringify(clip.image)+')'}}>
-      {visible&&(error?<button className="vs-replay" onClick={()=>{fail(false);next()}}>Vídeo indisponível · Próximo</button>:ended?<button className="vs-replay" onClick={()=>{setEnded(false);setPlaying(true)}}><Play size={20}/> Assistir novamente</button>:yt?<div className="vs-iframe" ref={mount}/>:drive?<iframe title={clip.title} tabIndex={-1} allowFullScreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" src={drive}/>:<video ref={video} playsInline autoPlay muted={muted} loop={!auto} src={clip.stream} poster={clip.image} onEnded={()=>{if(auto)next()}} onError={()=>fail(true)}
+    <div ref={mediaBox} className="vs-media" style={{backgroundImage:'url('+JSON.stringify(clip.image)+')'}}>
+      {canPlay&&(error?<button className="vs-replay" onClick={()=>{setFailedId(null);next()}}>Vídeo indisponível · Próximo</button>:ended?<button className="vs-replay" onClick={()=>{setEndedId(null);setPlaying(true)}}><Play size={20}/> Assistir novamente</button>:yt?<div className="vs-iframe" ref={mount}/>:drive?<iframe title={clip.title} tabIndex={-1} allowFullScreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" src={drive}/>:<video ref={video} playsInline autoPlay muted={muted} loop={!auto} src={clip.stream} poster={clip.image} onEnded={()=>{if(auto)next()}} onError={()=>setFailedId(clip.id)}
       onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onClick={toggle}/>)}
     </div>
     <div className="vs-meta">
       <div className="vs-description"><strong title={clip.title}>{clip.title}</strong><span>{clip.author}{yt?" · YouTube":""}</span></div>
-      {!drive&&!nativeControls&&visible&&!error&&!ended&&<div className="vs-player-controls">
+      {!drive&&!nativeControls&&canPlay&&!error&&!ended&&<div className="vs-player-controls">
         <button data-focusable disabled={!!yt&&!ready} aria-label={playing?"Pausar":"Reproduzir"} title={playing?"Pausar":"Reproduzir"} onClick={toggle}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>
         <button data-focusable disabled={!!yt&&!ready} aria-label={muted?"Ativar som":"Silenciar"} title={muted?"Ativar som":"Silenciar"} onClick={toggleSound}>{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>
       </div>}
@@ -87,26 +167,32 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
   const options=kids?kidsTabs:tabs;
   const savedTab=kids?kidsTabs.length-1:2;
   const url=kids?"/api/community?shorts=1&kids=1":"/api/community?shorts=1&profile="+encodeURIComponent(profile.id);
-  const [kidsStarted,setKidsStarted]=useState(false);
+  const entryKey=profileKey(kids?"velyon-kids-shorts-entry":"velyon-shorts-entry");
+  const [entry]=useState(()=>{try{const value=Number(localStorage.getItem(entryKey));return Number.isSafeInteger(value)&&value>=0?value:0}catch{return 0}});
+  useEffect(()=>{try{localStorage.setItem(entryKey,String((entry+1)%1000000))}catch{}},[entry,entryKey]);
   const [offline,setOffline]=useState(false);
   const [tab,setTab]=useState(savedOnly?2:0),[remote,setRemote]=useState<Clip[]>([]),[extra,setExtra]=useState<Clip[]>([]);
   const [saved,setSaved]=useState<string[]>(()=>{if(kids)try{const value=JSON.parse(localStorage.getItem(profileKey("velyon-kids-shorts-saved"))||"[]");return Array.isArray(value)?value.filter((id:unknown)=>typeof id==="string").slice(0,200):[]}catch{}return []}),[index,setIndex]=useState(0),[page,setPage]=useState(0);
   const [compact,setCompact]=useState(()=>matchMedia("(max-width:960px)").matches);
   const [ready,setReady]=useState(false),[more,setMore]=useState(false),[retry,reload]=useState(0);
   const [social,setSocial]=useState<Social>(),[panel,show]=useState(false),[message,setMessage]=useState("");
-  const [busy,setBusy]=useState(false),[notice,tell]=useState(""),[muted,mute]=useState(true);
+  const [busy,setBusy]=useState(false),[notice,tell]=useState(""),[muted,mute]=useState(false);
   const [direction,dir]=useState(1),[visible,setVisible]=useState(!document.hidden);
   const autoKey=kids?profileKey("velyon-kids-shorts-auto"):"velyon-shorts-auto";
   const [auto,setAuto]=useState(()=>{try{return kids?localStorage.getItem(autoKey)==="1":localStorage.getItem(autoKey)!=="0"}catch{return !kids}});
   useEffect(()=>{try{localStorage.setItem(autoKey,auto?"1":"0")}catch{}},[auto,autoKey]);
   useEffect(()=>{if(kids)try{localStorage.setItem(profileKey("velyon-kids-shorts-saved"),JSON.stringify(saved))}catch{}},[kids,saved]);
   const root=useRef<HTMLElement>(null),locked=useRef(0),gesture=useRef<{id:number;x:number;y:number}|undefined>(undefined),suppressClick=useRef(0),generation=useRef(0);
-  const local=useMemo(()=>kids?[]:catalog?.filter(i=>i.genre==="Shorts"&&(i.youtubeId||i.stream)).map(i=>({...i,author:"Velyon Comunidade"}))||[],[catalog,kids]);
+  const local=useMemo(()=>kids?[]:rotate(catalog?.filter(i=>i.genre==="Shorts"&&(i.youtubeId||i.stream)).map(i=>({...i,author:"Velyon Comunidade"}))||[],entry),[catalog,kids,entry]);
   const clips=useMemo(()=>{
     if(kids){
       if(!allowed)return [];
       if(tab===savedTab)return saved.flatMap(id=>remote.find(v=>v.id===id)||[]);
-      return tab===0?remote:remote.filter(v=>v.category===options[tab]);
+      const home=rotate(remote,entry);
+      if(tab===0)return home;
+      const filtered=rotate(remote.filter(v=>v.category===options[tab]),entry);
+      // Avoid the same opening clip in the general and filtered tabs when possible.
+      return filtered.length>1&&filtered[0]?.id===home[0]?.id?rotate(filtered,1):filtered;
     }
     const byId=new Map([...extra,...remote,...local].map(v=>[v.id,v]));
     if(tab===2)return saved.flatMap(id=>byId.get(id)||[]);
@@ -122,7 +208,7 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
       if(target)return [target,...unique.filter(v=>v.id!==target.id)];
     }
     return unique;
-  },[local,remote,extra,saved,tab,kids,allowed,savedTab,options]);
+  },[local,remote,extra,saved,tab,kids,allowed,savedTab,options,entry]);
   const current=clips[Math.min(index,clips.length-1)],id=current?.id;
   const endpoint=url+"&clip="+encodeURIComponent(id||"");
   useEffect(()=>{setTab(!kids&&savedOnly?2:0);setIndex(0)},[savedOnly,kids]);
@@ -135,14 +221,15 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
       if(controller.signal.aborted)return;
       const received:Clip[]=Array.isArray(data.clips)?data.clips:[];
       const validated=kids?received.filter(v=>v&&typeof v.youtubeId==="string"&&/^[-\w]{11}$/.test(v.youtubeId)&&v.id==="yt-"+v.youtubeId&&kidsTabs.slice(1,-1).includes(v.category||"")&&!v.stream):received;
-      setRemote(old=>page?[...old,...validated]:validated);
+      const ordered=kids?validated:rotate(validated,entry);
+      setRemote(old=>page?[...old,...ordered]:ordered);
       setMore(!kids&&data.more);
       setOffline(!!data.offline);
       if(!page&&!kids){setExtra(data.extra);setSaved(data.savedIds)}
     }).catch(()=>{if(!controller.signal.aborted){setOffline(true);tell("Não foi possível atualizar o feed.")}})
       .finally(()=>{if(!controller.signal.aborted)setReady(true)});
     return ()=>controller.abort();
-  },[url,page,retry,kids,allowed]);
+  },[url,page,retry,kids,allowed,entry]);
   useEffect(()=>{
     root.current?.focus({preventScroll:true});
     const media=matchMedia("(max-width:960px)");
@@ -242,10 +329,9 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
     {!current?<div className="vs-empty">{!allowed?<><Clapperboard size={40}/><h2>Shorts Kids</h2><p>Peça ao responsável para permitir vídeos do YouTube nas configurações do Kids.</p></>:!ready?<div className="vs-loader" role="status">Carregando Shorts…</div>:<>
       <Bookmark size={35}/><h2>{tab===savedTab?"Nenhum Short salvo":!kids&&tab===1?"Ainda não há Shorts da comunidade":kids&&offline?"Catálogo infantil indisponível":"Sem vídeos disponíveis nesta seleção"}</h2>
       <button data-focusable onClick={()=>{if(tab){setTab(0);setIndex(0)}else{setReady(false);setPage(0);reload(n=>n+1)}}}>{tab?"Explorar Shorts":"Tentar novamente"}</button></>}</div>:
-      kids&&!kidsStarted?<div className="vs-empty vs-kids-start"><Clapperboard size={42}/><h2>Shorts Kids</h2><p>Brincadeiras, músicas, desafios e aprendizado.</p><button data-focusable onClick={()=>setKidsStarted(true)}><Play size={18}/> Começar a assistir</button></div>:
     <div className="vs-layout">
-      <div className="vs-column" key={id} style={{"--step":direction} as React.CSSProperties}>
-        <Media clip={current} next={()=>move(1)} auto={auto&&clips.length>1} muted={muted} sound={()=>mute(v=>!v)} visible={visible&&!(compact&&panel)} kids={kids}/>
+      <div className="vs-column" style={{"--step":direction} as React.CSSProperties}>
+        <Media key={current.youtubeId?"youtube":current.id} clip={current} next={()=>move(1)} auto={auto&&clips.length>1} muted={muted} sound={mute} visible={visible&&!(compact&&panel)} kids={kids}/>
         <div className="vs-gesture" title="Arraste para cima ou para baixo para trocar de Short"><GripHorizontal size={18}/><span>Arraste para trocar</span></div>
       </div>
       <div className="vs-actions">

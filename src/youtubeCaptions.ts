@@ -9,7 +9,7 @@ export function defaultCaptionsOff(){
     if(applied||Date.now()-started>10000)return;
     try{
       if(player.unloadModule&&player.getOptions?.().includes("captions")){
-        applied=true;player.unloadModule("captions");
+        player.unloadModule("captions");applied=true;
       }
     }catch{/* The external player can choose its own caption preference. */}
   };
