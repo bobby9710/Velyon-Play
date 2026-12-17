@@ -345,7 +345,7 @@ useEffect(() => {
   const key = (event: KeyboardEvent) => {
     const direction = remoteKey(event);
     const target = event.target instanceof HTMLElement ? event.target : null;
-    if(page==="Shorts"&&!open&&target?.closest(".vs-feed")&&(["ArrowDown","ArrowUp","PageUp","PageDown"].includes(direction)||(direction==="Escape"&&document.querySelector(".vs-comments"))))return;
+    if(page==="Shorts"&&!open&&target?.closest(".vs-feed")&&((!document.querySelector(".vs-comments")&&(["PageUp","PageDown","ChannelUp","ChannelDown"].includes(direction)||(["ArrowDown","ArrowUp"].includes(direction)&&!(tvPlatform()&&target.matches("button")))||(target.matches(".vs-feed")&&direction==="ArrowRight")))||(direction==="Escape"&&document.querySelector(".vs-comments"))))return;
     const editing = !!target && (target.matches("input,textarea,select") || target.isContentEditable);
     if (playing && !miniPlayer && playing.kind !== "Canal" && !editing &&
         ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", "[", "]"].includes(direction)) {

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MongoClient} from "mongodb";
-import {protect,reveal,eligible,prepareUploadFolders} from "../storage-drive.ts";
+import {protect,reveal,eligible,orderAccounts,validateAccountOrder,prepareUploadFolders} from "../storage-drive.ts";
 import {signSession,cookieName} from "../account-session.ts";
 import {uploadFolders,uploadName} from "../../src/communityCategory.ts";
 import storage from "../../api/storage.ts";
@@ -12,6 +12,15 @@ test("escolhe mais espaço descontando reservas e contas pausadas",()=>{
   assert.deepEqual(eligible(pool,32),[pool[1]]);
   assert.deepEqual(eligible(pool,51),[]);
   assert.equal(eligible(pool,1)[0],pool[1]);
+});
+test("prioridade explícita prevalece sobre espaço e ignora contas indisponíveis",()=>{
+  const pool=[{_id:"a",active:true,limit:100,used:70,priority:0},{_id:"b",active:true,limit:100,used:0,priority:1},{_id:"c",active:false,limit:100,used:0,priority:2}];
+  assert.deepEqual(orderAccounts([...pool].reverse()),pool);
+  assert.equal(eligible(pool,20)[0]._id,"a");
+  assert.equal(eligible(pool,31)[0]._id,"b");
+  assert.deepEqual(validateAccountOrder(["b","c","a"],pool),["b","c","a"]);
+  assert.throws(()=>validateAccountOrder(["a","a","b"],pool));
+  assert.throws(()=>validateAccountOrder(["other","b","c"],pool));
 });
 test("tokens vinculados a cada conta",()=>{
   process.env.VELYON_ACCOUNT_SESSION_SECRET="s".repeat(45);
@@ -137,6 +146,11 @@ test("OAuth, autorização por conta, confirmação, envio privado e aprovação
   assert.equal(panel.accounts.length,2);
   assert.equal(panel.accounts[0].secret,undefined);
   assert.deepEqual((await call("e")).data,{enabled:true});
+  const ids=[...panel.accounts].reverse().map(a=>a.id);
+  assert.equal((await call("e",{action:"reorder",ids})).code,403);
+  assert.equal((await call("admin",{action:"reorder",ids:[ids[0],ids[0]]})).code,400);
+  assert.equal((await call("admin",{action:"reorder",ids})).code,200);
+  assert.deepEqual((await call("admin")).data.accounts.map(a=>a.id),ids);
   const draft={title:"Piloto",kind:"Filme",seriesTitle:"",image:"https://example.org/art.jpg",genre:"Drama",description:"Filme"};
   const job=await call("e",{action:"start",name:"Piloto.mp4",bytes:35,authorized:true,draft:{...draft,image:""},frame});
   assert.equal(job.code,200,JSON.stringify(job.data));

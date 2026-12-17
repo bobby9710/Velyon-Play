@@ -67,3 +67,27 @@
 .vs-meta:before{content:"";display:none}
 @media(pointer:coarse){.vs-meta:before{display:block;margin:0 auto 3px;background:#8d839f;border-radius:9px;width:38px;height:4px}}
 @media(max-width:360px){.vs-head button{font-size:12px;padding:9px 8px}.vs-actions button{min-width:32px;font-size:9px}}
+.vs-iframe{position:absolute;inset:0}
+.vs-feed{touch-action:pan-x;user-select:none}
+.vs-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.vs-description{display:grid;min-width:0;gap:4px;flex:1}
+.vs-player-controls{display:flex;gap:5px;flex:none}
+.vs-player-controls button{width:34px;height:34px;border-radius:10px;background:#242430}
+.vs-player-controls button:hover{background:#49365e}
+.vs-gesture{display:flex;justify-content:center;align-items:center;gap:6px;min-height:32px;margin-top:6px;border:1px solid #ffffff10;border-radius:10px;color:#c1b4d8;font-size:12px;background:#171622;cursor:grab;touch-action:none;user-select:none}
+.vs-gesture:active{cursor:grabbing;background:#2f2544}
+.vs-meta:before{display:none!important}
+.vs-actions{gap:clamp(3px,.65vh,10px)}
+.vs-actions svg{width:43px;height:43px;padding:11px}
+.vs-actions .vs-auto[aria-pressed=true] svg{color:#bc9dff;background:#413067}
+.vs-actions .vs-auto[aria-pressed=false] svg{color:#928b9e}
+.vs-actions button span{white-space:nowrap}
+@media(max-height:690px) and (min-width:601px){.vs-actions svg{width:35px;height:35px;padding:8px}.vs-actions{gap:2px}.vs-actions button{gap:2px}}
+@media(max-width:600px){
+  .vs-actions{gap:1px}
+  .vs-actions button{min-width:0;font-size:9px;gap:3px;flex:1;padding:2px 0}
+  .vs-actions svg{width:34px;height:34px;padding:8px}
+  .vs-actions .vs-auto span{font-size:9px;white-space:normal;text-align:center}
+  .vs-gesture{min-height:31px;margin-top:5px}
+  .vs-meta{gap:5px}
+}

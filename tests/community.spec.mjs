@@ -38,7 +38,7 @@ test("comunidade envia, revisa e publica sem expor a fila no catálogo",async({p
   await expect(panel.getByLabel("Temporada")).toHaveValue("2");
   await panel.getByRole("checkbox").check();
   await panel.getByText("Enviar para análise").click();
-  await expect(panel).toContainText("Pendente");
+  await expect(panel).toContainText("Aguardando aprovação");
   expect(catalog.items).toHaveLength(0);
   await nav("Admin");
   await page.getByLabel("Chave de administração").fill("fixture-admin-key-with-32-characters");
@@ -47,7 +47,7 @@ test("comunidade envia, revisa e publica sem expor a fila no catálogo",async({p
   await panel.getByText("Revisar").click();
   await panel.getByLabel("Título do episódio").fill("A chegada");
   await panel.getByText("Aprovar e publicar").click();
-  await expect(panel).toContainText("Aprovado e publicado");
+  await expect(page.locator(".vc-toast")).toContainText("Aprovado e publicado");
   await expect(page.getByText(/Catálogo compartilhado · Revisão 1/)).toBeVisible();
 });
 
@@ -79,4 +79,43 @@ test("extrai uma capa real do arquivo sem depender do TMDB",async({page})=>{
   await expect(page.getByText("Teste concluído")).toBeVisible();
   expect(frame).toMatch(/^data:image\/jpeg;base64,/);
   expect(frame.length).toBeLessThan(460000);
+});
+
+test("status com capas e toast de recusa no histórico do Admin",async({page})=>{
+  const base={title:"Curta teste",kind:"Filme",seriesTitle:"",season:1,episode:0,year:2025,description:"",genre:"Curta",url:"https://example.org/video.mp4",image:"https://example.org/cover.svg"};
+  const rows=[{_id:"pending",created:Date.now(),draft:base,status:"Pendente"},{_id:"approved",created:Date.now(),draft:{...base,title:"Aprovado teste",image:"https://velyon-play.vercel.app/api/community?cover=approved"},status:"Aprovado"}];
+  await page.route("**/api/catalog-shared",r=>r.fulfill({json:{version:1,revision:0,items:[]}}));
+  const cover='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#7555aa"/></svg>';
+  await page.route("https://example.org/cover.svg",r=>r.fulfill({contentType:"image/svg+xml",body:cover}));
+  await page.route("**/api/community*",r=>{
+    const q=new URL(r.request().url()).searchParams;
+    if(q.has("cover"))return r.fulfill({contentType:"image/svg+xml",body:cover});
+    if(r.request().method()==="POST"){
+      const b=r.request().postDataJSON();expect(b.action).toBe("reject");
+      rows[0].status="Recusado";rows[0].reason=b.reason;
+      return r.fulfill({json:{ok:true}});
+    }
+    const admin=r.request().headers().authorization;
+    const filter=q.get("status")||"Pendente";
+    return r.fulfill({json:{list:admin&&filter!=="Todos"?rows.filter(row=>row.status===filter):rows}});
+  });
+  await page.goto("/");
+  const nav=name=>page.locator("#app-sidebar").getByRole("button",{name,exact:true}).click();
+  await nav("Comunidade");
+  await expect(page.locator(".vc-badge.vc-pending")).toHaveText("Aguardando aprovação");
+  await expect(page.locator(".vc-badge.vc-approved")).toHaveText("Aprovado");
+  await expect(page.getByAltText("Capa de Aprovado teste")).toBeVisible();
+  await expect.poll(()=>page.getByAltText("Capa de Aprovado teste").evaluate(img=>img.naturalWidth)).toBe(160);
+  await nav("Admin");
+  await page.getByLabel("Chave de administração").fill("x".repeat(32));
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab",{name:"Contribuições"}).click();
+  await page.getByRole("button",{name:"Revisar"}).click();
+  await page.getByLabel("Motivo da recusa (opcional)").fill("Duplicado");
+  await page.getByRole("button",{name:"Recusar",exact:true}).click();
+  await expect(page.locator(".vc-toast")).toContainText("Conteúdo recusado");
+  await page.getByRole("group",{name:"Filtrar contribuições"}).getByRole("button",{name:"Recusado"}).click();
+  await expect(page.locator(".vc-badge.vc-rejected")).toHaveText("Recusado");
+  await expect(page.getByText("Motivo: Duplicado")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Revisar"})).toHaveCount(0);
 });

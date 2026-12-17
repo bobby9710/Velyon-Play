@@ -2,7 +2,7 @@ import {randomUUID,randomBytes,createHash} from "node:crypto";
 import {MongoClient,type Db} from "mongodb";
 import {readAccount,readCookie,isAccountOrigin} from "../scripts/account-session.ts";
 import {catalogAdminAuthorized} from "../scripts/catalog-admin-auth.ts";
-import {accounts,access,about,drive,eligible,configured,exchange,environment,redirect,scope,protect,reveal,forgetAccess,prepareUploadFolders,verifyUploadPath,DriveError,type Account} from "../scripts/storage-drive.ts";
+import {accounts,access,about,drive,eligible,orderAccounts,validateAccountOrder,configured,exchange,environment,redirect,scope,protect,reveal,forgetAccess,prepareUploadFolders,verifyUploadPath,DriveError,type Account} from "../scripts/storage-drive.ts";
 import {coverId,coverUrl,frameData} from "../scripts/community-artwork.ts";
 import {validateDraft} from "./community.ts";
 import {uploadFolders,uploadName} from "../src/communityCategory.ts";
@@ -186,10 +186,9 @@ export default async function handler(req:any,res:any){
       const list=await accounts(db).find({environment:environmentId}).toArray();
       const summaries=await Promise.all(list.map(async a=>{
         const current=await refresh(db,a).catch(()=>null);
-        const {_id,email,active,used,limit}=current||a;
-        return {id:_id,email,active,used,limit,online:!!current};
+        return {...(current||a),online:!!current};
       }));
-      return res.json({configured:true,redirect:redirect(),accounts:summaries});
+      return res.json({configured:true,redirect:redirect(),accounts:orderAccounts(summaries).map(({_id,email,active,used,limit,online,priority})=>({id:_id,email,active,used,limit,online,priority}))});
     }
     if(req.method==="PUT"&&owner&&isAccountOrigin(req.headers.origin,req.headers.host)&&typeof req.query.id==="string"){
       const body=req.query.probe==="1"?Buffer.alloc(0):req.body;
@@ -202,6 +201,18 @@ export default async function handler(req:any,res:any){
     if(b.action==="remove"&&typeof b.id==="string"&&b.id.length<=200){
       if(!admin)return res.status(403).json({error:"Apenas administradores podem remover contas."});
       return res.json(await removeAccount(db,b.id));
+    }
+    if(b.action==="reorder"){
+      if(!admin)return res.status(403).json({error:"Apenas administradores podem ordenar contas."});
+      await client.withSession(session=>session.withTransaction(async()=>{
+        const list=await accounts(db).find({environment:environmentId},{session}).toArray();
+        const ids=validateAccountOrder(b.ids,list);
+        for(const [priority,id] of ids.entries()){
+          const saved=await accounts(db).updateOne({_id:id,environment:environmentId},{$set:{priority}},{session});
+          if(!saved.matchedCount)throw new DriveError("A lista de contas mudou. Atualize o armazenamento.");
+        }
+      }));
+      return res.json({ok:true});
     }
     if(admin&&b.action==="toggle"&&typeof b.id==="string"&&typeof b.active==="boolean"){
       await accounts(db).updateOne({_id:b.id,environment:environmentId},{$set:{active:b.active}});

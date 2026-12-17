@@ -1,40 +1,78 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX} from "lucide-react";
+import {Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,GripHorizontal} from "lucide-react";
 import type {Item} from "./catalog";
 import type {Profile} from "./profiles";
 import {apiFetch} from "./apiBase";
 import {drivePreview} from "./communitySource";
 import {loadYouTubeApi} from "./EmbeddedPlayer";
+import {remoteKey,tvPlatform} from "./tvPlatform";
 import "./shorts.css";
 
 type Clip={id:string;title:string;author:string;image:string;youtubeId?:string;stream?:string};
 type Social={liked:boolean;saved:boolean;likes:number;count:number;comments:{id:string;name:string;text:string;mine:boolean;created:number}[]};
 const tabs=["Para você","Comunidade","Salvos"];
 const deepLink=new URLSearchParams(location.search).get("short");
-function Media({clip,next,muted,sound}:{clip:Clip;next:()=>void;muted:boolean;sound:()=>void}){
-  const frame=useRef<HTMLIFrameElement>(null);
-  const advance=useRef(next);advance.current=next;
-  const [error,fail]=useState(false);
+type YTPlayer=InstanceType<Awaited<ReturnType<typeof loadYouTubeApi>>["Player"]>;
+function Media({clip,next,auto,muted,sound,visible}:{clip:Clip;next:()=>void;auto:boolean;muted:boolean;sound:()=>void;visible:boolean}){
+  const mount=useRef<HTMLDivElement>(null);
+  const video=useRef<HTMLVideoElement>(null);
+  const player=useRef<YTPlayer|null>(null);
+  const advance=useRef({next,auto,muted});advance.current={next,auto,muted};
+  const [error,fail]=useState(false),[playing,setPlaying]=useState(true),[ready,setReady]=useState(false),[nativeControls,setNativeControls]=useState(false);
   const yt=clip.youtubeId,drive=drivePreview(clip.stream);
   useEffect(()=>{
-    const f=frame.current;
-    if(!yt||!f)return;
-    let disposed=false,player:{destroy:()=>void}|undefined;
+    const host=mount.current;
+    if(!yt||!host||!visible)return;
+    // The YouTube SDK owns its iframe and can remove it on destroy. React owns only this wrapper.
+    let disposed=false;
+    const frame=document.createElement("iframe");
+    frame.title=clip.title;frame.allowFullscreen=true;frame.tabIndex=-1;
+    frame.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
+    frame.referrerPolicy="strict-origin-when-cross-origin";
+    frame.src="https://www.youtube.com/embed/"+yt+"?autoplay=1&mute="+(advance.current.muted?1:0)+"&playsinline=1&controls=0&enablejsapi=1&rel=0&origin="+encodeURIComponent(location.origin);
+    host.replaceChildren(frame);
+    setReady(false);setNativeControls(false);
     void loadYouTubeApi().then(api=>{
       if(disposed)return;
-      player=new api.Player(f,{events:{
-        onReady:()=>{},onAutoplayBlocked:()=>{},
-        onStateChange:e=>{if(!disposed&&e.data===0)advance.current()}
+      player.current=new api.Player(frame,{events:{
+        onReady:e=>{if(disposed)return;setReady(true);if(!advance.current.muted){e.target.unMute();e.target.setVolume(75)}},
+        onAutoplayBlocked:()=>{if(!disposed)setPlaying(false)},
+        onStateChange:e=>{
+          if(disposed)return;
+          if(e.data===1)setPlaying(true);
+          if(e.data===2||e.data===0)setPlaying(false);
+          if(e.data===0){if(advance.current.auto)advance.current.next();else{e.target.seekTo(0,true);e.target.playVideo()}}
+        }
       }});
-    }).catch(()=>{});
-    return ()=>{disposed=true;player?.destroy()};
-  },[yt]);
-  if(error)return <button onClick={next}>Vídeo indisponível · Próximo</button>;
-  if(yt||drive)return <iframe ref={frame} title={clip.title} allowFullScreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"
-    src={yt?"https://www.youtube.com/embed/"+yt+"?autoplay=1&mute=1&playsinline=1&enablejsapi=1&rel=0&origin="+encodeURIComponent(location.origin):drive}/>;
-  return <><video playsInline autoPlay muted={muted} src={clip.stream} poster={clip.image} onEnded={next} onError={()=>fail(true)}
-    onClick={e=>{const v=e.currentTarget;if(v.paused)void v.play().catch(()=>{});else v.pause()}}/>
-    <button className="vs-sound" aria-label={muted?"Ativar som":"Silenciar"} onClick={sound}>{muted?<VolumeX/>:<Volume2/>}</button></>;
+    }).catch(()=>{
+      if(!disposed){setNativeControls(true);frame.src=frame.src.replace("controls=0","controls=1")}
+    });
+    return ()=>{disposed=true;try{player.current?.destroy()}catch{}player.current=null;host.replaceChildren()};
+  },[yt,visible]);
+  function toggle(){
+    if(yt){const p=player.current;if(!p)return;if(playing)p.pauseVideo();else p.playVideo()}
+    else if(video.current){if(video.current.paused)void video.current.play().catch(()=>{});else video.current.pause()}
+  }
+  function toggleSound(){
+    if(yt&&player.current){
+      const p=player.current;
+      if(muted){p.unMute();p.setVolume(75);p.playVideo()}else p.setVolume(0);
+    }
+    sound();
+  }
+  return <>
+    <div className="vs-media" style={{backgroundImage:'url('+JSON.stringify(clip.image)+')'}}>
+      {visible&&(error?<button onClick={next}>Vídeo indisponível · Próximo</button>:yt?<div className="vs-iframe" ref={mount}/>:drive?<iframe title={clip.title} tabIndex={-1} allowFullScreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" src={drive}/>:<video ref={video} playsInline autoPlay muted={muted} loop={!auto} src={clip.stream} poster={clip.image} onEnded={()=>{if(auto)next()}} onError={()=>fail(true)}
+      onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onClick={toggle}/>)}
+    </div>
+    <div className="vs-meta">
+      <div className="vs-description"><strong title={clip.title}>{clip.title}</strong><span>{clip.author}{yt?" · YouTube":""}</span></div>
+      {!drive&&!nativeControls&&visible&&!error&&<div className="vs-player-controls">
+        <button data-focusable disabled={!!yt&&!ready} aria-label={playing?"Pausar":"Reproduzir"} title={playing?"Pausar":"Reproduzir"} onClick={toggle}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>
+        <button data-focusable disabled={!!yt&&!ready} aria-label={muted?"Ativar som":"Silenciar"} title={muted?"Ativar som":"Silenciar"} onClick={toggleSound}>{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>
+      </div>}
+    </div>
+  </>;
 }
 
 export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profile;catalog?:Item[];savedOnly:boolean;upload:()=>void}){
@@ -46,7 +84,9 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
   const [social,setSocial]=useState<Social>(),[panel,show]=useState(false),[message,setMessage]=useState("");
   const [busy,setBusy]=useState(false),[notice,tell]=useState(""),[muted,mute]=useState(true);
   const [direction,dir]=useState(1),[visible,setVisible]=useState(!document.hidden);
-  const root=useRef<HTMLElement>(null),locked=useRef(0),touch=useRef(0),generation=useRef(0);
+  const [auto,setAuto]=useState(()=>{try{return localStorage.getItem("velyon-shorts-auto")!=="0"}catch{return true}});
+  useEffect(()=>{try{localStorage.setItem("velyon-shorts-auto",auto?"1":"0")}catch{}},[auto]);
+  const root=useRef<HTMLElement>(null),locked=useRef(0),gesture=useRef<{id:number;x:number;y:number}|undefined>(undefined),suppressClick=useRef(0),generation=useRef(0);
   const local=useMemo(()=>catalog?.filter(i=>i.genre==="Shorts"&&(i.youtubeId||i.stream)).map(i=>({...i,author:"Velyon Comunidade"}))||[],[catalog]);
   const clips=useMemo(()=>{
     const byId=new Map([...extra,...remote,...local].map(v=>[v.id,v]));
@@ -126,8 +166,9 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
     finally{if(seq===generation.current)setBusy(false)}
   }
   function move(step:number){
-    if(!clips.length||panel||busy)return;
-    dir(step);setIndex((Math.min(index,clips.length-1)+step+clips.length)%clips.length);
+    if(clips.length<2||panel)return;
+    dir(step);setIndex(n=>(Math.min(n,clips.length-1)+step+clips.length)%clips.length);
+    requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement instanceof HTMLIFrameElement)root.current?.focus({preventScroll:true})});
   }
   async function share(){
     const link=current.youtubeId?"https://www.youtube.com/watch?v="+current.youtubeId:"https://velyon-play.vercel.app/?short="+encodeURIComponent(id);
@@ -138,13 +179,31 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
   }
   return <section className="vs-feed" aria-label="Shorts" ref={root} tabIndex={-1}
     onKeyDown={e=>{
-      if(e.key==="Escape"&&panel){show(false);root.current?.focus();return}
+      const key=remoteKey(e.nativeEvent);
+      if(key==="Escape"&&panel){show(false);root.current?.focus();return}
       if(panel||e.target instanceof HTMLInputElement)return;
-      if(["ArrowDown","ArrowUp","PageUp","PageDown"].includes(e.key)){e.preventDefault();move(e.key.endsWith("Down")?1:-1)}
+      if(tvPlatform()&&e.target instanceof HTMLButtonElement&&["ArrowDown","ArrowUp"].includes(key))return;
+      if(e.target===root.current&&key==="ArrowRight"){e.preventDefault();root.current?.querySelector<HTMLButtonElement>(".vs-actions button:not(:disabled)")?.focus();return}
+      if(["ArrowDown","ArrowUp","PageUp","PageDown","ChannelUp","ChannelDown"].includes(key)){
+        e.preventDefault();e.stopPropagation();move(["ArrowDown","PageDown","ChannelDown"].includes(key)?1:-1);
+      }
     }}
-    onWheel={e=>{if(panel||Math.abs(e.deltaY)<12||Date.now()<locked.current)return;locked.current=Date.now()+480;move(Math.sign(e.deltaY))}}
-    onTouchStart={e=>{touch.current=e.touches[0].clientY}}
-    onTouchEnd={e=>{const delta=touch.current-e.changedTouches[0].clientY;if(Math.abs(delta)>45)move(Math.sign(delta))}}>
+    onWheel={e=>{if(panel||Math.abs(e.deltaY)<12||Date.now()<locked.current)return;locked.current=Date.now()+450;move(Math.sign(e.deltaY))}}
+    onPointerDown={e=>{
+      if(panel||e.button!==0||!e.isPrimary||!(e.target instanceof Element)||e.target.closest("button,input,a,select,textarea,.vs-comments,.vs-head,iframe"))return;
+      gesture.current={id:e.pointerId,x:e.clientX,y:e.clientY};
+      try{e.target.setPointerCapture?.(e.pointerId)}catch{}
+    }}
+    onPointerUp={e=>{
+      const start=gesture.current;gesture.current=undefined;
+      if(!start||start.id!==e.pointerId)return;
+      const delta=start.y-e.clientY;
+      if(Math.abs(delta)>45&&Math.abs(delta)>Math.abs(start.x-e.clientX)){
+        suppressClick.current=Date.now()+350;move(Math.sign(delta));
+      }
+    }}
+    onPointerCancel={()=>{gesture.current=undefined}}
+    onClickCapture={e=>{if(e.target instanceof Element&&e.target.closest(".vs-media video")&&Date.now()<suppressClick.current){e.preventDefault();e.stopPropagation();suppressClick.current=0}}}>
     <header className="vs-head"><h1><Clapperboard/> Shorts</h1>
       <div>{tabs.map((t,i)=><button data-focusable key={t} aria-pressed={tab===i} onClick={()=>{setTab(i);setIndex(0);show(false)}}>{t}</button>)}</div>
       <button data-focusable className="vs-add" onClick={upload} aria-label="Enviar um Short"><Plus size={18}/><span>Enviar</span></button>
@@ -154,18 +213,17 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
       <button onClick={()=>{if(tab){setTab(0);setIndex(0)}else{setReady(false);setPage(0);reload(n=>n+1)}}}>{tab?"Explorar Shorts":"Tentar novamente"}</button></>}</div>:
     <div className="vs-layout">
       <div className="vs-column" key={id} style={{"--step":direction} as React.CSSProperties}>
-        <div className="vs-media" style={{backgroundImage:'url('+JSON.stringify(current.image)+')'}}>
-          {visible&&!(compact&&panel)&&<Media clip={current} next={()=>move(1)} muted={muted} sound={()=>mute(!muted)}/>}
-        </div>
-        <div className="vs-meta"><strong title={current.title}>{current.title}</strong><span>{current.author}{current.youtubeId?" · YouTube":""}</span></div>
+        <Media clip={current} next={()=>move(1)} auto={auto&&clips.length>1} muted={muted} sound={()=>mute(v=>!v)} visible={visible&&!(compact&&panel)}/>
+        <div className="vs-gesture" title="Arraste para cima ou para baixo para trocar de Short"><GripHorizontal size={18}/><span>Arraste para trocar</span></div>
       </div>
       <div className="vs-actions">
         <button data-focusable disabled={busy||!social} aria-label="Curtir" aria-pressed={!!social?.liked} onClick={()=>act("liked",!social?.liked)}><Heart fill={social?.liked?"currentColor":"none"}/>{social?.likes??"–"}</button>
         <button data-focusable aria-label="Comentários" onClick={()=>show(!panel)}><MessageCircle/>{social?.count??"–"}</button>
         <button data-focusable disabled={busy||!social} aria-label="Salvar nos favoritos" aria-pressed={!!social?.saved} onClick={()=>act("saved",!social?.saved)}><Bookmark fill={social?.saved?"currentColor":"none"}/>{social?.saved?"Salvo":"Salvar"}</button>
         <button data-focusable onClick={share} aria-label="Compartilhar"><Share2/>Compartilhar</button>
-        <button data-focusable aria-label="Anterior" onClick={()=>move(-1)}><ChevronUp/></button>
-        <button data-focusable aria-label="Próximo" onClick={()=>move(1)}><ChevronDown/></button>
+        <button data-focusable aria-label="Anterior" title="Short anterior" disabled={clips.length<2} onClick={()=>move(-1)}><ChevronUp/><span>Anterior</span></button>
+        <button data-focusable aria-label="Próximo" title="Próximo Short" disabled={clips.length<2} onClick={()=>move(1)}><ChevronDown/><span>Próximo</span></button>
+        <button data-focusable className="vs-auto" aria-label="Rolagem automática" aria-pressed={auto} title={auto?"Desativar avanço automático":"Ativar avanço automático"} onClick={()=>setAuto(v=>!v)}><Repeat/><span>{auto?"Auto ligado":"Auto desligado"}</span></button>
       </div>
       {panel&&<aside className="vs-comments" aria-label="Comentários do Velyon">
         <header><strong>Comentários · {social?.count??0}</strong><button autoFocus aria-label="Fechar comentários" onClick={()=>{show(false);root.current?.focus()}}><X/></button></header>

@@ -87,6 +87,11 @@ test("somente a conta dona vê o envio e só o Admin pode publicar ou recusar",a
   const [other]=(await call("admin")).value.list;
   await call("admin",{action:"reject",id:other._id,created:other.created,reason:"Duplicado"});
   assert.equal((await call("c")).value.list[0].status,"Recusado");
+  assert.equal((await call("admin",null,{status:"Aprovado"})).value.list.length,1);
+  assert.equal((await call("admin",null,{status:"Recusado"})).value.list[0].reason,"Duplicado");
+  assert.equal((await call("admin",null,{status:"Todos"})).value.list.length,2);
+  assert.equal((await call("admin",null,{status:"invalid"})).code,400);
+  assert.equal((await call("b",null,{status:"Todos"})).value.list.length,1);
   assert.equal(docs.get("shared_catalogs")[0].items.length,1);
   const frame="data:image/jpeg;base64,"+Buffer.from([255,216,255,224,0,0,0,0,0,0,0,0,0,0,255,217]).toString("base64");
   const missing={...draft,title:"Curta",kind:"Filme",seriesTitle:"",url:"https://example.org/curta.mp4",image:""};

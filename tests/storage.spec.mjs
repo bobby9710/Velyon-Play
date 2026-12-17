@@ -40,7 +40,7 @@ for(const relay of [false,true])test("envia vídeo para análise "+(relay?"retom
   expect(started).toBe(false);
   await page.locator(".vc-community").getByRole("checkbox").check();
   await page.getByText("Enviar para análise").click();
-  await expect(page.locator(".vc-community article")).toContainText("Pendente");
+  await expect(page.locator(".vc-community article")).toContainText("Aguardando aprovação");
   expect(submitted).toBe(true);
 });
 test("Admin visualiza várias cotas e pausa uma conta",async({page})=>{
@@ -112,4 +112,31 @@ test("Admin confirma ou cancela a remoção de uma conta sem apagar outras",asyn
   await expect(page.getByText("b@example.org")).toBeVisible();
   await expect(page.getByText("Conta removida. Os arquivos do Google Drive foram preservados.")).toBeVisible();
   expect(removals).toBe(2);
+});
+
+test("Admin ordena os Drives por arraste, botão e persiste a prioridade",async({page})=>{
+  let ids=["a","b","c"];
+  await page.route("**/api/catalog-shared",r=>r.fulfill({json:{version:1,revision:0,items:[]}}));
+  await page.route("**/api/storage",r=>{
+    if(r.request().method()==="POST"){
+      const b=r.request().postDataJSON();
+      expect(b.action).toBe("reorder");ids=b.ids;
+      return r.fulfill({json:{ok:true}});
+    }
+    return r.fulfill({json:{configured:true,accounts:ids.map(id=>({id,email:id+"@example.org",limit:15e9,used:2e9,active:true,online:true}))}});
+  });
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByText("Admin",{exact:true}).click();
+  await page.getByLabel("Chave de administração").fill("x".repeat(32));
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab",{name:"Armazenamento"}).click();
+  const cards=page.locator(".vc-drive-row");
+  await expect(cards).toHaveCount(3);
+  await cards.nth(2).locator(".vc-drag-handle").dragTo(cards.first());
+  await expect(cards.first()).toContainText("c@example.org");
+  await page.getByRole("button",{name:"Subir prioridade de b@example.org"}).click();
+  await expect(cards.nth(1)).toContainText("b@example.org");
+  await page.getByRole("button",{name:"Atualizar contas"}).click();
+  await expect(cards.first()).toContainText("c@example.org");
+  expect(ids).toEqual(["c","b","a"]);
 });

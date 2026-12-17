@@ -6,7 +6,10 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
   const clips=["abcdefghijk","12345678901"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo "+i,author:"Canal teste",image:""}));
   let saved=false,liked=false,comments=[];
-  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"text/html",body:"player"}));
+  await page.route("https://www.youtube.com/**",r=>{
+    if(r.request().url().endsWith("/iframe_api"))return r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;setTimeout(()=>this.events.onReady({target:this}),0)} destroy(){this.frame.remove()} unMute(){} setVolume(){} playVideo(){this.events.onStateChange({data:1,target:this})} pauseVideo(){this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`});
+    return r.fulfill({contentType:"text/html",body:"player"});
+  });
   await page.route("**/api/community?shorts=1**",r=>{
     const req=r.request(),u=new URL(req.url());
     if(!u.searchParams.has("clip"))return r.fulfill({json:{clips,more:false,savedIds:[],extra:[]}});
@@ -43,8 +46,21 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   await btn("Salvos").click();
   await expect(feed.getByText("Vídeo 0")).toBeVisible();
   await btn("Para você").click();
-  await feed.locator(".vs-meta").dispatchEvent("touchstart",{touches:[{clientY:510,clientX:90,identifier:1}]});
-  await feed.locator(".vs-meta").dispatchEvent("touchend",{changedTouches:[{clientY:320,clientX:90,identifier:1}]});
+  const handle=feed.locator(".vs-gesture");
+  await handle.dispatchEvent("pointerdown",{pointerId:1,isPrimary:true,button:0,clientX:90,clientY:510,pointerType:"touch"});
+  await handle.dispatchEvent("pointerup",{pointerId:1,isPrimary:true,button:0,clientX:90,clientY:320,pointerType:"touch"});
+  await expect(feed.getByText("Vídeo 1")).toBeVisible();
+  await feed.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(feed.getByText("Vídeo 0")).toBeVisible();
+  await expect(feed.locator("iframe")).toHaveAttribute("src",/controls=0/);
+  await btn("Rolagem automática").click();
+  await expect(btn("Rolagem automática")).toHaveAttribute("aria-pressed","false");
+  await expect.poll(()=>page.evaluate(()=>!!window.testPlayer)).toBe(true);
+  await page.evaluate(()=>window.testPlayer.events.onStateChange({data:0,target:window.testPlayer}));
+  await expect(feed.getByText("Vídeo 0")).toBeVisible();
+  await btn("Rolagem automática").click();
+  await page.evaluate(()=>window.testPlayer.events.onStateChange({data:0,target:window.testPlayer}));
   await expect(feed.getByText("Vídeo 1")).toBeVisible();
   await btn("Enviar um Short").click();
   await expect(page.getByRole("heading",{name:"Enviar Short"})).toBeVisible();

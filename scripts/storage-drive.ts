@@ -8,7 +8,7 @@ export class DriveError extends Error {
   status?:number;
   constructor(message:string,status?:number){super(message);this.status=status}
 }
-export type Account={_id:string;environment:string;email:string;secret:string;active:boolean;folder:string;used:number;limit:number;reserved?:number;last?:number};
+export type Account={_id:string;environment:string;email:string;secret:string;active:boolean;folder:string;used:number;limit:number;reserved?:number;last?:number;priority?:number};
 export type Managed={account:string;file:string;email?:string;folders?:string[]};
 export const accounts=(db:Db)=>db.collection<Account>("storage_accounts");
 
@@ -128,9 +128,18 @@ export async function about(token:string){
   if(!Number.isFinite(used)||!Number.isFinite(limit)||!data.user?.permissionId)throw new DriveError("Cota do Drive indisponível.");
   return {used,limit,email:data.user.emailAddress||"Google Drive",_id:environment()+":"+data.user.permissionId};
 }
+const free=(a:Account)=>a.limit-a.used-(a.reserved||0);
+const priority=(a:Account)=>Number.isSafeInteger(a.priority)&&a.priority!>=0?a.priority!:Number.MAX_SAFE_INTEGER;
+export function orderAccounts<T extends Account>(list:T[]){
+  return [...list].sort((a,b)=>priority(a)-priority(b)||free(b)-free(a)||(a.last||0)-(b.last||0)||a._id.localeCompare(b._id));
+}
 export function eligible(list:Account[],size:number){
-  const free=(a:Account)=>a.limit-a.used-(a.reserved||0);
-  return list.filter(a=>a.active&&free(a)>=size).sort((a,b)=>free(b)-free(a)||(a.last||0)-(b.last||0));
+  return orderAccounts(list.filter(a=>a.active&&free(a)>=size));
+}
+export function validateAccountOrder(ids:unknown,list:Account[]){
+  if(!Array.isArray(ids)||ids.length!==list.length||ids.some(id=>typeof id!=="string")||new Set(ids).size!==ids.length||list.some(a=>!ids.includes(a._id)))
+    throw new DriveError("A lista de contas mudou. Atualize o armazenamento e tente novamente.");
+  return ids as string[];
 }
 export async function shareApproved(db:Db,managed:Managed){
   const account=await accounts(db).findOne({_id:managed.account,environment:environment()});

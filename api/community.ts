@@ -126,7 +126,14 @@ async function serveCover(db:Db,res:any,id:string,environment:string,owner:strin
   if(!/^[\w-]{1,64}$/.test(id))return res.status(404).end();
   const row=await db.collection<Row>("community_submissions").findOne({_id:id,environment});
   if(!row||row.status!=="Aprovado"&&!admin&&(!owner||owner!==row.owner))return res.status(404).end();
-  const frame=frameData(row.coverFrame);
+  let frame=frameData(row.coverFrame);
+  // Older managed submissions may not yet have a frame. Only the owner or Admin
+  // can trigger a Drive lookup; public cover requests never use storage credentials.
+  if(!frame&&row.managed&&(admin||owner===row.owner)){
+    const data=await driveFrame(db,row.managed,environment);
+    frame=frameData(data);
+    if(frame)await db.collection<Row>("community_submissions").updateOne({_id:id,environment,created:row.created,coverFrame:{$exists:false}},{$set:{coverFrame:frame.data}});
+  }
   res.setHeader("Content-Type",frame?.mime||"image/svg+xml");
   res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Content-Security-Policy","default-src 'none'; sandbox");
@@ -157,8 +164,10 @@ export default async function handler(req:any,res:any){
     }
     const rows=db.collection<Row>("community_submissions");
     if(req.method==="GET"){
-      const filter=admin?{environment,status:"Pendente" as const}:{environment,owner:owner!};
-      const list=await rows.find(filter,{projection:{owner:0,environment:0,coverFrame:0,...(!admin?{managed:0}:{})}}).sort({created:admin?1:-1}).limit(50).toArray();
+      const status=req.query?.status??"Pendente";
+      if(admin&&!["Pendente","Aprovado","Recusado","Todos"].includes(status))throw new Invalid("Filtro inválido.");
+      const filter=admin?{environment,...(status==="Todos"?{}:{status:status as Row["status"]})}:{environment,owner:owner!};
+      const list=await rows.find(filter,{projection:{owner:0,environment:0,coverFrame:0,...(!admin?{managed:0}:{})}}).sort({created:admin&&status==="Pendente"?1:-1}).limit(50).toArray();
       return res.json({list});
     }
     const b=req.body;

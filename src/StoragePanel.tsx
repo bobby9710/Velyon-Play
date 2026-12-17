@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {HardDrive,Plus,Trash2} from "lucide-react";
+import {HardDrive,Plus,Trash2,GripVertical,ArrowUp,ArrowDown} from "lucide-react";
 import {storageRequest} from "./storageUpload";
 
 type Account={id:string;email:string;used:number;limit:number;active:boolean;online:boolean};
@@ -10,6 +10,20 @@ export default function StoragePanel({adminKey}:{adminKey:string}){
   const [status,setStatus]=useState("");
   const [busy,setBusy]=useState(false);
   const [removing,setRemoving]=useState<string>();
+  const [dragged,setDragged]=useState<string>();
+  const [over,setOver]=useState<string>();
+  async function reorder(id:string,to:number){
+    if(busy||!state)return;
+    const items=[...state.accounts],from=items.findIndex(a=>a.id===id);
+    if(from<0||to<0||to>=items.length||from===to)return;
+    items.splice(to,0,...items.splice(from,1));
+    setBusy(true);setStatus("");
+    try{
+      await storageRequest({action:"reorder",ids:items.map(a=>a.id)},adminKey);
+      setState(current=>current&&({...current,accounts:items}));
+      setStatus("Prioridade dos Drives salva.");
+    }catch(e){setStatus((e as Error).message)}finally{setBusy(false);setDragged(undefined);setOver(undefined)}
+  }
   async function update(body?:object){
     setBusy(true);setStatus("");
     try{
@@ -39,7 +53,7 @@ export default function StoragePanel({adminKey}:{adminKey:string}){
   }
   return <div className="vc-community"><section className="vc-panel">
     <h2><HardDrive/> Armazenamento</h2>
-    <p>Os arquivos vão para a pasta privada Velyon Comunidade da conta ativa com mais espaço livre. O compartilhamento por link é liberado na aprovação.</p>
+    <p>Os arquivos vão para a pasta privada Velyon Comunidade do primeiro Drive ativo e com espaço suficiente, seguindo a ordem abaixo. Arraste as contas para mudar a prioridade ou use as setas. O compartilhamento por link é liberado na aprovação.</p>
     <div className="vc-line">
       <button data-focusable disabled={busy||!state?.configured} className="primary" onClick={connect}><Plus size={16}/> Conectar Google Drive</button>
       <button data-focusable disabled={busy} className="secondary" onClick={()=>void update()}>Atualizar contas</button>
@@ -52,9 +66,18 @@ export default function StoragePanel({adminKey}:{adminKey:string}){
       <p>Salve GOOGLE_DRIVE_CLIENT_ID e GOOGLE_DRIVE_CLIENT_SECRET no servidor e reimplante o projeto.</p>
     </div>}
     {state?.configured&&!state.accounts.length&&<p>Conecte a primeira conta para liberar o envio de arquivos.</p>}
-    {state?.accounts.map(a=><article key={a.id}>
-      <div className="vc-line"><strong>{a.email}</strong>
+    {state?.accounts.map((a,i)=><article key={a.id} className={"vc-drive-row"+(dragged===a.id?" is-dragging":"")+(over===a.id&&dragged!==a.id?" is-drop-target":"")}
+      onDragOver={e=>{if(dragged&&!busy){e.preventDefault();e.dataTransfer.dropEffect="move";setOver(a.id)}}}
+      onDrop={e=>{e.preventDefault();if(dragged)void reorder(dragged,i);setDragged(undefined);setOver(undefined)}}>
+      <div className="vc-line"><div className="vc-drive-identity">
+        <span className="vc-drag-handle" draggable={!busy} title="Arraste para mudar a prioridade" aria-hidden="true"
+          onDragStart={e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",a.id);setDragged(a.id)}}
+          onDragEnd={()=>{setDragged(undefined);setOver(undefined)}}><GripVertical size={23}/></span>
+        <div><span className="vc-drive-priority">Prioridade {i+1}</span><strong>{a.email}</strong></div>
+      </div>
         <div className="vc-storage-actions">
+          <button data-focusable className="secondary vc-order" aria-label={"Subir prioridade de "+a.email} title="Subir" disabled={busy||i===0} onClick={()=>void reorder(a.id,i-1)}><ArrowUp size={17}/></button>
+          <button data-focusable className="secondary vc-order" aria-label={"Descer prioridade de "+a.email} title="Descer" disabled={busy||i===state.accounts.length-1} onClick={()=>void reorder(a.id,i+1)}><ArrowDown size={17}/></button>
           <button data-focusable className="secondary" disabled={busy} onClick={()=>void update({action:"toggle",id:a.id,active:!a.active})}>{a.active?"Pausar envios":"Ativar envios"}</button>
           <button data-focusable className="secondary vc-remove" disabled={busy} aria-expanded={removing===a.id} onClick={()=>{setRemoving(a.id);setStatus("")}}><Trash2 size={16} aria-hidden="true"/> Remover conta</button>
         </div>

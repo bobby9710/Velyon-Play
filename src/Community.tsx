@@ -3,7 +3,8 @@ import {storageRequest,transferFile,type Transfer} from "./storageUpload";
 import CommunitySources from "./CommunitySources";
 import {inspectVideo} from "./communityMedia";
 import {useEffect,useState,useRef} from "react";
-import {CloudUpload,Link2,Sparkles,ImageIcon} from "lucide-react";
+import {createPortal} from "react-dom";
+import {CloudUpload,Link2,Sparkles,ImageIcon,Clock3,CheckCircle2,XCircle,X} from "lucide-react";
 import {apiFetch} from "./apiBase";
 import {communityCategory,uploadFolders,type CommunityCategory} from "./communityCategory";
 import type {ImportDraft} from "./catalogImport";
@@ -11,8 +12,9 @@ import {normalizeLink,type Submission} from "./communitySource";
 import type {SharedCatalog} from "./sharedCatalog";
 import "./community.css";
 
-async function request(key?:string,body?:object){
-  const res=await apiFetch("/api/community",{cache:"no-store",headers:{
+type ReviewFilter=Submission["status"]|"Todos";
+async function request(key?:string,body?:object,filter:ReviewFilter="Pendente"){
+  const res=await apiFetch("/api/community"+(key&&!body&&filter!=="Pendente"?"?status="+encodeURIComponent(filter):""),{cache:"no-store",headers:{
     ...(key?{Authorization:"Bearer "+key}:{}),...(body?{"Content-Type":"application/json"}:{})
   },...(body?{method:"POST",body:JSON.stringify(body)}:{})});
   const result=await res.json().catch(()=>null);
@@ -20,6 +22,47 @@ async function request(key?:string,body?:object){
   return result;
 }
 
+const statusInfo={
+  Pendente:{label:"Aguardando aprovação",tone:"pending",Icon:Clock3},
+  Aprovado:{label:"Aprovado",tone:"approved",Icon:CheckCircle2},
+  Recusado:{label:"Recusado",tone:"rejected",Icon:XCircle}
+};
+function StatusBadge({status}:{status:Submission["status"]}){
+  const {label,tone,Icon}=statusInfo[status];
+  return <span className={"vc-badge vc-"+tone}><Icon size={14} aria-hidden="true"/>{label}</span>;
+}
+function SubmissionCover({row,adminKey}:{row:Submission;adminKey?:string}){
+  const [image,setImage]=useState("");
+  const [fallback,setFallback]=useState(false);
+  const thumbnail=useRef<HTMLDivElement>(null);
+  const [visible,setVisible]=useState(false);
+  useEffect(()=>{
+    if(!thumbnail.current||typeof IntersectionObserver==="undefined"){setVisible(true);return}
+    const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setVisible(true);observer.disconnect()}},{rootMargin:"150px"});
+    observer.observe(thumbnail.current);
+    return ()=>observer.disconnect();
+  },[]);
+  const source=row.draft.image;
+  useEffect(()=>{setFallback(false)},[source]);
+  const internal=fallback||!source||(()=>{try{const u=new URL(source);return u.pathname==="/api/community"&&u.searchParams.get("cover")===row._id}catch{return false}})();
+  useEffect(()=>{
+    setImage("");
+    if(!visible)return;
+    if(!internal){setImage(source);return}
+    const controller=new AbortController();
+    let objectUrl="";
+    void apiFetch("/api/community?cover="+encodeURIComponent(row._id),{signal:controller.signal,headers:adminKey?{Authorization:"Bearer "+adminKey}:{}}).then(async r=>{
+      if(!r.ok)throw Error();
+      const blob=await r.blob();
+      if(!blob.type.startsWith("image/")||controller.signal.aborted)return;
+      objectUrl=URL.createObjectURL(blob);setImage(objectUrl);
+    }).catch(()=>{});
+    return ()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl)};
+  },[visible,internal,source,row._id,adminKey,row.status]);
+  return <div className="vc-submission-cover" ref={thumbnail}>
+    {image?<img src={image} alt={"Capa de "+row.draft.title} loading="lazy" onError={()=>{if(!internal)setFallback(true);else setImage("")}}/>:<ImageIcon size={24} aria-label="Capa indisponível"/>}
+  </div>;
+}
 function Artwork({draft,frame,adminKey,rowId,useFrame,onError}:{draft:ImportDraft;frame?:string;adminKey?:string;rowId?:string;useFrame?:()=>void;onError?:()=>void}){
   const [preview,setPreview]=useState("");
   const [failed,setFailed]=useState(false);
@@ -123,6 +166,9 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
     return ()=>window.removeEventListener("beforeunload",warn);
   },[transferring]);
   const [rows,setRows]=useState<Submission[]>([]);
+  const [filter,setFilter]=useState<ReviewFilter>("Pendente");
+  const [toast,setToast]=useState<{text:string;kind:"approved"|"rejected"}>();
+  useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(undefined),5500);return ()=>clearTimeout(t)}},[toast]);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [url,setUrl]=useState("");
@@ -137,8 +183,8 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
     setBusy(true);setNotice("");
     try{await fn()}catch(e){setNotice((e as Error).message)}finally{setBusy(false)}
   }
-  async function load(){setRows((await request(adminKey)).list)}
-  useEffect(()=>{void run(load)},[adminKey]);
+  async function load(value:ReviewFilter=filter){setRows((await request(adminKey,undefined,value)).list)}
+  useEffect(()=>{void run(()=>load())},[adminKey,filter]);
   function reset(){
     transfer.current=undefined;setSent(0);setSpeed(0);setDraft(undefined);setFrame(undefined);autoImage.current="";select(undefined);allow(false);setReason("");
   }
@@ -182,6 +228,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   async function recover(row:Submission,current:ImportDraft,localFrame?:string){
     const result=await request(adminKey,{action:"recover",id:row._id,created:row.created,draft:{...current,image:""},frame:localFrame});
     setDraft(result.draft);
+    setRows(old=>old.map(r=>r._id===row._id?{...r,draft:result.draft}:r));
     setNotice(result.placeholder?"Não há uma capa oficial ou miniatura do vídeo disponível. Você pode extrair um quadro do arquivo original ou aprovar com uma capa provisória.":"Dados e capa atualizados. Confira a prévia e aprove.");
   }
   function openReview(row:Submission){
@@ -193,7 +240,10 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
     void run(async()=>{
       const result=await request(adminKey,{action,id:selected._id,created:selected.created,draft,frame,reason});
       if(result.catalog)onPublish?.(result.catalog);
-      reset();await load();setNotice(action==="approve"?"Aprovado e publicado no catálogo.":"Envio recusado.");
+      const text=action==="approve"?"Aprovado e publicado no catálogo.":"Envio recusado.";
+      setToast({text,kind:action==="approve"?"approved":"rejected"});
+      setRows(old=>old.filter(r=>r._id!==selected._id));
+      reset();await load();setNotice(text);
     });
   }
   return <div className="vc-community">
@@ -247,14 +297,22 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
     </section>}
     <p role="status">{busy?"Aguarde…":notice}</p>
     <section className="vc-panel">
-      <div className="vc-line"><h2>{admin?"Contribuições pendentes":"Meus envios"}</h2>
+      <div className="vc-line"><h2>{admin?"Contribuições":"Meus envios"}</h2>
         <button data-focusable className="secondary" disabled={busy} onClick={()=>void run(load)}>Atualizar</button></div>
-      {!busy&&!rows.length&&<p>{admin?"Nenhum envio aguardando revisão.":"Seus envios e o resultado da análise aparecerão aqui."}</p>}
+      {admin&&<div className="vc-review-filters" role="group" aria-label="Filtrar contribuições">
+        {(["Pendente","Aprovado","Recusado","Todos"] as const).map(value=><button key={value} type="button" data-focusable disabled={busy} aria-pressed={filter===value}
+          onClick={()=>{reset();setRows([]);setFilter(value)}}>{value==="Todos"?"Todos":statusInfo[value].label}</button>)}
+      </div>}
+      {!busy&&!rows.length&&<p>{admin?(filter==="Pendente"?"Nenhum envio aguardando revisão.":"Nenhum envio nesta situação."):"Seus envios e o resultado da análise aparecerão aqui."}</p>}
       {rows.map(row=><article key={row._id}>
-        <div className="vc-line"><div><strong>{row.draft.seriesTitle?row.draft.seriesTitle+" · ":""}{row.draft.title}</strong>
-          <p>{new Date(row.created).toLocaleDateString("pt-BR")} · {row.status}</p>{row.reason&&<p>{row.reason}</p>}</div>
-          {admin&&<button data-focusable disabled={busy} className="secondary" onClick={()=>openReview(row)}>Revisar</button>}</div>
-        {admin&&row===selected&&draft&&<fieldset disabled={busy}>
+        <div className="vc-submission">
+          <SubmissionCover row={row} adminKey={adminKey}/>
+          <div className="vc-submission-info"><strong>{row.draft.seriesTitle?row.draft.seriesTitle+" · ":""}{row.draft.title}</strong>
+            <StatusBadge status={row.status}/>
+            <p>{new Date(row.created).toLocaleDateString("pt-BR")}{row.draft.genre?" · "+row.draft.genre:""}</p>{row.reason&&<p>Motivo: {row.reason}</p>}</div>
+          {admin&&row.status==="Pendente"&&<button data-focusable disabled={busy} className="secondary" onClick={()=>openReview(row)}>Revisar</button>}
+        </div>
+        {admin&&row._id===selected?._id&&draft&&<fieldset disabled={busy}>
           <a href={draft.url} rel="noopener noreferrer" target="_blank"><Link2 size={16}/> Conferir fonte · {new URL(draft.url).hostname}</a>
           {row.managed&&<p>Arquivo privado em {row.managed.email||row.managed.account}. Abra a fonte com a conta de destino. Ao aprovar, qualquer pessoa com o link poderá assistir. A recusa mantém o arquivo privado.</p>}
           <p>O colaborador declarou ter autorização para compartilhar. Confira a fonte, os direitos e a capa antes de publicar.</p>
@@ -273,5 +331,9 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
         </fieldset>}
       </article>)}
     </section>
+    {toast&&createPortal(<div role="status" className={"vc-toast vc-toast-"+toast.kind}>
+      {toast.kind==="approved"?<CheckCircle2 size={24}/>:<XCircle size={24}/>}<div><strong>{toast.kind==="approved"?"Conteúdo aprovado":"Conteúdo recusado"}</strong><span>{toast.text}</span></div>
+      <button type="button" aria-label="Fechar notificação" onClick={()=>setToast(undefined)}><X size={18}/></button>
+    </div>,document.body)}
   </div>
 }
