@@ -559,3 +559,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .smart-tv .detail h2 { max-width: 100%; font-size: clamp(24px, 3vw, 38px); overflow-wrap: anywhere; }
 .smart-tv .detail-info { margin-top: 14px; }
 .smart-tv .episode-list { max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; }
+
+/* Account-wide Kids preferences */
+.kids-settings-stack { display:grid; gap:14px; }
+.kids-settings-stack h3 { display:flex; align-items:center; gap:9px; }
+.kids-age-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:16px 0; }
+.kids-age-grid button { display:grid; text-align:left; gap:5px; padding:16px; min-height:136px; border:1px solid #3b344a; border-radius:14px; background:#1c1925; color:#f8f4ff; cursor:pointer; }
+.kids-age-grid button[aria-pressed=true] { border-color:var(--age-color); background:#30243e; box-shadow:inset 0 0 0 1px var(--age-color); }
+.kids-age-grid button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+.kids-age-top { color:var(--age-color); display:flex; align-items:center; justify-content:space-between; }
+.kids-age-grid b { color:var(--age-color); font-size:14px; }
+.kids-age-grid small { color:#bdb4ca; line-height:1.4; }
+.kids-save-status { color:#81e5b6; }
+.avatar-original { display:grid; place-items:center; width:100%; height:100%; border-radius:inherit; font-size:clamp(24px,5vw,56px); line-height:1; }
+.avatar-character-grid .avatar-original { font-size:32px; }
+.avatar-count { color:var(--muted); font-size:12px; margin:4px 0; }
+@media(max-width:420px){.kids-age-grid button{padding:12px;min-height:126px}.kids-age-grid{gap:8px}}

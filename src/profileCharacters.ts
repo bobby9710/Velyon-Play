@@ -1,4 +1,4 @@
-export const characterCategories = ["Filmes", "Séries", "Doramas", "Desenhos", "Animes"] as const;
+export const characterCategories = ["Filmes", "Séries", "Doramas", "Desenhos", "Animes", "Animais", "Espaço", "Fantasia", "Natureza", "Esportes", "Tecnologia", "Diversão", "Música"] as const;
 export type CharacterCategory = (typeof characterCategories)[number];
 
 type Character = {
@@ -7,7 +7,9 @@ type Character = {
   title: string;
   category: CharacterCategory;
   kids?: true;
-  portrait: string;
+  portrait?: string;
+  glyph?: string;
+  palette?: string;
   position?: string;
 };
 
@@ -27,6 +29,26 @@ const characters: Character[] = [
   { id: "sailor-moon", name: "Sailor Moon", title: "Sailor Moon", category: "Animes", kids: true, portrait: "https://up.gc-img.net/post_img_web/2018/08/FUN7NIdMGg9HGSU.jpeg" },
   { id: "pikachu", name: "Pikachu", title: "Pokémon", category: "Animes", kids: true, portrait: "https://cdn.mos.cms.futurecdn.net/v2/t%3A0%2Cl%3A420%2Ccw%3A1080%2Cch%3A1080%2Cq%3A80%2Cw%3A1080/8Zjs76TVWDbfNVaWSCz3AV.jpg" },
 ];
+
+// Original Velyon badges: Unicode glyphs rendered by the device, with our own palettes.
+const originalGroups: {category:CharacterCategory; entries:[string,string][]; kids:boolean}[] = [
+  {category:"Animais",kids:true,entries:[["Panda","🐼"],["Leão","🦁"],["Raposa","🦊"],["Coelho","🐰"],["Gato","🐱"]]},
+  {category:"Espaço",kids:true,entries:[["Astronauta","🧑‍🚀"],["Foguete","🚀"],["Saturno","🪐"],["Estrela","🌟"],["Lua","🌙"]]},
+  {category:"Fantasia",kids:true,entries:[["Unicórnio","🦄"],["Dragão","🐉"],["Fada","🧚"],["Mago","🧙"],["Castelo","🏰"]]},
+  {category:"Natureza",kids:true,entries:[["Girassol","🌻"],["Cogumelo","🍄"],["Cacto","🌵"],["Borboleta","🦋"],["Oceano","🌊"]]},
+  {category:"Esportes",kids:true,entries:[["Futebol","⚽"],["Basquete","🏀"],["Skate","🛹"],["Natação","🏊"],["Ciclismo","🚴"]]},
+  {category:"Tecnologia",kids:true,entries:[["Robô","🤖"],["Controle","🎮"],["Computador","💻"],["Fone","🎧"],["Arcade","🕹️"]]},
+  {category:"Diversão",kids:true,entries:[["Sorvete","🍦"],["Pizza","🍕"],["Donut","🍩"],["Balão","🎈"],["Tigre","🐯"]]},
+  {category:"Música",kids:true,entries:[["Guitarra","🎸"],["Piano","🎹"],["Bateria","🥁"],["Microfone","🎤"],["Saxofone","🎷"]]},
+];
+const palettes = [
+  ["Aurora","#43226e,#a855f7"],["Oceano","#123968,#2b9ed5"],["Floresta","#104536,#4bbf91"],
+  ["Sol","#87441e,#ef9d54"],["Nebulosa","#462548,#ce5399"],
+];
+originalGroups.forEach((group,g)=>group.entries.forEach(([name,glyph],i)=>palettes.forEach(([variant,palette],v)=>{
+  characters.push({id:"velyon-"+g+"-"+i+"-"+v,name:name+" "+variant,title:"Velyon Originals",category:group.category,
+    kids:group.kids?true:undefined,glyph,palette});
+})));
 
 export function characterFor(id: string, kids?: boolean) {
   return characters.find(character => character.id === id && (!kids || character.kids));

@@ -1,5 +1,6 @@
+import { accountStateEnabled, flushAccountState } from "./accountState";
 import { accountAction, currentAccount } from "./account";
-import { pairProfile, readLink, syncAvailable, unlink } from "./profileSync";
+import { flushProfileSync, pairProfile, readLink, syncAvailable, unlink } from "./profileSync";
 import { exportProfile, importProfile } from "./profileTransfer";
 import { useState } from "react";
 import { activeProfile } from "./profiles";
@@ -17,6 +18,10 @@ export default function ProfileSettings() {
     setWorking(true);
     setError("");
     try {
+      if(action==="logout"){
+        if(accountStateEnabled()&&principal)await flushProfileSync();
+        await flushAccountState();
+      }
       await accountAction(action,pairing.trim());
       if (action === "logout") location.reload();
       else {
@@ -77,7 +82,8 @@ export default function ProfileSettings() {
       <button data-focusable disabled={working} onClick={() => void runAccountAction("logout")}>Sair da conta</button>
       {accountNotice && <p role="status">{accountNotice}</p>}
     </details>}
-    {syncAvailable && !(account && principal) && !activeProfile().kids && <details className="catalog-editor">
+    {account && accountStateEnabled() && <p role="status">Perfis e preferências sincronizados automaticamente com sua conta quando conectado.</p>}
+    {syncAvailable && !account && !activeProfile().kids && <details className="catalog-editor">
       <summary data-focusable>Sincronização entre dispositivos</summary>
       <p>Sincroniza favoritos, histórico e progresso do perfil ativo. Guarde o código em privado, pois ele dá acesso aos dados sincronizados.</p>
       {link ? <>

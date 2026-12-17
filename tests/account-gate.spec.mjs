@@ -140,3 +140,94 @@ test("migra o perfil local da conta sem pedir nome e avatar novamente", async ({
   await page.goto("/");
   await expect(page.getByRole("button", {name:"Usar perfil Perfil existente"})).toBeVisible();
 });
+
+test("sincroniza perfil Kids, PIN, idade, avatar e preferências entre dois dispositivos",async({browser})=>{
+  const account="d".repeat(64);
+  const kidId="12345678-1234-1234-1234-123456789abc";
+  const prefix="velyon-account:"+account+":";
+  let state={revision:1,values:{}};
+  const setup=async(ctx)=>{
+    await ctx.route("**/api/account",r=>r.fulfill({json:{available:true,account,profile:{name:"Robert",avatar:"oceano"},state}}));
+    await ctx.route("**/api/account?action=state",r=>{
+      if(r.request().method()==="GET")return r.fulfill({json:state});
+      const body=r.request().postDataJSON();
+      if(body.revision!==state.revision)return r.fulfill({status:409,json:state});
+      state={revision:state.revision+1,values:body.values};
+      return r.fulfill({json:state});
+    });
+    await ctx.route("**/api/profile-sync",r=>r.fulfill({json:{revision:1,values:{"velyon-favorites":"[]","velyon-history":"[]"}}}));
+  };
+  const a=await browser.newContext(),b=await browser.newContext();
+  try{
+    await setup(a);await setup(b);
+    await a.addInitScript(({prefix,kidId})=>{
+      if(localStorage.getItem(prefix+"account-state-baseline-v1"))return;
+      localStorage.setItem(prefix+"velyon-profiles",JSON.stringify([{id:kidId,name:"Aylla",kids:true,avatar:{characterId:"velyon-0-0-0"}}]));
+      localStorage.setItem(prefix+"velyon-kids-pin","a".repeat(32)+":"+"b".repeat(64));
+      localStorage.setItem(prefix+"kids-shorts-age:"+kidId,"2");
+      localStorage.setItem(prefix+"velyon-kids-youtube","on");
+      localStorage.setItem(prefix+"velyon-profile:"+kidId+":velyon-kids-shorts-saved",'["yt-abcdefghijk"]');
+      localStorage.setItem(prefix+"velyon-auto-advance","off");
+    },{prefix,kidId});
+    const p=await a.newPage();await p.goto("/");
+    await expect(p.getByRole("button",{name:"Usar perfil Aylla"})).toBeVisible();
+    expect(state.values["kids-shorts-age:"+kidId]).toBe("2");
+    const q=await b.newPage();await q.goto("/");
+    await expect(q.getByRole("button",{name:"Usar perfil Aylla"})).toBeVisible();
+    await q.getByRole("button",{name:"Usar perfil Robert"}).click();
+    await q.getByRole("button",{name:"Configurações",exact:true}).click();
+    await q.locator(".settings-nav").getByText("Velyon Kids").click();
+    await expect(q.getByRole("button",{name:/7–8 anos/})).toHaveAttribute("aria-pressed","true");
+    await q.getByRole("button",{name:/9–10 anos/}).click();
+    await expect(q.getByText("Faixa etária salva.")).toBeVisible();
+    expect(state.values["kids-shorts-age:"+kidId]).toBe("3");
+    await p.reload();
+    await expect(p.getByRole("button",{name:"Usar perfil Aylla"})).toBeVisible();
+    expect(await p.evaluate(key=>localStorage.getItem(key),prefix+"kids-shorts-age:"+kidId)).toBe("3");
+    expect(await q.evaluate(key=>localStorage.getItem(key),prefix+"velyon-profile:"+kidId+":velyon-kids-shorts-saved")).toBe('["yt-abcdefghijk"]');
+    expect(await q.evaluate(key=>localStorage.getItem(key),prefix+"velyon-kids-pin")).toMatch(/^[a-f0-9]{32}:[a-f0-9]{64}$/);
+  }finally{await a.close();await b.close()}
+});
+
+test("criação de Kids salva imediatamente o PIN e o perfil na conta",async({browser})=>{
+  const account="e".repeat(64), contexts=await Promise.all([browser.newContext(),browser.newContext()]);
+  let state={revision:1,values:{}};
+  try{
+    for(const context of contexts){
+      await context.route("**/api/account",r=>r.fulfill({json:{available:true,account,profile:{name:"Robert",avatar:"oceano"},state}}));
+      await context.route("**/api/account?action=state",r=>{
+        if(r.request().method()==="GET")return r.fulfill({json:state});
+        const body=r.request().postDataJSON();
+        if(body.revision!==state.revision)return r.fulfill({status:409,json:state});
+        state={revision:state.revision+1,values:body.values};
+        return r.fulfill({json:state});
+      });
+      await context.route("**/api/profile-sync",r=>r.fulfill({json:{revision:1,values:{"velyon-favorites":"[]","velyon-history":"[]"}}}));
+    }
+    const p=await contexts[0].newPage();await p.goto("/");
+    await p.getByRole("button",{name:"Usar perfil Robert"}).click();
+    await p.getByRole("button",{name:"Configurações",exact:true}).click();
+    await p.locator(".settings-nav").getByText("Velyon Kids").click();
+    await p.getByLabel("PIN para sair do Kids").fill("2468");
+    await p.getByRole("button",{name:"Criar perfil Kids"}).click();
+    await expect(p.getByText("Perfil Kids criado.")).toBeVisible();
+    expect(JSON.parse(state.values["velyon-profiles"])).toHaveLength(1);
+    expect(state.values["velyon-kids-pin"]).toMatch(/^[a-f0-9]{32}:[a-f0-9]{64}$/);
+    expect(state.values["velyon-kids-youtube"]).toBe("off");
+    const q=await contexts[1].newPage();await q.goto("/");
+    await q.getByRole("button",{name:"Gerenciar perfis"}).click();
+    await q.getByRole("button",{name:"Editar perfil Kids"}).click();
+    await q.getByRole("button",{name:"Animais",exact:true}).click();
+    await q.getByRole("button",{name:"Avatar de Panda Aurora"}).click();
+    await q.getByRole("button",{name:"Salvar perfil"}).click();
+    await expect(q.getByRole("button",{name:"Editar perfil Kids"})).toBeVisible();
+    expect(JSON.parse(state.values["velyon-profiles"])[0].avatar).toEqual({characterId:"velyon-0-0-0"});
+    await q.getByRole("button",{name:"Concluir"}).click();
+    await q.getByRole("button",{name:"Usar perfil Kids"}).click();
+    await expect(q.getByRole("heading",{name:"Velyon Kids"})).toBeVisible();
+    await q.getByRole("button",{name:"Trocar perfil Kids"}).click();
+    await q.getByLabel("PIN do responsável").fill("2468");
+    await q.getByRole("button",{name:"Confirmar saída"}).click();
+    await expect(q.getByRole("button",{name:"Usar perfil Robert"})).toBeVisible();
+  }finally{await Promise.all(contexts.map(c=>c.close()))}
+});

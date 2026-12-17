@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { authenticate, currentAccount, restoreAccount } from "./account";
 import { clearProfileChoice, restoreMainProfile } from "./profiles";
+import { flushAccountState, restoreAccountState } from "./accountState";
 import Velyon from "./Velyon";
 import "./account.css";
 
@@ -13,7 +14,7 @@ export default function AccountGate() {
   async function checkSession() {
     try {
       const result = await restoreAccount();
-      if (result.account) await restoreMainProfile(result.profile);
+      if (result.account) { await restoreMainProfile(result.profile); await restoreAccountState(result.state); }
       setStatus(result.account ? "signed-in" : result.available ? "ready" : "unavailable");
     } catch {
       setStatus("unavailable");
@@ -39,6 +40,7 @@ export default function AccountGate() {
     try {
       const result = await authenticate(registering ? "register" : "login", String(data.get("email")), String(data.get("password")));
       await restoreMainProfile(result.profile);
+      await restoreAccountState(result.state);
       clearProfileChoice();
       form.reset();
       setStatus("signed-in");
@@ -48,6 +50,15 @@ export default function AccountGate() {
       setSubmitting(false);
     }
   }
+
+  useEffect(()=>{
+    if(status!=="signed-in")return;
+    const sync=()=>{if(!document.hidden)void flushAccountState().catch(()=>{});};
+    const timer=window.setInterval(sync,15000);
+    window.addEventListener("online",sync);
+    document.addEventListener("visibilitychange",sync);
+    return ()=>{window.clearInterval(timer);window.removeEventListener("online",sync);document.removeEventListener("visibilitychange",sync);};
+  },[status]);
 
   if (status === "signed-in" && currentAccount()) return <Velyon/>;
   return <main className="account-screen">

@@ -1,3 +1,4 @@
+import { accountStateEnabled, flushAccountState } from "./accountState";
 import { currentAccount, saveAccountProfile } from "./account";
 
 import { readAvatar, readProfileIdentity, type ProfileAvatar, type ProfileIdentity } from "./profileIdentity";
@@ -95,7 +96,11 @@ export function clearProfileArrival() {
   try { sessionStorage.removeItem(accountKey(arrivalKey)); } catch {}
 }
 
-export function switchProfile(id: string) {
+export async function switchProfile(id: string) {
+  try {
+    if(accountStateEnabled()&&activeProfile().id==="default")await (await import("./profileSync")).flushProfileSync();
+    await flushAccountState();
+  } catch { /* Local data is retained for retry. */ }
   const next = profiles().find(profile => profile.id === id);
   if (!next || activeProfile().kids === true) return;
   if (next.kids === true) localStorage.setItem(accountKey(parentKey), activeProfile().id);
@@ -134,6 +139,7 @@ export async function exitKids(pin: string) {
   if (!salt || !hash || !/^\d{4,6}$/.test(pin) || await pinHash(pin, salt) !== hash) {
     throw new Error("PIN incorreto.");
   }
+  try { await flushAccountState(); } catch {}
   const parent = profiles().find(profile => profile.id === localStorage.getItem(accountKey(parentKey)) && profile.kids !== true);
   localStorage.setItem(accountKey(activeKey), parent?.id ?? base.id);
   clearProfileChoice();
@@ -141,7 +147,7 @@ export async function exitKids(pin: string) {
 }
 
 export function kidsYoutubeAllowed() {
-  try { return localStorage.getItem(accountKey(youtubeKey)) !== "off"; } catch { return true; }
+  try { return currentAccount() ? localStorage.getItem(accountKey(youtubeKey)) === "on" : localStorage.getItem(accountKey(youtubeKey)) !== "off"; } catch { return true; }
 }
 
 export function setKidsYoutubeAllowed(allowed: boolean) {
@@ -172,9 +178,10 @@ export async function editProfile(id: string, name: string, avatar: ProfileAvata
     localStorage.setItem(accountKey(rosterKey), JSON.stringify(existing.slice(1).map(entry =>
       entry.id === id ? { ...entry, name: value, avatar } : entry)));
   }
+  await flushAccountState();
 }
 
-export function createProfile(name: string, kids = false, options?: { avatar: ProfileAvatar; activate: boolean }) {
+export async function createProfile(name: string, kids = false, options?: { avatar: ProfileAvatar; activate: boolean }) {
   const existing = profiles();
   if (activeProfile().kids === true) return;
   const value = validateProfileName(name);
@@ -192,7 +199,8 @@ export function createProfile(name: string, kids = false, options?: { avatar: Pr
   const id = uuid.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
   const profile = { id, name: value, ...(kids && { kids: true }), avatar: options?.avatar };
   localStorage.setItem(accountKey(rosterKey), JSON.stringify([...existing.slice(1), profile]));
-  if (!kids && options?.activate !== false) switchProfile(id);
+  await flushAccountState();
+  if (!kids && options?.activate !== false) void switchProfile(id);
 }
 
 export function kidsAge(id:string){
@@ -201,6 +209,8 @@ export function kidsAge(id:string){
     return Number.isInteger(value)&&value>=0&&value<=3?value:0;
   }catch{return 0}
 }
-export function saveKidsAge(id:string,value:number){
+export async function saveKidsAge(id:string,value:number){
+  if(activeProfile().kids || !profiles().some(p=>p.kids&&p.id===id)||!Number.isInteger(value)||value<0||value>3)throw new Error("Faixa etária inválida.");
   localStorage.setItem(accountKey("kids-shorts-age:"+id),String(value));
+  await flushAccountState();
 }

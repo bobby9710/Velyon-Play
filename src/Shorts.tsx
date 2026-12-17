@@ -209,8 +209,16 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader}:{ki
   const [social,setSocial]=useState<Social>(),[panel,show]=useState(false),[message,setMessage]=useState("");
   const [busy,setBusy]=useState(false),[notice,tell]=useState(""),[muted,mute]=useState(false);
   const [direction,dir]=useState(1),[visible,setVisible]=useState(!document.hidden);
-  const autoKey=kids?profileKey("velyon-kids-shorts-auto"):"velyon-shorts-auto";
+  const autoKey=profileKey(kids?"velyon-kids-shorts-auto":"velyon-shorts-auto");
   const [auto,setAuto]=useState(()=>{try{return kids?localStorage.getItem(autoKey)==="1":localStorage.getItem(autoKey)!=="0"}catch{return !kids}});
+  useEffect(()=>{
+    const sync=()=>{try{
+      setAuto(kids?localStorage.getItem(autoKey)==="1":localStorage.getItem(autoKey)!=="0");
+      if(kids)setSaved(JSON.parse(localStorage.getItem(profileKey("velyon-kids-shorts-saved"))||"[]"));
+    }catch{}};
+    window.addEventListener("velyon-account-state",sync);
+    return()=>window.removeEventListener("velyon-account-state",sync);
+  },[kids,autoKey]);
   useEffect(()=>{try{localStorage.setItem(autoKey,auto?"1":"0")}catch{}},[auto,autoKey]);
   useEffect(()=>{if(kids)try{localStorage.setItem(profileKey("velyon-kids-shorts-saved"),JSON.stringify(saved))}catch{}},[kids,saved]);
   const root=useRef<HTMLElement>(null),locked=useRef(0),gesture=useRef<{id:number;x:number;y:number}|undefined>(undefined),suppressClick=useRef(0),generation=useRef(0);

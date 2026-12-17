@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { exportProfile, importProfile } from "./profileTransfer";
+import { accountStateEnabled } from "./accountState";
 import { accountPreview, currentAccount } from "./account";
 import { activeProfile, profileKey } from "./profiles";
 import { mergeSyncData, syncKey, validateSyncData, type SyncSnapshot } from "./syncData";
@@ -15,8 +16,9 @@ export function accountSyncActive() {
 export function readLink(): Link | null {
   try {
     const saved = JSON.parse(localStorage.getItem(linkKey()) || "null");
+    if (accountStateEnabled() && !accountSyncActive()) return null;
     if (accountSyncActive()) return saved?.code === "@account" ? saved :
-      {code:"@account",revision:0,values:currentValues()};
+      {code:"@account",revision:0,values:{}};
     return saved && /^[\w-]{43}$/.test(saved.code) ? saved : null;
   } catch { return null; }
 }
@@ -68,40 +70,41 @@ export async function pairProfile(secret: string, create: boolean) {
 const equal = (a: SyncSnapshot["values"], b: SyncSnapshot["values"]) =>
   Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key,value]) => b[key] === value);
 
-export function useProfileSync(suspended: boolean, enabled: boolean, refresh: () => void) {
-  useEffect(() => {
-    if (!enabled || !syncAvailable || suspended || !readLink()) return;
-    const controller = new AbortController();
-    let working = false;
-    async function sync() {
-      if (working || document.hidden) return;
-      const link = readLink();
-      if (!link) return;
-      working = true;
-      try {
-        let remote = await request("GET", link.code, undefined, controller.signal);
-        const before = currentValues();
-        // Retain actual local edits when another device writes between GET and PUT.
-        for (let attempts = 0; attempts < 2; attempts++) {
-          const values = mergeSyncData(link.values, before, remote.values);
-          if (equal(values, remote.values)) break;
-          remote = await request("PUT", link.code, {revision:remote.revision,values}, controller.signal);
-          if (!remote.conflict) break;
-        }
-        if (controller.signal.aborted || readLink()?.code !== link.code || remote.conflict) return;
-        const latest = currentValues();
-        if (!equal(before, latest)) return;
-        if (!equal(latest, remote.values)) {
-          apply(remote.values);
-          refresh();
-        }
-        remember(link.code, {revision:remote.revision, values:currentValues()});
-      } catch {
-        // Local playback remains usable when offline; the next interval retries.
-      } finally { working = false; }
-    }
-    if (accountSyncActive()) void sync();
-    const timer = window.setInterval(() => void sync(), 15000);
-    return () => { controller.abort(); window.clearInterval(timer); };
-  }, [enabled, suspended, refresh]);
+let pending:Promise<void>|undefined;
+async function syncCurrent(refresh:()=>void, signal?:AbortSignal){
+  const link=readLink();
+  if(!link)return;
+  const key=linkKey(), before=currentValues();
+  let remote=await request("GET",link.code,undefined,signal);
+  for(let attempts=0;attempts<4;attempts++){
+    const values=link.revision===0&&link.code==="@account" ?
+      {...before,...remote.values,...Object.fromEntries(["velyon-favorites","velyon-history"].map(k=>[k,JSON.stringify([...new Set([...JSON.parse(remote.values[k]||"[]"),...JSON.parse(before[k]||"[]")])])]))} :
+      mergeSyncData(link.values,before,remote.values);
+    if(equal(values,remote.values))break;
+    remote=await request("PUT",link.code,{revision:remote.revision,values},signal);
+    if(!remote.conflict)break;
+  }
+  if(signal?.aborted||linkKey()!==key||readLink()?.code!==link.code)return;
+  if(remote.conflict)throw new Error("Os dados do perfil mudaram. Tente novamente.");
+  const latest=currentValues();
+  const merged=mergeSyncData(before,latest,remote.values);
+  if(!equal(latest,merged)){apply(merged);refresh()}
+  // Baseline is the acknowledged server state, not unconfirmed local edits.
+  remember(link.code,remote);
+}
+export async function flushProfileSync(refresh:()=>void=()=>{},signal?:AbortSignal){
+  while(pending){try{await pending}catch{}}
+  const job=syncCurrent(refresh,signal);
+  pending=job;
+  try{await job}finally{if(pending===job)pending=undefined}
+}
+export function useProfileSync(suspended:boolean,enabled:boolean,refresh:()=>void){
+  useEffect(()=>{
+    if(!enabled||!syncAvailable||suspended||!readLink())return;
+    const controller=new AbortController();
+    const sync=()=>{if(!document.hidden&&!pending)void flushProfileSync(refresh,controller.signal).catch(()=>{})};
+    if(accountSyncActive())sync();
+    const timer=window.setInterval(sync,15000);
+    return()=>{controller.abort();window.clearInterval(timer)};
+  },[enabled,suspended,refresh]);
 }

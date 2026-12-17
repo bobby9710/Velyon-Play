@@ -222,7 +222,7 @@ test("Kids retira vídeo bloqueado durante a sessão",async({page})=>{
   expect(calls).toBeGreaterThanOrEqual(2);
 });
 
-test("Responsável configura a faixa de Shorts Kids por perfil neste dispositivo",async({page})=>{
+test("Responsável configura a faixa de Shorts Kids com cartões",async({page})=>{
   const id="12345678-1234-1234-1234-123456789abc";
   await page.addInitScript(id=>{
     localStorage.setItem("velyon-profiles",JSON.stringify([{id,name:"Kids",kids:true}]));
@@ -232,10 +232,10 @@ test("Responsável configura a faixa de Shorts Kids por perfil neste dispositivo
     await page.goto("/");
     await page.locator("#app-sidebar").getByText("Configurações",{exact:true}).click();
     await page.locator(".settings-nav").getByText("Velyon Kids").click();
-    return page.getByLabel("Faixa etária do Shorts Kids neste dispositivo");
+    return page.getByRole("group",{name:"Faixa etária do Shorts Kids"});
   };
   const picker=await settings();
-  await expect(picker).toHaveValue("0");
-  await picker.selectOption("3");
-  await expect(await settings()).toHaveValue("3");
+  await expect(picker.getByRole("button",{name:/3–4 anos/})).toHaveAttribute("aria-pressed","true");
+  await picker.getByRole("button",{name:/9–10 anos/}).click();
+  await expect((await settings()).getByRole("button",{name:/9–10 anos/})).toHaveAttribute("aria-pressed","true");
 });

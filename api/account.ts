@@ -2,6 +2,7 @@ import {createHash, randomBytes} from "node:crypto";
 import {MongoClient, MongoServerError} from "mongodb";
 import {accountEnabled, cookieName, isAccountOrigin, readAccount, secureCookie, signSession} from "../scripts/account-session.ts";
 import {readProfileIdentity, type ProfileIdentity} from "../src/profileIdentity.ts";
+import {validateAccountValues, type AccountState} from "../src/accountStateData.ts";
 import {validateSyncData, type SyncSnapshot} from "../src/syncData.ts";
 
 import {normalizeEmail, passwordHash, verifyPassword} from "../scripts/account-password.mjs";
@@ -13,6 +14,18 @@ type Credentials = {_id: string; accountId: string; salt: string; hash: string; 
 let client: MongoClient | undefined;
 let attemptsIndex: Promise<string> | undefined;
 const accountDatabase = (uri: string) => (client ??= new MongoClient(uri, {serverSelectionTimeoutMS:5000,maxPoolSize:3})).db("velyon_play");
+
+async function loadAccountState(uri:string,account:string) {
+  const states=accountDatabase(uri).collection<AccountState & {_id:string}>("account_profile_state_v1");
+  let stored=await states.findOne({_id:account});
+  if(!stored){
+    try{await states.updateOne({_id:account},{$setOnInsert:{revision:1,values:{}}},{upsert:true});}
+    catch(error){if(!(error instanceof MongoServerError&&error.code===11000))throw error;}
+    stored=await states.findOne({_id:account});
+  }
+  if(!stored)throw new Error("Estado indisponível.");
+  return {revision:stored.revision,values:stored.values};
+}
 
 export default async function handler(req: any, res: any) {
   res.setHeader("Cache-Control","no-store");
@@ -28,7 +41,7 @@ export default async function handler(req: any, res: any) {
     try {
       const user = await accountDatabase(uri!).collection<Credentials>("preview_accounts")
         .findOne({accountId:account}, {projection:{profile:1}});
-      return res.json({available, account:user ? account : null, profile:readProfileIdentity(user?.profile)});
+      return res.json({available, account:user ? account : null, profile:readProfileIdentity(user?.profile), ...(user&&{state:await loadAccountState(uri!,account)})});
     } catch {
       return res.status(503).json({error:"Não foi possível carregar a conta agora."});
     }
@@ -39,6 +52,24 @@ export default async function handler(req: any, res: any) {
     return res.status(204).end();
   }
   if (!available) return res.status(503).json({error:"Login indisponível nesta prévia."});
+  if(action==="state" && ["GET","POST"].includes(req.method)){
+    if(!account)return res.status(401).json({error:"Entre na sua conta."});
+    try{
+      const db=accountDatabase(uri!);
+      if(!await db.collection<Credentials>("preview_accounts").findOne({accountId:account},{projection:{_id:1}}))return res.status(401).end();
+      if(req.method==="GET")return res.json(await loadAccountState(uri!,account));
+      let values,revision;
+      try{
+        values=validateAccountValues(req.body?.values);
+        revision=req.body?.revision;
+        if(!Number.isSafeInteger(revision)||revision<1)throw new Error();
+      }catch{return res.status(400).json({error:"Dados da conta inválidos."});}
+      const states=db.collection<AccountState & {_id:string}>("account_profile_state_v1");
+      const updated=await states.updateOne({_id:account,revision},{$set:{values},$inc:{revision:1}});
+      if(updated.matchedCount)return res.json({revision:revision+1,values});
+      return res.status(409).json(await loadAccountState(uri!,account));
+    }catch{return res.status(503).json({error:"Não foi possível sincronizar a conta."});}
+  }
   if (action === "profile" && req.method === "POST") {
     if (!account) return res.status(401).json({error:"Entre na sua conta para salvar o perfil."});
     const profile = readProfileIdentity(req.body?.profile);

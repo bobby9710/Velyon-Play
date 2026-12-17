@@ -170,7 +170,7 @@ function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; preloa
   return samsungAvailable() ? <SamsungPlayer {...props}/> : <Player {...props}/>;
 }
 export default function App({ onProfiles }: { onProfiles: () => void }){
-const [profile] = useState(activeProfile);
+const [profile,setProfile] = useState(activeProfile);
 const kids = profile.kids === true;
 useEffect(() => {
   const sync = () => { if (activeProfile().id !== profile.id) location.reload(); };
@@ -220,6 +220,7 @@ function applyRevision(items: Item[] | null) {
   setDraftPreview(null);
 }
 const [kidsApprovals, setKidsApprovals] = useState(readKidsApprovals);
+const [kidsYoutube,setKidsYoutube]=useState(kidsYoutubeAllowed);
  const [playbackQueue, setPlaybackQueue] = useState<Item[] | null>(null);
  const playbackQueueRef = useRef<Item[] | null>(null);
 const [approvalError, setApprovalError] = useState("");
@@ -239,9 +240,9 @@ const baseItems=useMemo(()=>mergeCatalogs([liveCatalog,visibleCatalog,...iptvLis
 const driveItems = useMemo(() => applyDriveEdits(drive.items, sharedCatalog?.driveEdits), [drive.items, sharedCatalog]);
 const items = useMemo(() => {
   const shared = (sharedCatalog?.items ?? []).filter(i=>i.genre!=="Shorts");
-  return kids ? kidsItems([...baseItems, ...driveItems], shared, new Set(kidsApprovals), kidsYoutubeAllowed())
+  return kids ? kidsItems([...baseItems, ...driveItems], shared, new Set(kidsApprovals), kidsYoutube)
     : [...baseItems, ...shared, ...driveItems];
-}, [baseItems, sharedCatalog, driveItems, kids, kidsApprovals]);
+}, [baseItems, sharedCatalog, driveItems, kids, kidsApprovals,kidsYoutube]);
 function canOpen(item: Item) {
   return !kids || items.some(entry => kidsMediaKey(entry) === kidsMediaKey(item));
 }
@@ -411,6 +412,20 @@ const refreshSyncedProfile = useCallback(() => {
   refreshProgress(value => value + 1);
 }, []);
 useProfileSync(!!playing, !kids, refreshSyncedProfile);
+useEffect(()=>{
+  const refresh=()=>{
+    const updated=activeProfile();
+    if(updated.id!==profile.id){location.reload();return;}
+    setProfile(updated);
+    refreshSyncedProfile();
+    setKidsYoutube(kidsYoutubeAllowed());
+    setKidsProfile(kids?undefined:profiles().find(p=>p.kids===true));
+    setSpotlightSettings(readSpotlightSettings());
+    if(!kids)setAutoAdvance(localStorage.getItem(profileKey("velyon-auto-advance"))!=="off");
+  };
+  window.addEventListener("velyon-account-state",refresh);
+  return()=>window.removeEventListener("velyon-account-state",refresh);
+},[kids,profile.id,refreshSyncedProfile]);
 async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
 if (radioMounted) flushSync(() => setRadioMounted(false));
 floating.current?.close();

@@ -31,6 +31,8 @@ export default function ProfileChooser({ setup, onSetupComplete, onResume, onSel
   const currentProfile = activeProfile().id;
   const canAdd = entries.filter(profile => profile.kids !== true).length < 8;
 
+  useEffect(()=>{const reload=()=>setEntries(profiles());window.addEventListener("velyon-account-state",reload);return()=>window.removeEventListener("velyon-account-state",reload)},[]);
+
   function startEditor(profile: Profile | "new") {
     setError("");
     setName(profile === "new" ? "" : profile.name);
@@ -83,7 +85,7 @@ export default function ProfileChooser({ setup, onSetupComplete, onResume, onSel
         setError("");
         setSaving(true);
         try {
-          if (editing === "new") createProfile(name, false, { avatar, activate: false });
+          if (editing === "new") await createProfile(name, false, { avatar, activate: false });
           else await editProfile(editing.id, name, avatar);
           setEntries(profiles());
           setEditing(undefined);

@@ -12,7 +12,7 @@ export async function restoreAccount() {
   if (typeof status.available !== "boolean") throw new Error("Conta indisponível nesta prévia.");
   account = status.available && typeof status.account === "string" && /^[a-f0-9]{64}$/.test(status.account)
     ? status.account : null;
-  return {available: status.available, account, profile: readProfileIdentity(status.profile)};
+  return {available: status.available, account, profile: readProfileIdentity(status.profile), state: status.state};
 }
 
 async function postAccount(action: string, details?: object) {

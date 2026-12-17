@@ -4,7 +4,7 @@ import { characterCategories, characterFor, findCharacters, type CharacterCatego
 import ProfileAvatar from "./ProfileAvatar";
 import { avatarOptions, type Profile, type ProfileAvatar as Avatar } from "./profiles";
 
-const pageSize = 8;
+const pageSize = 16;
 const allCategories = ["Todos", ...characterCategories, "Ícones"] as const;
 
 export default function ProfileAvatarPicker({ name, kids, avatar, onChange }: {
@@ -37,6 +37,7 @@ export default function ProfileAvatarPicker({ name, kids, avatar, onChange }: {
     )}</div> : <>
       <input className="avatar-search" aria-label="Buscar por personagem ou obra" placeholder="Buscar por personagem ou obra" data-focusable
         value={query} onChange={event => { setQuery(event.target.value); setLimit(pageSize); }}/>
+      <p className="avatar-count">{choices.length} avatares</p>
       {choices.length ? <div className="avatar-character-grid">{choices.slice(0, limit).map(character => {
         const selected = selectedCharacter?.id === character.id;
         return <button key={character.id} data-focusable type="button" aria-label={"Avatar de " + character.name}
