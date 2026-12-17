@@ -55,27 +55,55 @@ export async function queryKidsYoutube(key:string,path:string,params:Record<stri
 export async function fetchKidsShorts(key:string,request=fetch,sources:readonly Source[]=kidsChannels,manual:readonly KidsVideoRule[]=[]):Promise<KidsClip[]>{
   const allowed=new Set(sources.map(c=>c.id));
   const channels=allowed.size?await queryKidsYoutube(key,"channels",{part:"contentDetails",id:[...allowed].join(","),maxResults:"50"},request):{items:[]};
-  const lists=(channels.items||[]).filter((c:any)=>allowed.has(c.id)&&typeof c.contentDetails?.relatedPlaylists?.uploads==="string").map((c:any)=>c.contentDetails.relatedPlaylists.uploads as string);
-  const results=await Promise.allSettled(lists.map((id:string)=>queryKidsYoutube(key,"playlistItems",{part:"contentDetails",playlistId:id,maxResults:"50"},request)));
+  // UUSH is a best-effort Shorts playlist. Keep uploads as a fallback for
+  // channels where it is unavailable, incomplete or entirely filtered out.
+  const lists:{channelId:string;id:string;shorts:boolean}[]=[];
+  for(const c of channels.items||[]){
+    if(!allowed.has(c.id))continue;
+    lists.push({channelId:c.id,id:"UUSH"+c.id.slice(2),shorts:true});
+    const uploads=c.contentDetails?.relatedPlaylists?.uploads;
+    if(typeof uploads==="string")lists.push({channelId:c.id,id:uploads,shorts:false});
+  }
+  const results=await Promise.allSettled(lists.map(({id})=>queryKidsYoutube(key,"playlistItems",{part:"contentDetails",playlistId:id,maxResults:"50"},request)));
   const manualMap=new Map(manual.filter(v=>v.manual&&v.category).map(v=>[v.id,v.category!]));
-  const ids=[...new Set<string>([...manualMap.keys(),...results.flatMap(result=>result.status==="fulfilled"?(result.value.items||[]).map((v:any)=>v.contentDetails?.videoId).filter((id:unknown)=>typeof id==="string"&&videoPattern.test(id)):[])])];
+  const idsSet=new Set(manualMap.keys()),shorts=new Set<string>();
+  results.forEach((result,i)=>{
+    if(result.status!=="fulfilled")return;
+    for(const item of result.value.items||[]){
+      const id=item.contentDetails?.videoId;
+      if(typeof id!=="string"||!videoPattern.test(id))continue;
+      idsSet.add(id);
+      if(lists[i].shorts)shorts.add(lists[i].channelId+":"+id);
+    }
+  });
+  const ids=[...idsSet];
   const requests=[];
   for(let i=0;i<ids.length;i+=50)requests.push(queryKidsYoutube(key,"videos",{part:"snippet,contentDetails,status",id:ids.slice(i,i+50).join(",")},request));
   const videos=await Promise.allSettled(requests);
   // Do not replace a valid cache with a transient total failure.
   if(results.length&&results.every(r=>r.status==="rejected")&&!manualMap.size||videos.length&&videos.every(r=>r.status==="rejected"))throw Error("Catálogo infantil indisponível.");
   const groups=new Map<string,KidsClip[]>(),explicit:KidsClip[]=[];
+  const priority=new Map<string,number>();
   for(const result of videos)if(result.status==="fulfilled")for(const video of result.value.items||[]){
     const category=manualMap.get(video.id);
     const clip=kidsClip(video,sources,category);
     if(!clip)continue;
     if(category){if(!explicit.some(v=>v.id===clip.id))explicit.push(clip);continue}
     const group=groups.get(clip.channelId)||[];
-    if(!group.some(v=>v.id===clip.id)&&group.length<24){group.push(clip);groups.set(clip.channelId,group)}
+    if(group.some(v=>v.id===clip.id))continue;
+    const tagged=/#(?:shorts|youtubeshorts)\b/i.test(clip.title+" "+(video.snippet?.description||""))||
+      video.snippet?.tags?.some((tag:string)=>/^#?(shorts|youtubeshorts)$/i.test(tag));
+    priority.set(clip.id,shorts.has(clip.channelId+":"+clip.youtubeId)?0:tagged?1:2);
+    group.push(clip);groups.set(clip.channelId,group);
   }
-  const ordered=sources.map(c=>groups.get(c.id)||[]);
+  const rank=(clip:KidsClip)=>priority.get(clip.id)??2;
+  // Rank before truncation, then alternate channels within each tier.
+  const ordered=sources.map(c=>(groups.get(c.id)||[]).sort((a,b)=>rank(a)-rank(b)).slice(0,24));
   const clips:KidsClip[]=[...explicit];
-  for(let i=0;i<24;i++)for(const group of ordered)if(group[i])clips.push(group[i]);
+  for(const tier of [0,1,2]){
+    const batches=ordered.map(group=>group.filter(c=>rank(c)===tier));
+    for(let i=0;i<24;i++)for(const group of batches)if(group[i])clips.push(group[i]);
+  }
   return clips;
 }
 export function defaultKidsPolicy(env:string):KidsPolicy{
@@ -95,7 +123,7 @@ export function policyFingerprint(policy:KidsPolicy){
   // Blocks are applied to every response even while this candidate cache is warm.
   const sources=policy.channels.filter(c=>c.state!=="removed"&&!c.restrictionOnly).map(({id,category,strict})=>({id,category,strict}));
   const manual=policy.videos.filter(v=>v.manual&&v.state!=="removed").map(({id,category})=>({id,category}));
-  return createHash("sha256").update(JSON.stringify([sources,manual])).digest("hex");
+  return createHash("sha256").update(JSON.stringify(["shorts-first-v1",sources,manual])).digest("hex");
 }
 const inflight=new Map<string,Promise<KidsClip[]>>();
 export async function kidsCandidates(db:Db,env:string,policy:KidsPolicy,request=fetch,force=false){

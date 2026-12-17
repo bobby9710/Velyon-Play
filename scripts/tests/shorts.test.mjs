@@ -123,3 +123,32 @@ test("Shorts tenta captions e cc separadamente com SDK parcial, eventos recursiv
   const next=shortsCaptionsOff(()=>time);next(player);
   assert.equal(changes,2);
 });
+
+test("Kids prioriza Shorts antes do limite, alterna canais e mantém fallback de uploads",async()=>{
+  const {fetchKidsShorts,kidsChannels}=await import("../kids-shorts.ts");
+  const sources=[kidsChannels[1],kidsChannels[2]], [a,b]=sources.map(s=>s.id);
+  const make=(channelId,n,title="Aprender as cores")=>({id:String(n).padStart(11,"0"),snippet:{channelId,title,liveBroadcastContent:"none"},contentDetails:{duration:"PT45S"},status:{madeForKids:true,embeddable:true,privacyStatus:"public",uploadStatus:"processed"}});
+  const normal=Array.from({length:25},(_,i)=>make(a,i));
+  const short=make(a,30),second=make(a,31),another=make(b,32),tagged=make(b,33,"Aprender #Shorts"),bad=make(a,34);
+  bad.status.madeForKids=false;
+  const all=[...normal,tagged,short,second,another,bad];
+  const fetchFeed=(fail)=>fetchKidsShorts("fixture",async input=>{
+    const url=new URL(input),p=url.searchParams;
+    if(url.pathname.endsWith("/channels"))return Response.json({items:[a,b].map(id=>({id,contentDetails:{relatedPlaylists:{uploads:id}}}))});
+    if(url.pathname.endsWith("/playlistItems")){
+      const list=p.get("playlistId");
+      if(fail&&list.startsWith("UUSH"))return new Response("",{status:404});
+      const rows=list==="UUSH"+a.slice(2)?[short,second,bad]:list==="UUSH"+b.slice(2)?[another]:list===a?[...normal,short]:[tagged];
+      return Response.json({items:rows.map(v=>({contentDetails:{videoId:v.id}}))});
+    }
+    return Response.json({items:all.filter(v=>p.get("id").split(",").includes(v.id))});
+  },sources);
+  const result=await fetchFeed(false);
+  assert.deepEqual(result.slice(0,4).map(v=>v.youtubeId),[short.id,another.id,second.id,tagged.id]);
+  assert.equal(result.filter(v=>v.channelId===a).length,24);
+  assert.equal(new Set(result.map(v=>v.id)).size,result.length);
+  assert.ok(!result.some(v=>v.youtubeId===bad.id));
+  const fallback=await fetchFeed(true);
+  assert.equal(fallback[0].youtubeId,tagged.id);
+  assert.ok(fallback.some(v=>v.youtubeId===normal[0].id));
+});
