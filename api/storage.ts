@@ -139,7 +139,7 @@ export default async function handler(req:any,res:any){
   const ready=configured();
   if(!returning&&!admin&&!owner)return res.status(401).json({error:"Entre na sua conta."});
   if(!returning&&req.method==="GET"&&admin&&!ready)return res.json({configured:false,redirect:redirect(),accounts:[]});
-  if(!returning&&req.method==="GET"&&!admin&&!ready)return res.json({enabled:false});
+  if(!returning&&req.method==="GET"&&!admin&&!ready)return res.json({enabled:false,reason:"configuration"});
   if(!ready||!process.env.VELYON_MONGODB_URI)return res.status(503).json({error:"O administrador ainda precisa configurar o armazenamento."});
   try{
     client??=new MongoClient(process.env.VELYON_MONGODB_URI.trim(),{maxPoolSize:4,serverSelectionTimeoutMS:5000,ignoreUndefined:true});
@@ -147,7 +147,10 @@ export default async function handler(req:any,res:any){
     if(returning)return await callback(db,req,res);
     const environmentId=environment();
     if(req.method==="GET"){
-      if(!admin)return res.json({enabled:!!await accounts(db).findOne({environment:environmentId,active:true})});
+      if(!admin){
+        const enabled=!!await accounts(db).findOne({environment:environmentId,active:true});
+        return res.json(enabled?{enabled}:{enabled,reason:"no-account"});
+      }
       const list=await accounts(db).find({environment:environmentId}).toArray();
       const summaries=await Promise.all(list.map(async a=>{
         const current=await refresh(db,a).catch(()=>null);

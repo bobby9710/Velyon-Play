@@ -40,15 +40,23 @@ function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>vo
 export default function Community({adminKey,onPublish}:{adminKey?:string;onPublish?:(c:SharedCatalog)=>void}){
   const admin=adminKey!==undefined;
   const [uploadMode,setUploadMode]=useState(false);
-  const [available,setAvailable]=useState(false);
+  const [storage,setStorage]=useState<"loading"|"ready"|"configuration"|"no-account"|"error">("loading");
+  const available=storage==="ready";
+  async function checkStorage(){
+    setStorage("loading");
+    try{
+      const r=await storageRequest();
+      setStorage(r.enabled?"ready":r.reason==="configuration"?"configuration":"no-account");
+    }catch{setStorage("error")}
+  }
   const [file,setFile]=useState<File>();
   const [sent,setSent]=useState(0);
   const [speed,setSpeed]=useState(0);
   const [transferring,setTransferring]=useState(false);
   const transfer=useRef<Transfer|undefined>(undefined);
   useEffect(()=>{
-    if(!admin)void storageRequest().then(r=>setAvailable(!!r.enabled)).catch(()=>setAvailable(false));
-  },[admin]);
+    if(!admin&&uploadMode)void checkStorage();
+  },[admin,uploadMode]);
   useEffect(()=>{
     if(!transferring)return;
     const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};
@@ -121,8 +129,14 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
         <button type="button" data-focusable disabled={busy} aria-pressed={uploadMode} onClick={()=>{if(!uploadMode){reset();setUrl("");setHint("");setUploadMode(true);setNotice("")}}}><CloudUpload size={17}/> Enviar arquivo</button>
       </div>
       {!uploadMode&&<CommunitySources url={url}/>}
-      {uploadMode&&!available&&<p>Envio de arquivos indisponível. O administrador pode ativar uma conta em Admin → Armazenamento. Você ainda pode compartilhar um link.</p>}
-      <form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
+      {uploadMode&&!available&&<div className="vc-storage-status" role="status">
+        <p>{storage==="loading"?"Consultando armazenamento…":storage==="configuration"?
+          "O Google Drive ainda não está configurado. O administrador deve configurar as credenciais OAuth na Vercel e conectar uma conta em Admin → Armazenamento.":storage==="no-account"?
+          "Nenhuma conta Google Drive ativa. Acesse Admin → Armazenamento, conecte uma conta e autorize o Google Drive.":
+          "Não foi possível consultar o armazenamento. Verifique sua conexão e tente novamente."}</p>
+        <button type="button" data-focusable className="secondary" disabled={storage==="loading"} onClick={()=>void checkStorage()}>Verificar armazenamento</button>
+      </div>}
+      {(!uploadMode||available)&&<form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
         <fieldset disabled={busy||(uploadMode&&!available)}>
           {uploadMode?<div>
             <p>Vídeos MP4 ou WebM de até 5 GiB. O arquivo vai para um Drive da comunidade e só será compartilhado após aprovação.</p>
@@ -149,7 +163,7 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
             </div>}
           </>}
         </fieldset>
-      </form>
+      </form>}
     </section>}
     <p role="status">{busy?"Aguarde…":notice}</p>
     <section className="vc-panel">

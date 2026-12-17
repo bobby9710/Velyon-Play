@@ -58,3 +58,20 @@ test("Admin visualiza várias cotas e pausa uma conta",async({page})=>{
   await page.getByText("Pausar envios").first().click();
   await expect(page.getByText("Ativar envios")).toHaveCount(1);
 });
+
+test("explica a indisponibilidade e habilita o seletor depois de conectar o Drive",async({page})=>{
+  let state={enabled:false,reason:"configuration"};
+  await page.route("**/api/storage",r=>r.fulfill({json:state}));
+  await page.route("**/api/community",r=>r.fulfill({json:{list:[]}}));
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByText("Comunidade").click();
+  await page.getByText("Enviar arquivo",{exact:true}).click();
+  await expect(page.getByText(/credenciais OAuth na Vercel/)).toBeVisible();
+  await expect(page.getByLabel("Escolher vídeo")).toHaveCount(0);
+  state={enabled:false,reason:"no-account"};
+  await page.getByText("Verificar armazenamento").click();
+  await expect(page.getByText(/Nenhuma conta Google Drive ativa/)).toBeVisible();
+  state={enabled:true};
+  await page.getByText("Verificar armazenamento").click();
+  await expect(page.getByLabel("Escolher vídeo")).toBeEnabled();
+});
