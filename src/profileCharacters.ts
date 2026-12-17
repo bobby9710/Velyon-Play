@@ -1,4 +1,6 @@
-export const characterCategories = ["Filmes", "Séries", "Doramas", "Desenhos", "Animes", "Animais", "Espaço", "Fantasia", "Natureza", "Esportes", "Tecnologia", "Diversão", "Música"] as const;
+import portraits from "./profilePortraits.json" with { type: "json" };
+
+export const characterCategories = ["Filmes", "Séries", "Doramas", "Desenhos", "Animes"] as const;
 export type CharacterCategory = (typeof characterCategories)[number];
 
 type Character = {
@@ -8,12 +10,13 @@ type Character = {
   category: CharacterCategory;
   kids?: true;
   portrait?: string;
-  glyph?: string;
-  palette?: string;
+  source?: string;
+  keywords?: string;
+  legacy?: true;
   position?: string;
 };
 
-const characters: Character[] = [
+const legacyCharacters: Character[] = [
   { id: "hermione", name: "Hermione Granger", title: "Harry Potter", category: "Filmes", portrait: "https://media.harrypotterfanzone.com/hermione-granger-order-of-the-phoenix-portrait-7.jpg", position: "50% 27%" },
   { id: "jack-sparrow", name: "Jack Sparrow", title: "Piratas do Caribe", category: "Filmes", portrait: "https://images8.alphacoders.com/677/677866.jpg" },
   { id: "shrek", name: "Shrek", title: "Shrek", category: "Filmes", kids: true, portrait: "https://ygo-assets-entities-us.yougov.net/270f9141-aaca-11ec-b457-5716c866170a.jpg?zch=1000&zcl=0&zct=343&zcw=1000" },
@@ -30,35 +33,60 @@ const characters: Character[] = [
   { id: "pikachu", name: "Pikachu", title: "Pokémon", category: "Animes", kids: true, portrait: "https://cdn.mos.cms.futurecdn.net/v2/t%3A0%2Cl%3A420%2Ccw%3A1080%2Cch%3A1080%2Cq%3A80%2Cw%3A1080/8Zjs76TVWDbfNVaWSCz3AV.jpg" },
 ];
 
-// Original Velyon badges: Unicode glyphs rendered by the device, with our own palettes.
-const originalGroups: {category:CharacterCategory; entries:[string,string][]; kids:boolean}[] = [
-  {category:"Animais",kids:true,entries:[["Panda","🐼"],["Leão","🦁"],["Raposa","🦊"],["Coelho","🐰"],["Gato","🐱"]]},
-  {category:"Espaço",kids:true,entries:[["Astronauta","🧑‍🚀"],["Foguete","🚀"],["Saturno","🪐"],["Estrela","🌟"],["Lua","🌙"]]},
-  {category:"Fantasia",kids:true,entries:[["Unicórnio","🦄"],["Dragão","🐉"],["Fada","🧚"],["Mago","🧙"],["Castelo","🏰"]]},
-  {category:"Natureza",kids:true,entries:[["Girassol","🌻"],["Cogumelo","🍄"],["Cacto","🌵"],["Borboleta","🦋"],["Oceano","🌊"]]},
-  {category:"Esportes",kids:true,entries:[["Futebol","⚽"],["Basquete","🏀"],["Skate","🛹"],["Natação","🏊"],["Ciclismo","🚴"]]},
-  {category:"Tecnologia",kids:true,entries:[["Robô","🤖"],["Controle","🎮"],["Computador","💻"],["Fone","🎧"],["Arcade","🕹️"]]},
-  {category:"Diversão",kids:true,entries:[["Sorvete","🍦"],["Pizza","🍕"],["Donut","🍩"],["Balão","🎈"],["Tigre","🐯"]]},
-  {category:"Música",kids:true,entries:[["Guitarra","🎸"],["Piano","🎹"],["Bateria","🥁"],["Microfone","🎤"],["Saxofone","🎷"]]},
-];
-const palettes = [
-  ["Aurora","#43226e,#a855f7"],["Oceano","#123968,#2b9ed5"],["Floresta","#104536,#4bbf91"],
-  ["Sol","#87441e,#ef9d54"],["Nebulosa","#462548,#ce5399"],
-];
-originalGroups.forEach((group,g)=>group.entries.forEach(([name,glyph],i)=>palettes.forEach(([variant,palette],v)=>{
-  characters.push({id:"velyon-"+g+"-"+i+"-"+v,name:name+" "+variant,title:"Velyon Originals",category:group.category,
-    kids:group.kids?true:undefined,glyph,palette});
-})));
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+const identity = (name:string) => normalize(name).replace(/[^a-z0-9]/g,"");
 
-export function characterFor(id: string, kids?: boolean) {
-  return characters.find(character => character.id === id && (!kids || character.kids));
+// Use the provider's stable character identifiers, but retain the IDs of pre-existing
+// portraits when an equivalent character is found. Never use actor photos as a fallback.
+const characters:Character[]=legacyCharacters.map(c=>({...c}));
+const names=new Set(characters.map(c=>identity(c.name)));
+const aliases:Record<string,string>={janeelevenhopper:"eleven",janehopper:"eleven",elevenjanehopper:"eleven",wednesdayaddams:"wandinha",yoonseri:"yoon-se-ri",hongdusik:"hong-du-sik"};
+const providerCharacters=portraits as Character[];
+const localized:Record<string,Record<string,string>>={
+  "Bluey":{"Dad":"Bandit Heeler (Papai)","Mum":"Chilli Heeler (Mamãe)"},
+  "Bob Esponja":{"SpongeBob SquarePants":"Bob Esponja","Squidward Tentacles":"Lula Molusco","Patrick Star":"Patrick Estrela","Mr. Eugene H. Krabs":"Seu Siriguejo","Sandy Cheeks":"Sandy Bochechas","Mrs. Puff":"Sra. Puff","Mermaid Man":"Homem Sereia","Barnacle Boy":"Mexilhãozinho"},
+  "Peppa Pig":{"Mummy Pig":"Mamãe Pig","Daddy Pig":"Papai Pig","Grandpa Pig":"Vovô Pig","Granny Pig":"Vovó Pig"},
+  "Pokémon":{"Satoshi":"Ash Ketchum","Kasumi":"Misty","Takeshi":"Brock","Musashi":"Jessie","Kojirou":"James","Professor Oak":"Professor Carvalho"},
+  "Os Smurfs":{"Papa Smurf":"Papai Smurf","Smurfette":"Smurfette"},
+  "DuckTales":{"Scrooge McDuck":"Tio Patinhas","Donald Duck":"Pato Donald","Huey Duck":"Huguinho","Dewey Duck":"Zezinho","Louie Duck":"Luizinho"},
+  "Dora, a Aventureira":{"Dora the Explorer":"Dora","Boots":"Botas","Swiper":"Raposo","Backpack":"Mochila","Map":"Mapa"},
+  "Vila Sésamo":{"Cookie Monster":"Come-Come","Abby Cadabby":"Abby Cadabby"},
+  "Dragon Ball Z":{"Artificial Human No. 18":"Android 18","Artificial Human No. 17":"Android 17","Master Roshi":"Mestre Kame","Freeza":"Freeza"},
+  "Naruto Shippuden":{"Hatake Kakashi":"Kakashi Hatake"}
+};
+for(const raw of providerCharacters){
+  if(raw.name==="Future Trunks"||raw.name==="Dr. Harrison \"Harry\" Wells / Earth-2")continue;
+  const name=localized[raw.title]?.[raw.name]??raw.name;
+  const portrait={...raw,name,keywords:raw.name,position:"50% 25%"};
+  const key=identity(portrait.name);
+  const previous=characters.find(c=>identity(c.name)===key||aliases[key]===c.id);
+  if(previous){
+    // Keep the legacy identity while preferring the actual character portrait.
+    if(!previous.source){previous.portrait=portrait.portrait;previous.source=portrait.source;previous.position=portrait.position}
+    continue;
+  }
+  if(names.has(key)||characters.some(c=>c.id===portrait.id||c.portrait===portrait.portrait))continue;
+  names.add(key);
+  characters.push(portrait);
+}
+// The old color/emoji choices are no longer selectable. Keep their identifiers valid
+// for account records already saved on any device, without displaying the emoji.
+const oldBadge=/^velyon-[0-7]-[0-4]-[0-4]$/;
+export function characterFor(id:string,kids?:boolean):Character|undefined{
+  return characters.find(character=>character.id===id&&(!kids||character.kids)) ??
+    (oldBadge.test(id)?{id,name:"Avatar anterior",title:"Velyon",category:"Desenhos",kids:true,legacy:true}:undefined);
 }
 
-const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
-
 export function findCharacters(category: CharacterCategory | "Todos", query: string, kids?: boolean) {
-  const needle = normalize(query.trim());
-  return characters.filter(character => (!kids || character.kids) &&
-    (category === "Todos" || character.category === category) &&
-    normalize(character.name + " " + character.title).includes(needle));
+  const needle=normalize(query.trim());
+  const matches=characters.filter(character=>(!kids||character.kids)&&
+    (category==="Todos"||character.category===category)&&
+    normalize(character.name+" "+character.title+" "+(character.keywords??"")).includes(needle));
+  if(category!=="Todos"||needle)return matches;
+  // Interleave the categories in the initial gallery rather than listing dozens
+  // of portraits from a single show before other genres.
+  const groups=characterCategories.map(kind=>matches.filter(c=>c.category===kind));
+  const result:Character[]=[];
+  for(let index=0;groups.some(group=>index<group.length);index++)for(const group of groups)if(group[index])result.push(group[index]);
+  return result;
 }

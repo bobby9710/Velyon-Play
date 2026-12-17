@@ -571,7 +571,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .kids-age-grid b { color:var(--age-color); font-size:14px; }
 .kids-age-grid small { color:#bdb4ca; line-height:1.4; }
 .kids-save-status { color:#81e5b6; }
-.avatar-original { display:grid; place-items:center; width:100%; height:100%; border-radius:inherit; font-size:clamp(24px,5vw,56px); line-height:1; }
-.avatar-character-grid .avatar-original { font-size:32px; }
 .avatar-count { color:var(--muted); font-size:12px; margin:4px 0; }
 @media(max-width:420px){.kids-age-grid button{padding:12px;min-height:126px}.kids-age-grid{gap:8px}}
+
+.avatar-attribution { color:var(--muted); font-size:12px; margin:6px 0; }
+.avatar-attribution a,.avatar-selection a { color:#c9adff; text-decoration:underline; font-size:12px; }

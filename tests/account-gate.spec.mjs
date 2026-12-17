@@ -202,6 +202,7 @@ test("criação de Kids salva imediatamente o PIN e o perfil na conta",async({br
         state={revision:state.revision+1,values:body.values};
         return r.fulfill({json:state});
       });
+      await context.route("https://static.tvmaze.com/**",r=>r.fulfill({contentType:"image/gif",body:Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7","base64")}));
       await context.route("**/api/profile-sync",r=>r.fulfill({json:{revision:1,values:{"velyon-favorites":"[]","velyon-history":"[]"}}}));
     }
     const p=await contexts[0].newPage();await p.goto("/");
@@ -217,11 +218,12 @@ test("criação de Kids salva imediatamente o PIN e o perfil na conta",async({br
     const q=await contexts[1].newPage();await q.goto("/");
     await q.getByRole("button",{name:"Gerenciar perfis"}).click();
     await q.getByRole("button",{name:"Editar perfil Kids"}).click();
-    await q.getByRole("button",{name:"Animais",exact:true}).click();
-    await q.getByRole("button",{name:"Avatar de Panda Aurora"}).click();
+    await q.getByRole("button",{name:"Desenhos",exact:true}).click();
+    await q.getByLabel("Buscar por personagem ou obra").fill("Bob Esponja");
+    await q.getByRole("button",{name:"Avatar de Bob Esponja",exact:true}).click();
     await q.getByRole("button",{name:"Salvar perfil"}).click();
     await expect(q.getByRole("button",{name:"Editar perfil Kids"})).toBeVisible();
-    expect(JSON.parse(state.values["velyon-profiles"])[0].avatar).toEqual({characterId:"velyon-0-0-0"});
+    expect(JSON.parse(state.values["velyon-profiles"])[0].avatar).toEqual({characterId:"tvmaze-87436"});
     await q.getByRole("button",{name:"Concluir"}).click();
     await q.getByRole("button",{name:"Usar perfil Kids"}).click();
     await expect(q.getByRole("heading",{name:"Velyon Kids"})).toBeVisible();

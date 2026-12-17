@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {mergeAccountValues,validateAccountValues,accountStateKey} from "../../src/accountStateData.ts";
-import {findCharacters} from "../../src/profileCharacters.ts";
+import {findCharacters,characterFor} from "../../src/profileCharacters.ts";
 const id="12345678-1234-1234-1234-123456789abc", id2="22345678-1234-1234-1234-123456789abc";
 const roster="velyon-profiles", age="kids-shorts-age:"+id;
 const kid={id,name:"Kids",kids:true,avatar:{characterId:"velyon-0-0-0"}}, adult={id:id2,name:"Ana",avatar:"rosa"};
@@ -26,10 +26,21 @@ test("state rejects arbitrary keys, plaintext PIN, invalid ages and unsafe avata
   assert.equal(accountStateKey("velyon-auth-token"),false);
   assert.doesNotThrow(()=>validateAccountValues({"velyon-track-subtitle":'"off"'}));
 });
-test("200 original options are available offline and suitable for Kids",()=>{
-  const avatars=findCharacters("Todos","Velyon Originals",true);
-  assert.equal(avatars.length,200);assert.equal(new Set(avatars.map(a=>a.id)).size,200);
-  assert.ok(avatars.every(a=>a.glyph&&!a.portrait));
+test("real character portraits are distinct, safe for Kids selection and legacy IDs remain valid",()=>{
+  const normal=findCharacters("Todos",""), kids=findCharacters("Todos","",true);
+  assert.ok(normal.length>=200);
+  assert.ok(kids.length>=100);
+  assert.equal(new Set(normal.map(a=>a.id)).size,normal.length);
+  assert.equal(new Set(normal.map(a=>a.portrait)).size,normal.length);
+  assert.ok(normal.every(a=>a.portrait&&!a.legacy));
+  assert.ok(kids.every(a=>a.kids&&a.category!=="Séries"&&a.category!=="Doramas"));
+  assert.ok(normal.filter(a=>a.source).every(a=>/^https:\/\/static\.tvmaze\.com\/uploads\/images\/medium_portrait\/\d+\/\d+\.jpg$/.test(a.portrait)&&a.source.startsWith("https://www.tvmaze.com/characters/")));
+  assert.ok(characterFor("velyon-0-0-0",true)?.legacy);
+  assert.ok(!normal.some(a=>a.id.startsWith("velyon-")));
+  assert.equal(characterFor("eleven",true),undefined);
+  assert.ok(findCharacters("Desenhos","Bob Esponja",true).some(a=>a.name==="Bob Esponja"));
+  assert.equal(findCharacters("Todos","Kakashi").length,1);
+  assert.equal(findCharacters("Todos","Pikachu").length,1);
 });
 test("duplicate Kids IDs retain the canonical account profile and recover missing age",()=>{
   const remote={[roster]:JSON.stringify([{...kid,id:id2}])};

@@ -884,7 +884,9 @@ test("abre o seletor em uma nova sessão de TV e aceita as setas do controle", a
 const portraitPixel = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 
 test("escolhe um retrato por categoria e mantém o personagem após recarregar", async ({ page }) => {
-  await page.route("https://cdn.mos.cms.futurecdn.net/**", route => route.fulfill({ contentType: "image/gif", body: portraitPixel }));
+  await page.route("https://static.tvmaze.com/**", route => route.fulfill({ contentType: "image/gif", body: portraitPixel }));
+  await page.route("https://media.harrypotterfanzone.com/**", route => route.fulfill({ contentType: "image/gif", body: portraitPixel }));
+  await page.route("https://img.icons8.com/**", route => route.fulfill({ contentType: "image/gif", body: portraitPixel }));
   await page.goto("/");
   await page.getByRole("button", { name: "Trocar perfil", exact: true }).click();
   await page.getByRole("button", { name: "Gerenciar perfis" }).click();
@@ -908,7 +910,7 @@ test("escolhe um retrato por categoria e mantém o personagem após recarregar",
   await page.getByRole("button", { name: "Voltar ao Velyon" }).click();
   await page.reload();
   const portrait = page.locator('.profile-chip [data-character="pikachu"] img');
-  await expect(portrait).toHaveAttribute("src", /8Zjs76TVWDbfNVaWSCz3AV\.jpg$/);
+  await expect(portrait).toHaveAttribute("src", /static\.tvmaze\.com\/uploads\/images\/medium_portrait\/562\/1405010\.jpg$/);
   await expect.poll(() => portrait.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
 });
 
