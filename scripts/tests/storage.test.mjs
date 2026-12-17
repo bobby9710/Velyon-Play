@@ -68,6 +68,8 @@ test("OAuth, autorização por conta, confirmação, envio privado e aprovação
   }}));
   t.mock.method(MongoClient.prototype,"withSession",async fn=>fn({withTransaction:cb=>cb()}));
   let account="a",transfer,shared=false,googleCalls=0,serial=0,fileId,fileParent;
+  const jpeg=Buffer.from([255,216,255,224,0,0,0,0,0,0,0,0,0,0,255,217]);
+  const frame="data:image/jpeg;base64,"+jpeg.toString("base64");
   const mime="application/vnd.google-apps.folder";
   const folder=(id,name,parents=[])=>({id,name,parents,mimeType:mime,ownedByMe:true,permissions:[{role:"owner"}]});
   const tree=new Map([["folder",folder("folder","Velyon Comunidade")],["existing-films",folder("existing-films","Filmes",["folder"])]]);
@@ -80,6 +82,7 @@ test("OAuth, autorização por conta, confirmação, envio privado e aprovação
       return Response.json({access_token:"test-"+id,refresh_token:id});
     }
     const id=options.headers.Authorization.slice(-1);
+    if(url.hostname==="lh3.googleusercontent.com"){assert.equal(id,"b");return new Response(jpeg,{headers:{"Content-Type":"image/jpeg"}})}
     if(url.pathname.endsWith("/about"))return Response.json({user:{permissionId:id,emailAddress:id+"@example.org"},
       storageQuota:{usage:id==="a"?90:30,limit:100}});
     if(url.pathname.endsWith("/generateIds"))return Response.json({ids:["generated-"+ ++serial]});
@@ -108,7 +111,7 @@ test("OAuth, autorização por conta, confirmação, envio privado e aprovação
       return Response.json({files:[...tree.values()].filter(f=>q.includes("'"+f.parents[0]+"' in parents")&&q.includes("name = '"+f.name+"'"))});
     }
     const key=url.pathname.split("/").at(-1);
-    if(key===fileId)return Response.json({ownedByMe:true,parents:[fileParent],mimeType:"video/mp4",size:"35",appProperties:{transfer}});
+    if(key===fileId)return Response.json({thumbnailLink:"https://lh3.googleusercontent.com/drive-storage/test=s220",ownedByMe:true,parents:[fileParent],mimeType:"video/mp4",size:"35",appProperties:{transfer}});
     return tree.has(key)?Response.json(tree.get(key)):new Response("",{status:404});
   });
   async function call(user,body,query={},cookie="",handler=storage){
@@ -135,7 +138,7 @@ test("OAuth, autorização por conta, confirmação, envio privado e aprovação
   assert.equal(panel.accounts[0].secret,undefined);
   assert.deepEqual((await call("e")).data,{enabled:true});
   const draft={title:"Piloto",kind:"Filme",seriesTitle:"",image:"https://example.org/art.jpg",genre:"Drama",description:"Filme"};
-  const job=await call("e",{action:"start",name:"Piloto.mp4",bytes:35,authorized:true,draft});
+  const job=await call("e",{action:"start",name:"Piloto.mp4",bytes:35,authorized:true,draft:{...draft,image:""},frame});
   assert.equal(job.code,200,JSON.stringify(job.data));
   const allocated=data.storage_accounts.find(a=>a.email==="b@example.org");
   const db=new MongoClient("mongodb://localhost").db("velyon_play");
@@ -161,11 +164,17 @@ test("OAuth, autorização por conta, confirmação, envio privado e aprovação
   assert.equal(shared,false);
   const row=data.community_submissions[0];
   assert.equal(row.status,"Pendente");
+  assert.equal(row.coverFrame,frame);
+  assert.match(row.draft.image,/\?cover=upload-/);
+  // Simulate an older pending upload without a previously extracted frame.
+  row.draft.image="";delete row.coverFrame;
   assert.match((await call("admin",remove)).data.error,/aguardando aprovação/);
   const approval=await call("admin",{action:"approve",id:row._id,created:row.created},{}, "",community);
   assert.equal(approval.code,200);
   assert.equal(approval.data.catalog.items[0].stream,"https://drive.google.com/file/d/"+fileId+"/preview");
   assert.equal(shared,true);
+  assert.equal(row.coverFrame,frame);
+  assert.match(approval.data.catalog.items[0].image,/\?cover=upload-/);
   const before=googleCalls;
   assert.deepEqual((await call("admin",remove)).data,{ok:true});
   assert.equal(googleCalls,before,"remover cadastro não chama o Google");

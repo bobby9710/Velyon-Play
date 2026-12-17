@@ -3,6 +3,7 @@ import {MongoClient,type Db} from "mongodb";
 import {readAccount,readCookie,isAccountOrigin} from "../scripts/account-session.ts";
 import {catalogAdminAuthorized} from "../scripts/catalog-admin-auth.ts";
 import {accounts,access,about,drive,eligible,configured,exchange,environment,redirect,scope,protect,reveal,forgetAccess,prepareUploadFolders,verifyUploadPath,DriveError,type Account} from "../scripts/storage-drive.ts";
+import {coverId,coverUrl,frameData} from "../scripts/community-artwork.ts";
 import {validateDraft} from "./community.ts";
 import {uploadFolders,uploadName} from "../src/communityCategory.ts";
 import type {ImportDraft} from "../src/catalogImport.ts";
@@ -11,7 +12,7 @@ let client:MongoClient|undefined;
 const cookie="__Host-velyon-storage";
 const max=5*1024**3;
 const day=86400000;
-type Ticket={_id:string;owner:string;env:string;account:string;file:string;bytes:number;mime:string;created:number;expires:Date;draft:ImportDraft;sessionUrl?:string;folders?:string[];done?:boolean};
+type Ticket={_id:string;owner:string;env:string;account:string;file:string;bytes:number;mime:string;created:number;expires:Date;draft:ImportDraft;sessionUrl?:string;folders?:string[];done?:boolean;coverFrame?:string};
 const tickets=(db:Db)=>db.collection<Ticket>("storage_transfers");
 const states=(db:Db)=>db.collection<{_id:string;expires:Date;binding:string}>("storage_oauth");
 const digest=(value:string)=>createHash("sha256").update(value).digest("hex");
@@ -94,6 +95,9 @@ async function start(db:Db,owner:string,b:any){
     throw new DriveError("Confirme os direitos e selecione MP4 ou WebM de até 5 GB.");
   const mime=/\.mp4$/i.test(b.name)?"video/mp4":"video/webm";
   const draft=validateDraft({...b.draft,url:"https://example.org/video.mp4"});
+  if(coverId(draft.image))throw new DriveError("Informe uma capa externa ou envie um quadro do vídeo.");
+  const coverFrame=frameData(b.frame)?.data;
+  if(b.frame&&!coverFrame)throw new DriveError("Quadro da capa inválido.");
   await tickets(db).createIndex({expires:1},{expireAfterSeconds:0});
   await db.collection("storage_limits").createIndex({expires:1},{expireAfterSeconds:0});
   const {id,dest,token}=await allocate(db,owner,bytes);
@@ -108,7 +112,8 @@ async function start(db:Db,owner:string,b:any){
     const url=r.headers.get("location");
     if(!r.ok||!url||new URL(url).origin!=="https://www.googleapis.com")throw new DriveError("O Drive recusou o envio.");
     draft.url="https://drive.google.com/file/d/"+file+"/preview";
-    await tickets(db).updateOne({_id:id},{$set:{file,draft,mime,folders,sessionUrl:protect(url,id)}});
+    if(!draft.image&&coverFrame)draft.image=coverUrl("upload-"+id);
+    await tickets(db).updateOne({_id:id},{$set:{file,draft,mime,folders,coverFrame,sessionUrl:protect(url,id)}});
     return {id,url};
   }catch(e){await tickets(db).deleteOne({_id:id});throw e}
 }
@@ -124,7 +129,7 @@ async function finish(db:Db,owner:string,id:string){
   const info=await drive(token,"files/"+job.file+"?fields=id,trashed,ownedByMe,size,mimeType,parents,appProperties");
   if(info.trashed||!info.ownedByMe||info.appProperties?.transfer!==id||!info.parents?.includes(folder)||
     info.mimeType!==job.mime||Number(info.size)!==job.bytes)throw new DriveError("O arquivo não corresponde ao envio.");
-  const row={owner,environment:env,authorized:true,draft:job.draft,created:Date.now(),status:"Pendente",managed:{account:job.account,file:job.file,email:account.email,folders:job.folders}};
+  const row={owner,environment:env,authorized:true,draft:job.draft,coverFrame:job.coverFrame,created:Date.now(),status:"Pendente",managed:{account:job.account,file:job.file,email:account.email,folders:job.folders}};
   return client!.withSession(session=>session.withTransaction(async()=>{
     const latest=await tickets(db).findOne({_id:id,env,owner,expires:{$gt:new Date()}},{session});
     if(!latest)throw new DriveError("Envio expirado ou inválido.");
@@ -192,7 +197,7 @@ export default async function handler(req:any,res:any){
     }
     if(req.method!=="POST")return res.status(405).end();
     const b=req.body;
-    if(!b||JSON.stringify(b).length>16000)return res.status(400).end();
+    if(!b||JSON.stringify(b).length>500000)return res.status(400).end();
     if(admin&&b.action==="connect")return await connect(db,res);
     if(b.action==="remove"&&typeof b.id==="string"&&b.id.length<=200){
       if(!admin)return res.status(403).json({error:"Apenas administradores podem remover contas."});

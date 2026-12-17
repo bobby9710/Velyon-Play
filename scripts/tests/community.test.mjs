@@ -3,6 +3,8 @@ import {test} from "node:test";
 import {MongoClient} from "mongodb";
 import {signSession,cookieName} from "../account-session.ts";
 import handler,{identify,publishDraft,validateDraft} from "../../api/community.ts";
+import {cleanCommunityName} from "../community-title.ts";
+import {frameData} from "../community-artwork.ts";
 import {normalizeLink} from "../../src/communitySource.ts";
 
 test("identifica fontes e preserva coordenadas do episódio",async()=>{
@@ -26,6 +28,23 @@ test("identifica fontes e preserva coordenadas do episódio",async()=>{
   assert.equal(yt.url,"https://www.youtube.com/watch?v=abcdefghijk");
 });
 
+test("limpa o nome de download sem perder episódios e busca somente o título real",async()=>{
+  const file="YTSave.to_YouTube_Media_cWr6tsGeWj4_Não-É-Um-Monstro-Filme-Completo_001_1080p (1).mp4";
+  assert.equal(cleanCommunityName(file),"Não É Um Monstro");
+  assert.equal(cleanCommunityName("Solo.Leveling.S02E04.1080p.WEB-DL.mp4"),"Solo Leveling S02E04");
+  assert.equal(cleanCommunityName("1917.mp4"),"1917");
+  process.env.TMDB_READ_TOKEN="fixture";
+  const d=await identify("https://example.org/upload.mp4",file,async input=>{
+    const query=new URL(input).searchParams.get("query");
+    assert.equal(query,"Não É Um Monstro");
+    return Response.json({results:[{title:"Não é um monstro",poster_path:"/poster.jpg",overview:"Sinopse oficial",release_date:"2020-01-01"}]});
+  });
+  assert.equal(d.title,"Não é um monstro");
+  assert.equal(d.image,"https://image.tmdb.org/t/p/w780/poster.jpg");
+  delete process.env.TMDB_READ_TOKEN;
+  assert.equal(frameData("data:image/svg+xml;base64,PHN2Zz4="),undefined);
+});
+
 test("somente a conta dona vê o envio e só o Admin pode publicar ou recusar",async t=>{
   const docs=new Map();
   t.mock.method(MongoClient.prototype,"db",()=>({collection:name=>{
@@ -38,18 +57,18 @@ test("somente a conta dona vê o envio e só o Admin pode publicar ou recusar",a
       replaceOne:async(f,row)=>{data.push(row)},
       findOne:async f=>data.find(matches(f)),
       find:f=>({sort:()=>({limit:()=>({toArray:async()=>data.filter(matches(f))})})}),
-      updateOne:async(f,op)=>{const d=data.find(matches(f));if(d)Object.assign(d,op.$set);else data.push({...f,...op.$set})}
+      updateOne:async(f,op)=>{const d=data.find(matches(f));if(d)Object.assign(d,op.$set);else data.push({...f,...op.$set});return {matchedCount:d?1:0}}
     };
   }}));
   t.mock.method(MongoClient.prototype,"withSession",async fn=>fn({withTransaction:async cb=>cb()}));
   const key="a".repeat(40);
   Object.assign(process.env,{VELYON_ACCOUNT_SESSION_SECRET:key,VELYON_CATALOG_ADMIN_KEY:key,VERCEL_URL:"localhost",VELYON_MONGODB_URI:"mongodb://localhost"});
-  async function call(user,body){
+  async function call(user,body,query={}){
     const headers={host:"localhost",origin:"https://localhost"};
     if(user==="admin")headers.authorization="Bearer "+key;
     else if(user)headers.cookie=cookieName+"="+signSession(user.repeat(64),Date.now()+60000,key);
-    const res={code:200,setHeader(){},status(n){this.code=n;return this},json(v){this.value=v},end(){}};
-    await handler({headers,method:body?"POST":"GET",body},res);
+    const res={code:200,setHeader(){},status(n){this.code=n;return this},json(v){this.value=v},end(v){this.bytes=v}};
+    await handler({headers,method:body?"POST":"GET",body,query},res);
     return res;
   }
   assert.equal((await call(null)).code,401);
@@ -69,4 +88,24 @@ test("somente a conta dona vê o envio e só o Admin pode publicar ou recusar",a
   await call("admin",{action:"reject",id:other._id,created:other.created,reason:"Duplicado"});
   assert.equal((await call("c")).value.list[0].status,"Recusado");
   assert.equal(docs.get("shared_catalogs")[0].items.length,1);
+  const frame="data:image/jpeg;base64,"+Buffer.from([255,216,255,224,0,0,0,0,0,0,0,0,0,0,255,217]).toString("base64");
+  const missing={...draft,title:"Curta",kind:"Filme",seriesTitle:"",url:"https://example.org/curta.mp4",image:""};
+  await call("b",{action:"submit",authorized:true,draft:missing,frame});
+  const [pending]=(await call("admin")).value.list;
+  assert.match(pending.draft.image,/\/api\/community\?cover=/);
+  assert.equal((await call(null,null,{cover:pending._id})).code,404);
+  assert.equal((await call("c",null,{cover:pending._id})).code,404);
+  assert.deepEqual((await call("admin",null,{cover:pending._id})).bytes,frameData(frame).bytes);
+  const approved=await call("admin",{action:"approve",id:pending._id,created:pending.created,draft:pending.draft});
+  assert.equal(approved.code,200);
+  assert.equal(approved.value.catalog.items[0].image,pending.draft.image);
+  assert.deepEqual((await call(null,null,{cover:pending._id})).bytes,frameData(frame).bytes);
+  // Existing pending entries without a frame can be published with a clearly provisional cover.
+  await call("c",{action:"submit",authorized:true,draft:{...missing,url:"https://example.org/antigo.mp4"}});
+  const [old]=(await call("admin")).value.list;
+  const recovery=await call("admin",{action:"recover",id:old._id,created:old.created,draft:old.draft});
+  assert.equal(recovery.value.placeholder,true);
+  const publication=await call("admin",{action:"approve",id:old._id,created:old.created,draft:recovery.value.draft});
+  assert.equal(publication.code,200);
+  assert.match((await call(null,null,{cover:old._id})).bytes,/Velyon Play/);
 });

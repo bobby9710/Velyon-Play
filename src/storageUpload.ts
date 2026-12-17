@@ -21,9 +21,9 @@ function direct(file:File,transfer:Transfer,progress:(n:number)=>void){
     xhr.send(file);
   });
 }
-export async function transferFile(file:File,draft:ImportDraft,ref:{current?:Transfer},progress:(n:number)=>void){
+export async function transferFile(file:File,draft:ImportDraft,ref:{current?:Transfer},progress:(n:number)=>void,frame?:string){
   if(!ref.current){
-    ref.current=await storageRequest({action:"start",bytes:file.size,name:file.name,draft,authorized:true});
+    ref.current=await storageRequest({action:"start",bytes:file.size,name:file.name,draft,frame,authorized:true});
   }
   const job=ref.current!;
   if(!job.complete&&!job.relay){

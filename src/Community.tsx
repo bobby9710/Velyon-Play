@@ -1,7 +1,8 @@
 import {storageRequest,transferFile,type Transfer} from "./storageUpload";
 import CommunitySources from "./CommunitySources";
+import {inspectVideo} from "./communityMedia";
 import {useEffect,useState,useRef} from "react";
-import {CloudUpload,Link2,Sparkles} from "lucide-react";
+import {CloudUpload,Link2,Sparkles,ImageIcon} from "lucide-react";
 import {apiFetch} from "./apiBase";
 import {communityCategory,uploadFolders,type CommunityCategory} from "./communityCategory";
 import type {ImportDraft} from "./catalogImport";
@@ -18,23 +19,30 @@ async function request(key?:string,body?:object){
   return result;
 }
 
-function readVideoDuration(file:File):Promise<number|undefined>{
-  return new Promise(resolve=>{
-    const video=document.createElement("video");
-    const url=URL.createObjectURL(file);
-    let done=false;
-    const finish=(value?:number)=>{
-      if(done)return;
-      done=true;clearTimeout(timer);video.onloadedmetadata=null;video.onerror=null;
-      video.removeAttribute("src");video.load();URL.revokeObjectURL(url);resolve(value);
-    };
-    const timer=window.setTimeout(()=>finish(),2500);
-    video.preload="metadata";
-    video.onloadedmetadata=()=>finish(Number.isFinite(video.duration)&&video.duration>0&&video.duration<=86400?
-      Math.max(0.1,Math.round(video.duration/6)/10):undefined);
-    video.onerror=()=>finish();
-    video.src=url;
-  });
+function Artwork({draft,frame,adminKey,rowId,useFrame,onError}:{draft:ImportDraft;frame?:string;adminKey?:string;rowId?:string;useFrame?:()=>void;onError?:()=>void}){
+  const [preview,setPreview]=useState("");
+  const [failed,setFailed]=useState(false);
+  const internal=!!rowId&&(()=>{try{const u=new URL(draft.image);return u.pathname==="/api/community"&&u.searchParams.get("cover")===rowId}catch{return false}})();
+  useEffect(()=>{
+    setFailed(false);setPreview("");
+    if(!internal)return;
+    let canceled=false,objectUrl="";
+    // Always request the local API, never attach the admin key to a user-provided URL.
+    void apiFetch("/api/community?cover="+encodeURIComponent(rowId!),{headers:adminKey?{Authorization:"Bearer "+adminKey}:{}}).then(async res=>{
+      if(!res.ok)throw Error();
+      const blob=await res.blob();
+      if(!blob.type.startsWith("image/"))throw Error();
+      if(!canceled){objectUrl=URL.createObjectURL(blob);setPreview(objectUrl)}
+    }).catch(()=>{if(!canceled)setFailed(true)});
+    return ()=>{canceled=true;if(objectUrl)URL.revokeObjectURL(objectUrl)};
+  },[draft.image,internal,rowId,adminKey]);
+  const src=failed?frame:internal?preview:draft.image||frame;
+  return <div className="vc-artwork">
+    {src?<img key={src} src={src} alt="Prévia da capa" onError={()=>{if(!failed){setFailed(true);onError?.()}}}/>:<div className="vc-artwork-empty"><ImageIcon size={27}/></div>}
+    <div><strong>{failed?"Capa indisponível":draft.image?"Prévia da capa":frame?"Quadro selecionado do vídeo":"Capa automática"}</strong>
+    <p>{failed?"Você pode tentar buscar novamente ou usar um quadro do vídeo.":draft.image?"Confira a imagem antes de publicar.":frame?"Será salva com o envio, sem precisar de um link.":"Se não houver capa oficial, o Velyon tentará gerar uma imagem do vídeo."}</p>
+    {frame&&draft.image&&useFrame&&<button type="button" className="secondary" onClick={useFrame}>Usar quadro do vídeo</button>}</div>
+  </div>
 }
 function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>void}){
   const category=communityCategory(draft);
@@ -60,7 +68,7 @@ function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>vo
     </>}
     {text("title",draft.kind==="Filme"?"Título":"Título do episódio")}
     <label>Ano<input data-focusable type="number" min={1888} max={2100} value={draft.year||""} onChange={e=>change({...draft,year:Number(e.target.value)||undefined})}/></label>
-    <div className="vc-wide">{text("image","Capa HTTPS")}</div>
+    <div className="vc-wide">{text("image","Capa HTTPS (opcional)")}</div>
     <label className="vc-wide">Sinopse<textarea data-focusable rows={4} maxLength={4000} value={draft.description} onChange={e=>change({...draft,description:e.target.value})}/></label>
   </div>
 }
@@ -118,6 +126,8 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   const [url,setUrl]=useState("");
   const [hint,setHint]=useState("");
   const [draft,setDraft]=useState<ImportDraft>();
+  const [frame,setFrame]=useState<string>();
+  const autoImage=useRef("");
   const [selected,select]=useState<Submission>();
   const [reason,setReason]=useState("");
   const [allowed,allow]=useState(false);
@@ -128,19 +138,20 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   async function load(){setRows((await request(adminKey)).list)}
   useEffect(()=>{void run(load)},[adminKey]);
   function reset(){
-    transfer.current=undefined;setSent(0);setSpeed(0);setDraft(undefined);select(undefined);allow(false);setReason("");
+    transfer.current=undefined;setSent(0);setSpeed(0);setDraft(undefined);setFrame(undefined);autoImage.current="";select(undefined);allow(false);setReason("");
   }
   const pending=useRef<number|undefined>(undefined);
   function identify(){
     clearTimeout(pending.current);
     void run(async()=>{
       if(uploadMode&&!file)throw Error("Escolha um arquivo de vídeo.");
-      const [result,duration]=await Promise.all([
+      const [result,media]=await Promise.all([
         request(undefined,{action:"identify",...(uploadMode?{fileName:file?.name}:{url:normalizeLink(url)}),hint}),
-        uploadMode&&file?readVideoDuration(file):Promise.resolve(undefined)
+        uploadMode&&file?inspectVideo(file):!uploadMode&&/\.(mp4|webm)(?:[?#]|$)/i.test(url)?inspectVideo(url):Promise.resolve({} as {duration?:number;frame?:string})
       ]);
-      setDraft({...result.draft,...(shortMode||!uploadMode&&/youtube\.com\/shorts\//i.test(url)?{kind:"Filme",genre:"Shorts"}:{}),durationMinutes:duration??result.draft.durationMinutes});
-      setNotice("Confira os dados sugeridos e complete os campos que faltam.");
+      setFrame(media.frame);autoImage.current=result.draft.image||"";
+      setDraft({...result.draft,...(shortMode||!uploadMode&&/youtube\.com\/shorts\//i.test(url)?{kind:"Filme",genre:"Shorts"}:{}),durationMinutes:media.duration??result.draft.durationMinutes});
+      setNotice(result.draft.image?"Dados identificados. Confira a capa e os detalhes.":media.frame?"Título identificado e capa extraída do vídeo.":"Confira os dados. A capa será buscada novamente na aprovação.");
     });
   }
   useEffect(()=>{
@@ -159,17 +170,26 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
         try{
           await transferFile(file,draft,transfer,n=>{
             setSent(n);setSpeed(n/Math.max(1,(performance.now()-started)/1000));
-          });
+          },frame);
         }finally{setTransferring(false)}
         setFile(undefined);setUploadMode(false);
-      }else await request(undefined,{action:"submit",draft,authorized:allowed});
+      }else await request(undefined,{action:"submit",draft,frame,authorized:allowed});
       reset();setUrl("");setHint("");await load();setNotice("Enviado para análise. Acompanhe em Meus envios.");
     });
+  }
+  async function recover(row:Submission,current:ImportDraft,localFrame?:string){
+    const result=await request(adminKey,{action:"recover",id:row._id,created:row.created,draft:{...current,image:""},frame:localFrame});
+    setDraft(result.draft);
+    setNotice(result.placeholder?"Não há uma capa oficial ou miniatura do vídeo disponível. Você pode extrair um quadro do arquivo original ou aprovar com uma capa provisória.":"Capa recuperada. Confira a prévia e aprove.");
+  }
+  function openReview(row:Submission){
+    reset();select(row);setDraft(row.draft);setNotice("");
+    if(!row.draft.image)void run(()=>recover(row,row.draft));
   }
   function decide(action:"approve"|"reject"){
     if(!selected)return;
     void run(async()=>{
-      const result=await request(adminKey,{action,id:selected._id,created:selected.created,draft,reason});
+      const result=await request(adminKey,{action,id:selected._id,created:selected.created,draft,frame,reason});
       if(result.catalog)onPublish?.(result.catalog);
       reset();await load();setNotice(action==="approve"?"Aprovado e publicado no catálogo.":"Envio recusado.");
     });
@@ -208,7 +228,9 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
           <label>Nome do arquivo ou da obra (opcional)<input data-focusable maxLength={250} disabled={!!transfer.current} placeholder="Ex. Minha série S01E03" value={hint}
             onChange={e=>{setHint(e.target.value);reset()}}/></label>
           {!draft?<button data-focusable className="primary"><Sparkles size={18}/> Identificar conteúdo</button>:<>
-            <fieldset disabled={!!transfer.current}><Fields draft={draft} change={setDraft}/></fieldset>
+            <fieldset disabled={!!transfer.current}><Fields draft={draft} change={setDraft}/>
+              <Artwork draft={draft} frame={frame} useFrame={()=>setDraft({...draft,image:""})} onError={()=>{if(frame&&draft.image===autoImage.current)setDraft({...draft,image:""})}}/>
+            </fieldset>
             {uploadMode&&<p className="vc-wide">Destino: Velyon Comunidade / {uploadFolders(draft).join(" / ")}</p>}
             <label className="vc-check"><input data-focusable required type="checkbox" checked={allowed} onChange={e=>allow(e.target.checked)}/>
               Tenho autorização para compartilhar este vídeo e publicar o link no catálogo.</label>
@@ -229,12 +251,20 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
       {rows.map(row=><article key={row._id}>
         <div className="vc-line"><div><strong>{row.draft.seriesTitle?row.draft.seriesTitle+" · ":""}{row.draft.title}</strong>
           <p>{new Date(row.created).toLocaleDateString("pt-BR")} · {row.status}</p>{row.reason&&<p>{row.reason}</p>}</div>
-          {admin&&<button data-focusable disabled={busy} className="secondary" onClick={()=>{reset();select(row);setDraft(row.draft);setNotice("")}}>Revisar</button>}</div>
+          {admin&&<button data-focusable disabled={busy} className="secondary" onClick={()=>openReview(row)}>Revisar</button>}</div>
         {admin&&row===selected&&draft&&<fieldset disabled={busy}>
           <a href={draft.url} rel="noopener noreferrer" target="_blank"><Link2 size={16}/> Conferir fonte · {new URL(draft.url).hostname}</a>
           {row.managed&&<p>Arquivo privado em {row.managed.email||row.managed.account}. Abra a fonte com a conta de destino. Ao aprovar, qualquer pessoa com o link poderá assistir. A recusa mantém o arquivo privado.</p>}
           <p>O colaborador declarou ter autorização para compartilhar. Confira a fonte, os direitos e a capa antes de publicar.</p>
           <Fields draft={draft} change={setDraft}/>
+          <Artwork draft={draft} frame={frame} rowId={row._id} adminKey={adminKey} useFrame={()=>setDraft({...draft,image:""})}/>
+          <div className="vc-line vc-cover-tools">
+            <button type="button" data-focusable className="secondary" onClick={()=>void run(()=>recover(row,draft,frame))}><Sparkles size={16}/> Buscar capa automaticamente</button>
+            <label className="vc-file-cover">Extrair capa do arquivo original<input type="file" accept=".mp4,.webm" data-focusable onChange={e=>{
+              const chosen=e.target.files?.[0];e.target.value="";if(!chosen)return;
+              void run(async()=>{const media=await inspectVideo(chosen);if(!media.frame)throw Error("Não foi possível extrair um quadro desse arquivo.");setFrame(media.frame);setDraft({...draft,image:""});setNotice("Quadro extraído. Confira a prévia e aprove.")});
+            }}/></label>
+          </div>
           <label>Motivo da recusa (opcional)<input data-focusable maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></label>
           <div className="vc-line"><button data-focusable className="secondary" onClick={()=>decide("reject")}>Recusar</button>
             <button data-focusable className="primary" onClick={()=>decide("approve")}>Aprovar e publicar</button></div>

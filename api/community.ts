@@ -1,19 +1,22 @@
 import {shorts} from "../scripts/shorts.ts";
 import {shareApproved,DriveError,type Managed} from "../scripts/storage-drive.ts";
+import {cleanCommunityName,titleKey} from "../scripts/community-title.ts";
+import {coverId,coverUrl,driveFrame,frameData} from "../scripts/community-artwork.ts";
+import type {Db} from "mongodb";
 import {randomUUID,createHash} from "node:crypto";
 import {MongoClient} from "mongodb";
 import {readAccount,isAccountOrigin} from "../scripts/account-session.ts";
 import {catalogAdminAuthorized} from "../scripts/catalog-admin-auth.ts";
 import {normalizeLink,drivePreview,type Submission} from "../src/communitySource.ts";
 import {draftFromSource,importedEntries,type ImportDraft} from "../src/catalogImport.ts";
-import {videoSource,parseSharedCatalog,seriesName,type SharedCatalog} from "../src/sharedCatalog.ts";
+import {videoSource,parseSharedCatalog,type SharedCatalog} from "../src/sharedCatalog.ts";
 import {httpsUrl} from "../src/catalogValidation.ts";
 import {youtubeMetadata} from "./catalog-import.ts";
 import {readStoredCatalog} from "./catalog-shared.ts";
 
 let client:MongoClient|undefined;
 let ttl:Promise<string>|undefined;
-type Row=Submission & {managed?:Managed;owner:string;environment:string;authorized:true;reviewed?:number};
+type Row=Submission & {managed?:Managed;owner:string;environment:string;authorized:true;reviewed?:number;coverFrame?:string};
 class Invalid extends Error {}
 function field(value:unknown,max=250){
   if(typeof value!=="string"||value.length>max)throw new Invalid("Confira os campos e o tamanho dos textos.");
@@ -53,12 +56,17 @@ export async function identify(input:string,hint="",fetcher=fetch){
     }catch{}
   }
   if(!name&&!drive&&!youtubeId)name=draftFromSource(url).original;
-  const original=name.replace(/\.(mp4|webm|mkv|m3u8)$/i,"").replace(/[._]+/g," ").slice(0,250);
+  const original=cleanCommunityName(name);
   const draft=draftFromSource(url,{...metadata,original});
-  if(drive&&!name)draft.title="";
+  if(!original)draft.title="";
   if(youtubeId&&url.includes("/shorts/"))draft.genre="Shorts";
   draft.description=draft.description.slice(0,4000);
-  const query=(draft.seriesTitle||draft.title).replace(/\s*\(?((?:19|20)\d{2})\)?$/,"").trim();
+  return enrichDraft(draft,original,fetcher);
+}
+
+export async function enrichDraft(draft:ImportDraft,original=draft.seriesTitle||draft.title,fetcher=fetch){
+  const label=draft.seriesTitle||draft.title;
+  const query=label.replace(/\s+\(?((?:19|20)\d{2})\)?$/,"").trim()||label;
   const token=process.env.TMDB_READ_TOKEN;
   if(token&&query){
     try{
@@ -66,18 +74,21 @@ export async function identify(input:string,hint="",fetcher=fetch){
       const r=await fetcher("https://api.themoviedb.org/3/search/"+type+"?language=pt-BR&include_adult=false&query="+encodeURIComponent(query),
         {headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(3500),redirect:"error"});
       const hits=r.ok?(await r.json()).results:[];
-      const matches=hits.filter((v:any)=>!v.adult&&seriesName(v.title||v.name||"")===seriesName(query));
-      const match=matches.length===1?matches[0]:matches.find((v:any)=>original.includes((v.release_date||v.first_air_date||"----").slice(0,4)));
+      const matches=hits.filter((v:any)=>!v.adult&&[v.title,v.name,v.original_title,v.original_name].some(name=>typeof name==="string"&&titleKey(name)===titleKey(query)));
+      const year=String(draft.year||original.match(/\b(?:19|20)\d{2}\b/)?.[0]||"");
+      const dated=year?matches.filter((v:any)=>(v.release_date||v.first_air_date||"").slice(0,4)===year):[];
+      const match=matches.length===1?matches[0]:dated.length===1?dated[0]:undefined;
       if(match){
         const genres:Record<number,string>={28:"Ação",12:"Aventura",16:"Animação",35:"Comédia",80:"Crime",99:"Documentário",18:"Drama",10751:"Família",14:"Fantasia",27:"Terror",10402:"Musical",9648:"Mistério",10749:"Romance",878:"Ficção científica",53:"Suspense",10759:"Ação",10765:"Fantasia"};
         draft.genre ||= genres[match.genre_ids?.[0]]||"";
-        if(type==="movie")draft.title=match.title;
-        else {
+        if(type==="movie"&&match.title)draft.title=match.title;
+        else if(type==="tv"&&match.name){
           draft.seriesTitle=match.name;
           if(match.origin_country?.includes("JP")&&match.genre_ids?.includes(16))draft.kind="Anime";
         }
         if(match.overview)draft.description=match.overview.slice(0,4000);
         if(/^\/[\w.-]+$/.test(match.poster_path))draft.image="https://image.tmdb.org/t/p/w780"+match.poster_path;
+        else if(!draft.image&&/^\/[\w.-]+$/.test(match.backdrop_path))draft.image="https://image.tmdb.org/t/p/w1280"+match.backdrop_path;
         draft.year=Number((match.release_date||match.first_air_date||"").slice(0,4))||undefined;
         if(type==="tv"&&Number.isSafeInteger(match.id)&&draft.episode>0){
           const episode=await fetcher("https://api.themoviedb.org/3/tv/"+match.id+"/season/"+draft.season+"/episode/"+draft.episode+"?language=pt-BR",
@@ -95,7 +106,7 @@ export async function identify(input:string,hint="",fetcher=fetch){
 }
 
 export function publishDraft(catalog:SharedCatalog,draft:ImportDraft){
-  if(!draft.image)throw new Invalid("Inclua uma capa HTTPS antes de aprovar.");
+  if(!draft.image)throw new Invalid("Não foi possível preparar a capa automática.");
   try{
     const {entries}=importedEntries([draft],catalog.items,"Autorização declarada pelo colaborador",randomUUID);
     if(!entries.length)throw new Invalid("Esta fonte já está publicada.");
@@ -105,12 +116,43 @@ export function publishDraft(catalog:SharedCatalog,draft:ImportDraft){
   }catch(e){throw new Invalid((e as Error).message)}
 }
 
+// Look up the edited title, then use a persisted frame or an authenticated Drive thumbnail.
+async function recoverArtwork(db:Db,row:Row,draft:ImportDraft,submittedFrame?:unknown){
+  const candidate=frameData(submittedFrame)?.data||row.coverFrame;
+  const own=coverId(draft.image)===row._id;
+  if(draft.image&&!own)return {draft,coverFrame:candidate};
+  if(submittedFrame&&candidate&&!draft.image)return {draft:{...draft,image:coverUrl(row._id)},coverFrame:candidate};
+  const enriched=await enrichDraft({...draft,image:""});
+  // A manual review is authoritative. Renaming or changing season/episode here is not allowed.
+  if(enriched.image)return {draft:{...draft,image:enriched.image},coverFrame:candidate};
+  const youtubeId=videoSource(draft.url).youtubeId;
+  if(youtubeId)return {draft:{...draft,image:"https://i.ytimg.com/vi/"+youtubeId+"/hqdefault.jpg"},coverFrame:candidate};
+  const coverFrame=candidate||(row.managed?await driveFrame(db,row.managed,row.environment):undefined);
+  return {draft:{...draft,image:coverUrl(row._id)},coverFrame};
+}
+function placeholder(title:string){
+  const escaped=title.slice(0,65).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]!));
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#10111f"/><stop offset="1" stop-color="#38235c"/></linearGradient></defs><rect width="960" height="540" fill="url(#g)"/><path d="M430 154 L430 306 L558 230 Z" fill="#b69aff"/><text x="480" y="365" fill="white" font-family="sans-serif" font-size="26" text-anchor="middle">'+escaped+'</text><text x="480" y="405" fill="#c8b7e6" font-family="sans-serif" font-size="18" text-anchor="middle">Velyon Play</text></svg>';
+}
+async function serveCover(db:Db,res:any,id:string,environment:string,owner:string|undefined|null,admin:boolean){
+  if(!/^[\w-]{1,64}$/.test(id))return res.status(404).end();
+  const row=await db.collection<Row>("community_submissions").findOne({_id:id,environment});
+  if(!row||row.status!=="Aprovado"&&!admin&&(!owner||owner!==row.owner))return res.status(404).end();
+  const frame=frameData(row.coverFrame);
+  res.setHeader("Content-Type",frame?.mime||"image/svg+xml");
+  res.setHeader("X-Content-Type-Options","nosniff");
+  res.setHeader("Content-Security-Policy","default-src 'none'; sandbox");
+  res.setHeader("Cache-Control",row.status==="Aprovado"?"public, max-age=300":"private, no-store");
+  return res.end(frame?.bytes||placeholder(row.draft.seriesTitle||row.draft.title));
+}
+
 export default async function handler(req:any,res:any){
   res.setHeader("Cache-Control","private, no-store");
   const owner=readAccount(req.headers.cookie);
   const key=process.env.VELYON_CATALOG_ADMIN_KEY;
   const admin=!!key&&key.length>=32&&catalogAdminAuthorized(req.headers.authorization,key);
-  if(!owner&&!admin)return res.status(401).json({error:"Entre na sua conta para participar."});
+  const cover=req.method==="GET"&&typeof req.query?.cover==="string";
+  if(!owner&&!admin&&!cover)return res.status(401).json({error:"Entre na sua conta para participar."});
   if(req.headers.authorization&&!admin)return res.status(403).json({error:"Acesso administrativo inválido."});
   if(!["GET","POST"].includes(req.method))return res.status(405).end();
   if(req.method==="POST"&&!admin&&!isAccountOrigin(req.headers.origin,req.headers.host))return res.status(403).end();
@@ -120,6 +162,7 @@ export default async function handler(req:any,res:any){
   try{
     client??=new MongoClient(uri,{maxPoolSize:4,serverSelectionTimeoutMS:5000,ignoreUndefined:true});
     const db=client.db("velyon_play");
+    if(cover)return await serveCover(db,res,req.query.cover,environment,owner,admin);
     if(req.query?.shorts==="1"){
       if(!owner)return res.status(401).end();
       return await shorts(db,req,res,owner,environment,admin);
@@ -127,11 +170,11 @@ export default async function handler(req:any,res:any){
     const rows=db.collection<Row>("community_submissions");
     if(req.method==="GET"){
       const filter=admin?{environment,status:"Pendente" as const}:{environment,owner:owner!};
-      const list=await rows.find(filter,{projection:{owner:0,environment:0,...(!admin?{managed:0}:{})}}).sort({created:admin?1:-1}).limit(50).toArray();
+      const list=await rows.find(filter,{projection:{owner:0,environment:0,coverFrame:0,...(!admin?{managed:0}:{})}}).sort({created:admin?1:-1}).limit(50).toArray();
       return res.json({list});
     }
     const b=req.body;
-    if(!b||JSON.stringify(b).length>16000)throw new Invalid("Envio inválido.");
+    if(!b||JSON.stringify(b).length>500000)throw new Invalid("Envio inválido.");
     if(b.action==="identify"||b.action==="submit"){
       if(!owner)return res.status(401).end();
       const now=Date.now();
@@ -153,13 +196,35 @@ export default async function handler(req:any,res:any){
       if(b.authorized!==true||!b.draft)throw new Invalid("Confirme a autorização para compartilhar.");
       const draft=validateDraft(b.draft);
       const _id=createHash("sha256").update(JSON.stringify([environment,owner,draft.url])).digest("hex");
-      const row:Row={_id,environment,owner,authorized:true,draft,created:now,status:"Pendente"};
+      if(coverId(draft.image))throw new Invalid("Informe uma capa externa ou envie um quadro do vídeo.");
+      const coverFrame=frameData(b.frame)?.data;
+      if(b.frame&&!coverFrame)throw new Invalid("Quadro da capa inválido.");
+      if(!draft.image&&coverFrame)draft.image=coverUrl(_id);
+      const row:Row={_id,environment,owner,authorized:true,draft,coverFrame,created:now,status:"Pendente"};
       await rows.replaceOne({_id,status:"Recusado"},row,{upsert:true});
       return res.json({ok:true});
     }
     if(!admin)return res.status(403).json({error:"Apenas administradores podem revisar."});
     const _id=field(b.id,64);
-    if(!["approve","reject"].includes(b.action))throw new Invalid("Ação inválida.");
+    if(!["approve","reject","recover"].includes(b.action))throw new Invalid("Ação inválida.");
+    if(!Number.isSafeInteger(b.created))throw new Invalid("Envio inválido.");
+    const pendingFilter={_id,environment,status:"Pendente" as const,created:b.created};
+    let artwork:Awaited<ReturnType<typeof recoverArtwork>>|undefined;
+    if(b.action!=="reject"){
+      const row=await rows.findOne(pendingFilter);
+      if(!row)throw new Invalid("Envio já revisado ou atualizado.");
+      const draft=validateDraft(b.draft??row.draft);
+      if(draft.url!==row.draft.url)throw new Invalid("A fonte não pode ser trocada.");
+      if(b.frame&&!frameData(b.frame))throw new Invalid("Quadro da capa inválido.");
+      // Only this submission's internal image is accepted, not another pending submission.
+      if(coverId(draft.image)&&coverId(draft.image)!==_id)throw new Invalid("Capa inválida.");
+      artwork=await recoverArtwork(db,row,draft,b.frame);
+      if(b.action==="recover"){
+        const updated=await rows.updateOne(pendingFilter,{$set:{draft:artwork.draft,...(artwork.coverFrame?{coverFrame:artwork.coverFrame}:{})}});
+        if(!updated.matchedCount)throw new Invalid("Envio já revisado ou atualizado.");
+        return res.json({draft:artwork.draft,placeholder:!artwork.coverFrame&&coverId(artwork.draft.image)===_id});
+      }
+    }
     const catalogs=db.collection<SharedCatalog & {_id:string}>("shared_catalogs");
     const result=await client.withSession(session=>session.withTransaction(async()=>{
       const filter={_id,environment,status:"Pendente" as const,created:b.created};
@@ -171,13 +236,13 @@ export default async function handler(req:any,res:any){
         await rows.updateOne(filter,{$set:{status:"Recusado",reviewed,reason:field(b.reason??"",300)}},{session});
         return {ok:true};
       }
-      const draft=validateDraft(b.draft??row.draft);
+      const draft=artwork!.draft;
       if(draft.url!==row.draft.url)throw new Invalid("A fonte não pode ser trocada.");
       const id="catalog-"+environment;
       const stored=await catalogs.findOne({_id:id},{session});
       const next=publishDraft(stored?readStoredCatalog(stored):{version:1,revision:0,items:[]},draft);
       await catalogs.updateOne({_id:id},{$set:next},{session,upsert:true});
-      await rows.updateOne(filter,{$set:{draft,status:"Aprovado",reviewed}},{session});
+      await rows.updateOne(filter,{$set:{draft,status:"Aprovado",reviewed,...(artwork?.coverFrame?{coverFrame:artwork.coverFrame}:{})}},{session});
       if(row.managed)await shareApproved(db,row.managed);
       return {catalog:next};
     }));

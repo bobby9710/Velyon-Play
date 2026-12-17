@@ -44,3 +44,12 @@
 .vc-community .vc-remove:is(:hover,:focus-visible):not(:disabled) {background:#602b3c;border-color:#e38c9f}
 .vc-remove-confirm {margin-top:14px;padding:14px;background:#271b28;border:1px solid #b95e735e;border-radius:12px}
 .vc-remove-confirm p {margin:8px 0 12px}
+
+.vc-artwork {display:flex;gap:16px;align-items:center;padding:14px;border:1px solid #46395e;border-radius:13px;background:#11121d}
+.vc-artwork img,.vc-artwork-empty {width:clamp(110px,30%,210px);max-height:160px;aspect-ratio:16/10;object-fit:contain;background:#0a0b13;border-radius:9px;flex:none}
+.vc-artwork-empty {display:grid;place-items:center;color:#a797cd}
+.vc-artwork p {margin:6px 0}
+.vc-cover-tools {justify-content:flex-start;align-items:flex-start}
+.vc-community .vc-cover-tools button {display:inline-flex;align-items:center;gap:7px}
+.vc-file-cover {flex:1;min-width:180px}
+@media(max-width:480px){.vc-artwork {flex-wrap:wrap}.vc-artwork img,.vc-artwork-empty {width:100%;max-height:200px}}
