@@ -550,7 +550,7 @@ function navigate(destination: string) {
   setQuery("");
   setOpen(false);
 }
-return <div className={kids ? "app kids-mode" : "app"} data-immersive={immersive}>
+return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":"app kids-mode") : "app"} data-immersive={immersive}>
   {open && <button type="button" className="sidebar-scrim" aria-label="Fechar menu" onClick={() => setOpen(false)}/>}
   <aside className={open ? "sidebar open" : "sidebar"} id="app-sidebar">
     <Brand/>
@@ -599,7 +599,10 @@ return <div className={kids ? "app kids-mode" : "app"} data-immersive={immersive
     refresh={() => refreshProgress(n => n + 1)}/>
   {(loadingShared || loadingCatalog) && <LoadingPosters/>}
   {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/>}
-</>:page==="Rádio"&&!kids?null:page==="Shorts"?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts profile={profile} catalog={kids?undefined:sharedCatalog?.items} savedOnly={savedShorts} upload={()=>{navigate("Comunidade");setSendShort(true)}}/></Suspense>:page==="Música"&&!kids?<MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>{page==="Favoritos"&&!kids&&<button data-focusable className="secondary" onClick={()=>{setSavedShorts(true);setPage("Shorts")}}>Shorts salvos</button>}
+</>:page==="Rádio"&&!kids?null:page==="Shorts"?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts kidsHeader={kids?<><button data-focusable className="vs-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(!open)}><Menu size={20}/></button>
+      <h1>Shorts Kids</h1>
+      <button data-focusable className="vs-immersive" aria-label={immersive?"Sair do modo imersivo":"Modo imersivo"} aria-pressed={immersive} onClick={toggleImmersive}>{immersive?<Minimize size={18}/>:<Fullscreen size={18}/>}</button>
+      <button data-focusable className="vs-exit" aria-label="Sair do Kids" onClick={()=>navigate("Sair do Kids")}>Sair</button></>:undefined} profile={profile} catalog={kids?undefined:sharedCatalog?.items} savedOnly={savedShorts} upload={()=>{navigate("Comunidade");setSendShort(true)}}/></Suspense>:page==="Música"&&!kids?<MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>{page==="Favoritos"&&!kids&&<button data-focusable className="secondary" onClick={()=>{setSavedShorts(true);setPage("Shorts")}}>Shorts salvos</button>}
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
   <button data-focusable aria-pressed={scheduleView} onClick={() => setScheduleView(true)}><Layers size={18}/> Programação</button>

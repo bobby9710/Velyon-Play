@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,GripHorizontal} from "lucide-react";
+import {Star,BookOpen,Trophy,Smile,Music,Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,GripHorizontal} from "lucide-react";
 import type {Item} from "./catalog";
 import {kidsYoutubeAllowed,profileKey,type Profile} from "./profiles";
 import {shortsCaptionsOff} from "./youtubeCaptions";
@@ -12,6 +12,7 @@ import "./shorts.css";
 type Clip={id:string;title:string;author:string;image:string;youtubeId?:string;stream?:string;category?:"Aprender"|"Desafios"|"Diversão"|"Música"};
 type Social={liked:boolean;saved:boolean;likes:number;count:number;comments:{id:string;name:string;text:string;mine:boolean;created:number}[]};
 const tabs=["Para você","Comunidade","Salvos"];
+const kidsIcons=[Star,BookOpen,Trophy,Smile,Music,Bookmark];
 const kidsTabs=["Para você","Aprender","Desafios","Diversão","Música","Salvos"];
 const deepLink=new URLSearchParams(location.search).get("short");
 // A non-behavioral local counter rotates the existing curated list, without tracking views.
@@ -28,7 +29,7 @@ function kidsList(remote:Clip[],tab:number,saved:string[],entry:number){
   return filtered.length>1&&filtered[0]?.id===home[0]?.id?rotate(filtered,1):filtered;
 }
 type YTPlayer=InstanceType<Awaited<ReturnType<typeof loadYouTubeApi>>["Player"]>;
-function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:()=>void;auto:boolean;muted:boolean;sound:(muted:boolean)=>void;visible:boolean;kids?:boolean}){
+function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls}:{kidsControls?:(play:React.ReactNode,sound:React.ReactNode)=>React.ReactNode;clip:Clip;next:()=>void;auto:boolean;muted:boolean;sound:(muted:boolean)=>void;visible:boolean;kids?:boolean}){
   const mount=useRef<HTMLDivElement>(null);
   const video=useRef<HTMLVideoElement>(null);
   const mediaBox=useRef<HTMLDivElement>(null);
@@ -173,23 +174,23 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
     });
     return ()=>{cancelled=true};
   },[canPlay,clip.id,error,ended]);
+  const replay=<button data-focusable className="vs-replay" aria-label={error?"Vídeo indisponível · Próximo":"Assistir novamente"} title={error?"Vídeo indisponível · Próximo":"Assistir novamente"} onClick={()=>{if(error){setFailedId(null);next()}else{setEndedId(null);setPlaying(false)}}}>{error?<ChevronDown size={18}/>:<Play size={18}/>}<span>{error?"Próximo":"Repetir"}</span></button>;
+  const play=<button data-focusable disabled={!canPlay||!!yt&&!ready} aria-label={playing?"Pausar":"Reproduzir"} title={playing?"Pausar":"Reproduzir"} onClick={toggle}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>;
+  const volume=<button data-focusable disabled={!canPlay||error||ended||!!yt&&!ready} aria-label={muted?"Ativar som":"Silenciar"} title={muted?"Ativar som":"Silenciar"} onClick={toggleSound}>{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>;
   return <>
     <div ref={mediaBox} className="vs-media" style={{backgroundImage:'url('+JSON.stringify(clip.image)+')'}}>
       {canPlay&&!error&&!ended&&(yt?<div className="vs-iframe" ref={mount}/>:drive?<iframe title={clip.title} tabIndex={-1} allowFullScreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" src={drive}/>:<video ref={video} playsInline muted={muted} loop={!auto} src={clip.stream} poster={clip.image} onEnded={()=>{if(auto)next()}} onError={()=>setFailedId(clip.id)}
       onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onClick={toggle}/>)}
     </div>
-    <div className="vs-meta">
-      <div className="vs-description"><strong title={clip.title}>{clip.title}</strong><span>{clip.author}{yt?" · YouTube":""}</span></div>
-      {canPlay&&(error||ended)?<button data-focusable className="vs-replay" aria-label={error?"Vídeo indisponível · Próximo":"Assistir novamente"} title={error?"Vídeo indisponível · Próximo":"Assistir novamente"} onClick={()=>{if(error){setFailedId(null);next()}else{setEndedId(null);setPlaying(false)}}}>{error?<ChevronDown size={18}/>:<Play size={18}/>}<span>{error?"Próximo":"Repetir"}</span></button>:
-      !drive&&!nativeControls&&canPlay&&<div className="vs-player-controls">
-        <button data-focusable disabled={!!yt&&!ready} aria-label={playing?"Pausar":"Reproduzir"} title={playing?"Pausar":"Reproduzir"} onClick={toggle}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>
-        <button data-focusable disabled={!!yt&&!ready} aria-label={muted?"Ativar som":"Silenciar"} title={muted?"Ativar som":"Silenciar"} onClick={toggleSound}>{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>
-      </div>}
+    <div className="vs-meta" title={kids?"Arraste para trocar de vídeo":undefined}>
+      <div className="vs-description"><strong title={clip.title}>{clip.title}</strong><span>{clip.author}{yt&&!kids?" · YouTube":""}</span></div>
+      {!kids&&(canPlay&&(error||ended)?replay:!drive&&!nativeControls&&canPlay&&<div className="vs-player-controls">{play}{volume}</div>)}
     </div>
+    {kidsControls?.(error||ended?replay:play,volume)}
   </>;
 }
 
-export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profile;catalog?:Item[];savedOnly:boolean;upload:()=>void}){
+export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader}:{kidsHeader?:React.ReactNode;profile:Profile;catalog?:Item[];savedOnly:boolean;upload:()=>void}){
   const kids=profile.kids===true;
   const allowed=!kids||kidsYoutubeAllowed();
   const options=kids?kidsTabs:tabs;
@@ -360,8 +361,12 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
     }}
     onPointerCancel={()=>{gesture.current=undefined}}
     onClickCapture={e=>{if(e.target instanceof Element&&e.target.closest(".vs-media video")&&Date.now()<suppressClick.current){e.preventDefault();e.stopPropagation();suppressClick.current=0}}}>
-    <header className="vs-head"><h1><Clapperboard/> {kids?"Shorts Kids":"Shorts"}</h1>
-      <div>{options.map((t,i)=><button data-focusable key={t} aria-pressed={tab===i} onClick={()=>{setTab(i);setIndex(0);show(false)}}>{t}</button>)}</div>
+    <header className="vs-head">
+      {kids?<section className="vs-heading">{kidsHeader}</section>:<h1><Clapperboard/> Shorts</h1>}
+      <div>{options.map((t,i)=>{
+        const Icon=kidsIcons[i];
+        return <button data-focusable key={t} aria-pressed={tab===i} onClick={()=>{setTab(i);setIndex(0);show(false)}}>{kids&&<Icon size={17} fill={i===0?"currentColor":"none"}/>}{t}</button>
+      })}</div>
       {!kids&&<button data-focusable className="vs-add" onClick={upload} aria-label="Enviar um Short"><Plus size={18}/><span>Enviar</span></button>}
     </header>
     {!current?<div className="vs-empty">{!allowed?<><Clapperboard size={40}/><h2>Shorts Kids</h2><p>Peça ao responsável para permitir vídeos do YouTube nas configurações do Kids.</p></>:!ready?<div className="vs-loader" role="status">Carregando Shorts…</div>:<>
@@ -369,10 +374,20 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
       <button data-focusable onClick={()=>{if(tab){setTab(0);setIndex(0)}else{setReady(false);setPage(0);reload(n=>n+1)}}}>{tab?"Explorar Shorts":"Tentar novamente"}</button></>}</div>:
     <div className="vs-layout">
       <div className="vs-column" style={{"--step":direction} as React.CSSProperties}>
-        <Media key={current.youtubeId?"youtube":current.id} clip={current} next={()=>move(1)} auto={auto&&clips.length>1} muted={muted} sound={mute} visible={visible&&!(compact&&panel)} kids={kids}/>
-        <div className="vs-gesture" title="Arraste para cima ou para baixo para trocar de Short"><GripHorizontal size={18}/><span>Arraste para trocar</span></div>
+        <Media key={current.youtubeId?"youtube":current.id} clip={current} next={()=>move(1)} auto={auto&&clips.length>1} muted={muted} sound={mute} visible={visible&&!(compact&&panel)} kids={kids}
+          kidsControls={kids?(play,volume)=><>
+            <div className="vs-actions" role="group" aria-label="Controles do Short">
+              <button data-focusable aria-label="Salvar nos favoritos" title={saved.includes(id!)?"Remover dos salvos":"Salvar nos favoritos"} aria-pressed={saved.includes(id!)} onClick={()=>act("saved",!saved.includes(id!))}><Bookmark fill={saved.includes(id!)?"currentColor":"none"}/></button>
+              <button data-focusable aria-label="Anterior" title="Short anterior" disabled={clips.length<2} onClick={()=>move(-1)}><ChevronUp/></button>
+              {play}
+              <button data-focusable aria-label="Próximo" title="Próximo Short" disabled={clips.length<2} onClick={()=>move(1)}><ChevronDown/></button>
+              {volume}
+            </div>
+            <button data-focusable className="vs-kids-auto" aria-label="Rolagem automática" aria-pressed={auto} title={auto?"Desativar avanço automático":"Ativar avanço automático"} onClick={()=>setAuto(v=>!v)}><Repeat size={17}/></button>
+          </>:undefined}/>
+        {!kids&&<div className="vs-gesture" title="Arraste para cima ou para baixo para trocar de Short"><GripHorizontal size={18}/><span>Arraste para trocar</span></div>}
       </div>
-      <div className="vs-actions">
+      {!kids&&<div className="vs-actions">
         {!kids&&<><button data-focusable disabled={busy||!social} aria-label="Curtir" aria-pressed={!!social?.liked} onClick={()=>act("liked",!social?.liked)}><Heart fill={social?.liked?"currentColor":"none"}/>{social?.likes??"–"}</button>
         <button data-focusable aria-label="Comentários" onClick={()=>show(!panel)}><MessageCircle/>{social?.count??"–"}</button></>}
         <button data-focusable disabled={!kids&&(busy||!social)} aria-label="Salvar nos favoritos" aria-pressed={kids?saved.includes(id!):!!social?.saved} onClick={()=>act("saved",kids?!saved.includes(id!):!social?.saved)}><Bookmark fill={(kids?saved.includes(id!):social?.saved)?"currentColor":"none"}/>{(kids?saved.includes(id!):social?.saved)?"Salvo":"Salvar"}</button>
@@ -380,7 +395,7 @@ export default function Shorts({profile,catalog,savedOnly,upload}:{profile:Profi
         <button data-focusable aria-label="Anterior" title="Short anterior" disabled={clips.length<2} onClick={()=>move(-1)}><ChevronUp/><span>Anterior</span></button>
         <button data-focusable aria-label="Próximo" title="Próximo Short" disabled={clips.length<2} onClick={()=>move(1)}><ChevronDown/><span>Próximo</span></button>
         <button data-focusable className="vs-auto" aria-label="Rolagem automática" aria-pressed={auto} title={auto?"Desativar avanço automático":"Ativar avanço automático"} onClick={()=>setAuto(v=>!v)}><Repeat/><span>{auto?"Auto ligado":"Auto desligado"}</span></button>
-      </div>
+      </div>}
       {panel&&<aside className="vs-comments" aria-label="Comentários do Velyon">
         <header><strong>Comentários · {social?.count??0}</strong><button autoFocus aria-label="Fechar comentários" onClick={()=>{show(false);root.current?.focus()}}><X/></button></header>
         <div>{social?.comments.length===0&&<p>Seja o primeiro a comentar.</p>}

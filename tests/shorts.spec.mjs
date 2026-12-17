@@ -107,6 +107,22 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   const feed=page.locator(".vs-kids");
   const btn=name=>feed.getByRole("button",{name,exact:true});
   await expect(btn("Começar a assistir")).toHaveCount(0);
+  await expect(feed.getByRole("heading",{name:"Shorts Kids"})).toBeVisible();
+  await expect(feed.locator(".vs-actions button")).toHaveCount(5);
+  await expect(btn("Pausar")).toBeVisible();
+  await btn("Pausar").click();
+  await btn("Reproduzir").click();
+  await expect(btn("Pausar")).toBeVisible();
+  const stage=await feed.locator(".vs-media").boundingBox();
+  const bar=await feed.locator(".vs-actions").boundingBox();
+  const head=await feed.locator(".vs-head").boundingBox();
+  expect(stage.y).toBeGreaterThanOrEqual(head.y+head.height-1);
+  expect(bar.y+bar.height).toBeLessThanOrEqual(820);
+  if(width===390){
+    expect(bar.y).toBeGreaterThan(stage.y+stage.height);
+    await expect(btn("Sair do Kids")).toBeVisible();
+  }else expect(bar.x).toBeGreaterThan(stage.x+stage.width);
+  await expect(btn("Rolagem automática")).toBeInViewport({ratio:1});
   await expect(feed.locator("iframe")).toHaveAttribute("src",/mute=0/);
   await expect(btn("Silenciar")).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>window.testPlayer?.videoId)).toBe("abcdefghijk");
@@ -122,7 +138,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   const media=await feed.locator(".vs-media").boundingBox();
   expect(media.width/media.height).toBeCloseTo(9/16,2);
   await expect(feed.locator(".vs-media button")).toHaveCount(0);
-  expect(await page.evaluate(()=>window.testPlayer.playCalls)).toBe(0);
+  expect(await page.evaluate(()=>window.testPlayer.playCalls)).toBe(1);
   // Simulate browser blocking audible autoplay, then recover using the real sound control.
   await page.evaluate(()=>{window.testPlayer.state=-1;window.testPlayer.events.onAutoplayBlocked({target:window.testPlayer})});
   await expect(btn("Ativar som")).toBeVisible();
