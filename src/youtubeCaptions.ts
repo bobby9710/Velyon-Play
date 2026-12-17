@@ -14,3 +14,24 @@ export function defaultCaptionsOff(){
     }catch{/* The external player can choose its own caption preference. */}
   };
 }
+
+
+// Shorts use a minimal player. Try both undocumented module names during
+// startup, even when getOptions is unavailable or the module arrives late.
+// Keep this bounded so API-change events cannot trigger a recursive loop
+// or continuously override a viewer's later manual caption selection.
+export function shortsCaptionsOff(now=Date.now){
+  let start:number|undefined,last=-Infinity,attempts=0,running=false;
+  return (player:CaptionPlayer)=>{
+    if(running||attempts>=8||typeof player.unloadModule!=="function")return;
+    const time=now();
+    start??=time;
+    if(time-start>4000||time-last<120)return;
+    attempts++;last=time;running=true;
+    try{
+      for(const module of ["captions","cc"]){
+        try{player.unloadModule(module)}catch{/* Not present in every SDK build. */}
+      }
+    }finally{running=false}
+  };
+}

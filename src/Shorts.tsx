@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,GripHorizontal} from "lucide-react";
 import type {Item} from "./catalog";
 import {kidsYoutubeAllowed,profileKey,type Profile} from "./profiles";
-import {defaultCaptionsOff} from "./youtubeCaptions";
+import {shortsCaptionsOff} from "./youtubeCaptions";
 import {apiFetch} from "./apiBase";
 import {drivePreview} from "./communitySource";
 import {loadYouTubeApi} from "./EmbeddedPlayer";
@@ -54,7 +54,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
     // Retain a single visible iframe across YouTube clips; do not cover its UI.
     let disposed=false,apiReady=false,fallback=false,started=false,mutedRetry=false;
     let active=advance.current.clip;
-    let captionsOff=defaultCaptionsOff();
+    let captionsOff=shortsCaptionsOff(),playbackCaptionChecked=false;
     let captionTimers:number[]=[];
     const clearCaptions=()=>{captionTimers.forEach(t=>window.clearTimeout(t));captionTimers=[]};
     const checkCaptions=(p:YTPlayer)=>{
@@ -70,7 +70,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
     if(kids)frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
     frame.allow="autoplay; encrypted-media; fullscreen; picture-in-picture";
     frame.referrerPolicy="strict-origin-when-cross-origin";
-    const embed=(id:string,controls=0)=>(kids?"https://www.youtube-nocookie.com/embed/":"https://www.youtube.com/embed/")+id+"?autoplay=1&mute="+(advance.current.muted?1:0)+"&playsinline=1&controls="+controls+"&cc_load_policy=0&enablejsapi=1&rel=0&origin="+encodeURIComponent(location.origin);
+    const embed=(id:string,controls=0)=>(kids?"https://www.youtube-nocookie.com/embed/":"https://www.youtube.com/embed/")+id+"?autoplay=1&mute="+(advance.current.muted?1:0)+"&playsinline=1&controls="+controls+(controls===0?"&disablekb=1&fs=0":"")+"&enablejsapi=1&rel=0&origin="+encodeURIComponent(location.origin);
     frame.src=embed(active.youtubeId!);
     host.replaceChildren(frame);
     setReady(false);setNativeControls(false);setPlaying(false);
@@ -78,7 +78,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
       const desired=advance.current.clip;
       if(disposed||!desired.youtubeId||active.id===desired.id||!apiReady&&!fallback)return;
       active=desired;frame.title=desired.title;started=false;mutedRetry=false;setPlaying(false);
-      clearCaptions();captionsOff=defaultCaptionsOff();
+      clearCaptions();captionsOff=shortsCaptionsOff();playbackCaptionChecked=false;
       if(fallback){frame.src=embed(desired.youtubeId,1);return}
       const p=player.current;
       if(!p)return;
@@ -121,7 +121,15 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
         },
         onStateChange:e=>{
           if(disposed||active.id!==advance.current.clip.id)return;
-          if(e.data===1){started=true;captionsOff(e.target);setPlaying(true)}
+          if(e.data===1){
+            started=true;
+            if(!playbackCaptionChecked){
+              // A video may buffer before PLAYING; begin a fresh bounded
+              // startup window here, not only when the iframe is ready.
+              playbackCaptionChecked=true;captionsOff=shortsCaptionsOff();checkCaptions(e.target);
+            }else captionsOff(e.target);
+            setPlaying(true);
+          }
           if(e.data===2||e.data===0)setPlaying(false);
           if(e.data===0&&started){
             started=false;

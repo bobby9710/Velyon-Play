@@ -100,3 +100,26 @@ test("legendas do YouTube são desligadas uma vez na inicialização quando o SD
   loaded=true;off(player);off(player);assert.equal(calls,1);
   defaultCaptionsOff()({});
 });
+
+test("Shorts tenta captions e cc separadamente com SDK parcial, eventos recursivos e janela limitada",async()=>{
+  const {shortsCaptionsOff}=await import("../../src/youtubeCaptions.ts");
+  let time=1000,loaded=false,changes=0;
+  const calls=[];
+  const off=shortsCaptionsOff(()=>time);
+  const player={unloadModule(m){
+    calls.push(m);
+    if(m==="captions")throw Error("not supported");
+    if(loaded){loaded=false;changes++;off(player);}
+  }};
+  off({}); // Missing SDK method must not consume the retry window.
+  off(player);off(player);
+  assert.deepEqual(calls,["captions","cc"]);
+  time+=800;loaded=true;off(player);
+  assert.equal(changes,1);
+  assert.equal(calls.length,4);
+  time+=4500;loaded=true;off(player);
+  assert.equal(changes,1);assert.equal(calls.length,4);
+  // A new Short gets its own startup window.
+  const next=shortsCaptionsOff(()=>time);next(player);
+  assert.equal(changes,2);
+});
