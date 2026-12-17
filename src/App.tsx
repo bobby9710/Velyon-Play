@@ -1,4 +1,4 @@
-import {Users} from "lucide-react";
+import {Users,GalleryVerticalEnd as ShortsIcon} from "lucide-react";
 import {drivePreview} from "./communitySource";
 import {Fullscreen,Minimize} from "lucide-react";
 import {updateMusic} from "./music/library";
@@ -44,7 +44,8 @@ const CloudDriveSettings = lazy(() => import("./CloudDriveSettings"));
 const CatalogEditor = lazy(() => import("./CatalogEditor"));
 const Community = lazy(()=>import("./Community"));
 const SharedCatalogAdmin = lazy(() => import("./SharedCatalogAdmin"));
-const NAV=[{id:"Início",icon:Home},{id:"TV ao Vivo",icon:Tv},{id:"Rádio",icon:Radio},{id:"Filmes",icon:Clapperboard},{id:"Séries",icon:Layers},{id:"Animes",icon:Sparkles},{id:"Doramas",icon:Globe},{id:"Curtas",icon:Scissors},{id:"Música",icon:Music},{id:"Pesquisar",icon:Search},{id:"Favoritos",icon:Heart},{id:"Histórico",icon:History},{id:"Configurações",icon:Settings},{id:"Comunidade",icon:Users},{id:"Admin",icon:SlidersHorizontal}];
+const Shorts=lazy(()=>import("./Shorts"));
+const NAV=[{id:"Início",icon:Home},{id:"TV ao Vivo",icon:Tv},{id:"Rádio",icon:Radio},{id:"Filmes",icon:Clapperboard},{id:"Séries",icon:Layers},{id:"Animes",icon:Sparkles},{id:"Doramas",icon:Globe},{id:"Curtas",icon:Scissors},{id:"Shorts",icon:ShortsIcon},{id:"Música",icon:Music},{id:"Pesquisar",icon:Search},{id:"Favoritos",icon:Heart},{id:"Histórico",icon:History},{id:"Configurações",icon:Settings},{id:"Comunidade",icon:Users},{id:"Admin",icon:SlidersHorizontal}];
 function OfficialChannelLink({ item }: { item: Item }) {
   const address = liveCatalog.find(channel => channel.id === item.id)?.sourcePage;
   return address ? <a className="secondary" data-focusable href={address} target="_blank" rel="noreferrer">
@@ -195,7 +196,11 @@ function updateSpotlight(settings: SpotlightSettings) {
   setSpotlightSettings(settings);
   try { saveSpotlightSettings(settings); } catch {}
 }
-const [page,setPageState]=useState("Início");const {items:catalogItems,loading:loadingCatalog,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists(!Capacitor.isNativePlatform() || page === "TV ao Vivo" || page === "Animes");
+const [page,setPageState]=useState(!kids&&new URLSearchParams(location.search).has("short")?"Shorts":"Início");
+const [savedShorts,setSavedShorts]=useState(false);
+const [sendShort,setSendShort]=useState(false);
+useEffect(()=>{if(page==="Shorts"){floating.current?.close();setRadioMounted(false);if(playing)stopPlayback()}},[page]);
+const {items:catalogItems,loading:loadingCatalog,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists(!Capacitor.isNativePlatform() || page === "TV ao Vivo" || page === "Animes");
 const drive = useDriveCatalog();
 const { catalog: sharedCatalog, loading: loadingShared, update: updateSharedCatalog } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess);
 const [revisions, setRevisions] = useState(readRevisions);
@@ -227,7 +232,7 @@ const baseItems=useMemo(()=>mergeCatalogs([liveCatalog,visibleCatalog,...iptvLis
   [visibleCatalog,iptvLists]);
 const driveItems = useMemo(() => applyDriveEdits(drive.items, sharedCatalog?.driveEdits), [drive.items, sharedCatalog]);
 const items = useMemo(() => {
-  const shared = sharedCatalog?.items ?? [];
+  const shared = (sharedCatalog?.items ?? []).filter(i=>i.genre!=="Shorts");
   return kids ? kidsItems([...baseItems, ...driveItems], shared, new Set(kidsApprovals), kidsYoutubeAllowed())
     : [...baseItems, ...shared, ...driveItems];
 }, [baseItems, sharedCatalog, driveItems, kids, kidsApprovals]);
@@ -339,6 +344,7 @@ useEffect(() => {
   const key = (event: KeyboardEvent) => {
     const direction = remoteKey(event);
     const target = event.target instanceof HTMLElement ? event.target : null;
+    if(page==="Shorts"&&!open&&target?.closest(".vs-feed")&&(["ArrowDown","ArrowUp","PageUp","PageDown"].includes(direction)||(direction==="Escape"&&document.querySelector(".vs-comments"))))return;
     const editing = !!target && (target.matches("input,textarea,select") || target.isContentEditable);
     if (playing && !miniPlayer && playing.kind !== "Canal" && !editing &&
         ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", "[", "]"].includes(direction)) {
@@ -534,7 +540,7 @@ const kidsFeatured = kids && page === "Início"
  const kidsMusicCollections = groupTitles(kidsMusical);
 const profileName = profile.name;
 function navigate(destination: string) {
-  setPage(destination);
+  setSendShort(false);setSavedShorts(false);setPage(destination);
   setQuery("");
   setOpen(false);
 }
@@ -587,7 +593,7 @@ return <div className={kids ? "app kids-mode" : "app"} data-immersive={immersive
     refresh={() => refreshProgress(n => n + 1)}/>
   {(loadingShared || loadingCatalog) && <LoadingPosters/>}
   {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/>}
-</>:page==="Rádio"&&!kids?null:page==="Música"&&!kids?<MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>
+</>:page==="Rádio"&&!kids?null:page==="Shorts"&&!kids?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts profile={profile} catalog={sharedCatalog?.items} savedOnly={savedShorts} upload={()=>{navigate("Comunidade");setSendShort(true)}}/></Suspense>:page==="Música"&&!kids?<MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>{page==="Favoritos"&&!kids&&<button data-focusable className="secondary" onClick={()=>{setSavedShorts(true);setPage("Shorts")}}>Shorts salvos</button>}
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
   <button data-focusable aria-pressed={scheduleView} onClick={() => setScheduleView(true)}><Layers size={18}/> Programação</button>
@@ -617,7 +623,7 @@ return <div className={kids ? "app kids-mode" : "app"} data-immersive={immersive
       </>}
     </div>
   </>}/></Suspense>
-:page==="Comunidade"&&!kids?<Suspense fallback={<p>Abrindo comunidade…</p>}><Community/></Suspense>
+:page==="Comunidade"&&!kids?<Suspense fallback={<p>Abrindo comunidade…</p>}><Community shortMode={sendShort}/></Suspense>
 :page==="Admin"&&!kids?<Suspense fallback={<p role="status">Abrindo painel…</p>}>
   <SharedCatalogAdmin driveItems={driveItems} refreshDrive={drive.refresh} onUpdate={updateSharedCatalog}/>
     <CatalogEditor draft={editorDraft} setDraft={setEditorDraft} active={revisions.active} previous={revisions.previous}
@@ -628,7 +634,7 @@ return <div className={kids ? "app kids-mode" : "app"} data-immersive={immersive
     <RadioScreen expanded={page === "Rádio"} onExpand={() => navigate("Rádio")}
       onStart={() => { floating.current?.close(); if (musicPlaying) stopPlayback(); setRadioMounted(true); }} onDismiss={() => setRadioMounted(false)}/>
   </Suspense>}
-{desktopStatus&&<div role="status" className="desktop-status">{desktopStatus}<button onClick={()=>setDesktopStatus("")}>Fechar aviso</button></div>}</main><nav className="mobile-bottom" aria-label="Navegação principal">{nav.filter(n=>kids || ["Início","TV ao Vivo","Rádio","Pesquisar","Favoritos"].includes(n.id)).map(({id,icon:Icon})=><button key={id} aria-current={page===id?"page":undefined} className={page===id?"active":""} onClick={()=>{setPage(id);setQuery("");setOpen(false);window.scrollTo(0,0)}}><Icon size={21}/><span>{id==="TV ao Vivo"?"TV":id}</span></button>)}</nav>{detail&&canOpen(detail)&&<div className="modal-backdrop" onClick={()=>setDetail(null)}><div key={detail.id} className={detail.kind==="Canal"?"detail channel-detail":"detail title-dialog"} role="dialog" aria-modal="true" aria-label={detail.title} onClick={e=>e.stopPropagation()}><button autoFocus data-focusable className="close" onClick={()=>setDetail(null)} aria-label="Fechar"><X/></button>{detail.kind==="Canal"?<img src={detail.image} alt="" onError={e=>{if(!e.currentTarget.src.endsWith("/favicon.svg"))e.currentTarget.src=iconUrl}}/>:
+{desktopStatus&&<div role="status" className="desktop-status">{desktopStatus}<button onClick={()=>setDesktopStatus("")}>Fechar aviso</button></div>}</main><nav className="mobile-bottom" aria-label="Navegação principal">{nav.filter(n=>kids || ["Início","TV ao Vivo","Shorts","Pesquisar","Favoritos"].includes(n.id)).map(({id,icon:Icon})=><button key={id} aria-current={page===id?"page":undefined} className={page===id?"active":""} onClick={()=>{navigate(id);window.scrollTo(0,0)}}><Icon size={21}/><span>{id==="TV ao Vivo"?"TV":id}</span></button>)}</nav>{detail&&canOpen(detail)&&<div className="modal-backdrop" onClick={()=>setDetail(null)}><div key={detail.id} className={detail.kind==="Canal"?"detail channel-detail":"detail title-dialog"} role="dialog" aria-modal="true" aria-label={detail.title} onClick={e=>e.stopPropagation()}><button autoFocus data-focusable className="close" onClick={()=>setDetail(null)} aria-label="Fechar"><X/></button>{detail.kind==="Canal"?<img src={detail.image} alt="" onError={e=>{if(!e.currentTarget.src.endsWith("/favicon.svg"))e.currentTarget.src=iconUrl}}/>:
   <TitleArt item={detail} progress={progressOf(detail.id)} duration={detail.durationMinutes ? formatDuration(detail.durationMinutes) : ""}/>}
 <div className="detail-body">
 {detail.kind==="Canal"&&<><span className="eyebrow">{detail.kind} · {detail.genre}</span><h2>{detail.title}</h2></>}{detail.kind==="Canal"&&<div className="detail-info"><h3>Programação</h3>{programmesFor(guide, detail.epgId).filter(p=>p.stop>now).slice(0,3).map(p=><p key={p.start}>{p.start<=now?"Agora":new Date(p.start).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · {p.title}</p>)}{!programmesFor(guide, detail.epgId).some(p=>p.stop>now)&&<p>{guideStatus==="Programação atualizada"||guideStatus.startsWith("Grade padrão")?"Sem programação para este canal":guideStatus}</p>}</div>}<div className="hero-actions detail-actions"><button data-focusable className="primary" onClick={()=>play(detail)}><Play/> {progressOf(detail.id)>0?"Continuar":"Assistir"}</button><button data-focusable className="secondary" aria-expanded={infoOpen} onClick={()=>setInfoOpen(v=>!v)}><Info/> Mais informações</button>{!kids&&<OfficialChannelLink item={detail}/>}{progressOf(detail.id)>0&&<button data-focusable className="secondary detail-icon" aria-label="Recomeçar" title="Recomeçar" onClick={()=>play(detail,true)}><RotateCcw/></button>}<button data-focusable className="secondary detail-icon" aria-label={favorites.includes(detail.id)?"Remover favorito":"Favoritar"} title={favorites.includes(detail.id)?"Remover favorito":"Favoritar"} aria-pressed={favorites.includes(detail.id)} onClick={()=>toggle(detail)}><Heart fill={favorites.includes(detail.id)?"currentColor":"none"}/></button></div>{!infoOpen && detail.kind!=="Canal" && detail.description && <p className="title-intro">{detail.description}</p>}

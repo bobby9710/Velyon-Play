@@ -40,9 +40,9 @@ function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>vo
   const category=communityCategory(draft);
   function changeType(value:CommunityCategory){
     const episodic=["Série","Dorama","Anime"].includes(value);
-    const marker=["Dorama","Curta","Documentário"].includes(category);
+    const marker=["Dorama","Curta","Documentário","Shorts"].includes(category);
     change({...draft,kind:value==="Anime"?"Anime":episodic?"Série":"Filme",
-      genre:["Dorama","Curta","Documentário"].includes(value)?value:marker?"":draft.genre,
+      genre:["Dorama","Curta","Documentário","Shorts"].includes(value)?value:marker?"":draft.genre,
       ...(value==="Filme"&&draft.durationMinutes!==undefined&&draft.durationMinutes<40?{durationMinutes:undefined}:{})});
   }
   const text=(field:"title"|"genre"|"seriesTitle"|"image",label:string)=><label>{label}
@@ -50,8 +50,8 @@ function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>vo
       type={field==="image"?"url":"text"} value={draft[field]} onChange={e=>change({...draft,[field]:e.target.value})}/></label>;
   return <div className="vc-fields">
     <label>Tipo<select data-focusable value={category} onChange={e=>changeType(e.target.value as CommunityCategory)}>
-      {["Filme","Série","Dorama","Anime","Curta","Documentário"].map(v=><option key={v}>{v}</option>)}</select></label>
-    {["Dorama","Curta","Documentário"].includes(draft.genre)?<label>Gênero<input value={draft.genre} readOnly/></label>:text("genre","Gênero")}
+      {["Filme","Série","Dorama","Anime","Curta","Documentário","Shorts"].map(v=><option key={v}>{v}</option>)}</select></label>
+    {["Dorama","Curta","Documentário","Shorts"].includes(draft.genre)?<label>Gênero<input value={draft.genre} readOnly/></label>:text("genre","Gênero")}
     {draft.kind==="Filme"&&<label>Duração em minutos (opcional)<input data-focusable type="number" min="0.1" max="1440" step="any" value={draft.durationMinutes||""} onChange={e=>change({...draft,durationMinutes:Number(e.target.value)||undefined})}/></label>}
     {draft.kind!=="Filme"&&<>
       {text("seriesTitle","Nome da série ou anime")}
@@ -65,9 +65,30 @@ function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>vo
   </div>
 }
 
-export default function Community({adminKey,onPublish}:{adminKey?:string;onPublish?:(c:SharedCatalog)=>void}){
+function CommentReview({adminKey}:{adminKey:string}){
+  const [list,setList]=useState<{id:string;clip:string;name:string;text:string}[]>([]);
+  const [feedback,setFeedback]=useState("");
+  async function review(id?:string){
+    setFeedback("Atualizando…");
+    try{
+      const r=await apiFetch("/api/community?shorts=1&profile=default&moderate=1",{headers:{Authorization:"Bearer "+adminKey,"Content-Type":"application/json"},
+        ...(id?{method:"POST",body:JSON.stringify({action:"delete",id})}:{})});
+      if(!r.ok)throw Error();
+      const data=await r.json();
+      setList(data.list);setFeedback(data.list.length?"":"Nenhum comentário.");
+    }catch{setFeedback("Não foi possível carregar os comentários.")}
+  }
+  return <details className="vc-panel" onToggle={e=>{if(e.currentTarget.open)void review()}}>
+    <summary>Comentários dos Shorts</summary><p role="status">{feedback}</p>
+    {list.map(c=><article key={c.id}><strong>{c.name}</strong><p>{c.text}</p>
+      <div className="vc-line"><a target="_blank" rel="noreferrer" href={c.clip.startsWith("yt-")?"https://www.youtube.com/watch?v="+c.clip.slice(3):"/?short="+encodeURIComponent(c.clip)}>Abrir vídeo</a>
+      <button className="secondary vc-remove" onClick={()=>{if(window.confirm("Excluir este comentário?"))void review(c.id)}}>Excluir comentário</button></div></article>)}
+  </details>
+}
+
+export default function Community({adminKey,onPublish,shortMode=false}:{shortMode?:boolean;adminKey?:string;onPublish?:(c:SharedCatalog)=>void}){
   const admin=adminKey!==undefined;
-  const [uploadMode,setUploadMode]=useState(false);
+  const [uploadMode,setUploadMode]=useState(shortMode);
   const [storage,setStorage]=useState<"loading"|"ready"|"configuration"|"no-account"|"error">("loading");
   const available=storage==="ready";
   async function checkStorage(){
@@ -118,7 +139,7 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
         request(undefined,{action:"identify",...(uploadMode?{fileName:file?.name}:{url:normalizeLink(url)}),hint}),
         uploadMode&&file?readVideoDuration(file):Promise.resolve(undefined)
       ]);
-      setDraft({...result.draft,durationMinutes:duration??result.draft.durationMinutes});
+      setDraft({...result.draft,...(shortMode||!uploadMode&&/youtube\.com\/shorts\//i.test(url)?{kind:"Filme",genre:"Shorts"}:{}),durationMinutes:duration??result.draft.durationMinutes});
       setNotice("Confira os dados sugeridos e complete os campos que faltam.");
     });
   }
@@ -130,6 +151,7 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
   },[url,hint,admin,draft,file,uploadMode]);
   function send(){
     void run(async()=>{
+      if(draft?.genre==="Shorts"&&(draft.durationMinutes||0)>3)throw Error("Shorts devem ter até 3 minutos.");
       if(uploadMode){
         if(!file||!draft||!allowed)throw Error("Selecione o arquivo e confirme os direitos de compartilhamento.");
         const started=performance.now();
@@ -153,8 +175,10 @@ export default function Community({adminKey,onPublish}:{adminKey?:string;onPubli
     });
   }
   return <div className="vc-community">
+    {admin&&adminKey&&<CommentReview adminKey={adminKey}/>}
     {!admin&&<section className="vc-panel">
-      <h2><CloudUpload/> Enviar conteúdo</h2>
+      <h2><CloudUpload/> {shortMode?"Enviar Short":"Enviar conteúdo"}</h2>
+      {shortMode&&<p>Escolha um vídeo vertical de até 3 minutos. Ele ficará disponível após aprovação.</p>}
       <div className="vc-line vc-mode">
         <button type="button" data-focusable disabled={busy} aria-pressed={!uploadMode} onClick={()=>{if(uploadMode){reset();setFile(undefined);setUploadMode(false);setNotice("")}}}><Link2 size={17}/> Compartilhar link</button>
         <button type="button" data-focusable disabled={busy} aria-pressed={uploadMode} onClick={()=>{if(!uploadMode){reset();setUrl("");setHint("");setUploadMode(true);setNotice("")}}}><CloudUpload size={17}/> Enviar arquivo</button>

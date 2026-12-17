@@ -57,7 +57,7 @@ function playWithAudio(player: YouTubePlayer) {
   player.playVideo();
 }
 
-function loadYouTubeApi(): Promise<YouTubeApi> {
+export function loadYouTubeApi(): Promise<YouTubeApi> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (youtubeApiPromise) return youtubeApiPromise;
   youtubeApiPromise = new Promise<YouTubeApi>((resolve, reject) => {

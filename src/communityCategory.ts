@@ -1,9 +1,10 @@
 import type {ImportDraft} from "./catalogImport.ts";
 
-export type CommunityCategory="Filme"|"Série"|"Dorama"|"Anime"|"Curta"|"Documentário";
+export type CommunityCategory="Shorts"|"Filme"|"Série"|"Dorama"|"Anime"|"Curta"|"Documentário";
 const normalized=(s:string)=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().trim();
 
 export function communityCategory(d:ImportDraft):CommunityCategory{
+  if(normalized(d.genre)==="shorts")return "Shorts";
   if(d.kind==="Anime")return "Anime";
   if(d.kind==="Série")return /\b(doramas?|[kjc][- ]?drama)\b/.test(normalized(d.genre))?"Dorama":"Série";
   if(/\bdocumentari[oa]s?\b/.test(normalized(d.genre)))return "Documentário";
@@ -11,7 +12,7 @@ export function communityCategory(d:ImportDraft):CommunityCategory{
     (d.durationMinutes!==undefined&&d.durationMinutes>0&&d.durationMinutes<40))return "Curta";
   return "Filme";
 }
-const folderNames:Record<CommunityCategory,string>={Filme:"Filmes","Série":"Séries",Dorama:"Doramas",Anime:"Animes",Curta:"Curtas","Documentário":"Documentários"};
+const folderNames:Record<CommunityCategory,string>={Shorts:"Shorts",Filme:"Filmes","Série":"Séries",Dorama:"Doramas",Anime:"Animes",Curta:"Curtas","Documentário":"Documentários"};
 export const folderName=(s:string)=>Array.from(s.normalize("NFC").replace(/[\\/\x00-\x1f\x7f]/g," ").replace(/\s+/g," ").trim()).slice(0,140).join("")||"Sem título";
 export function uploadFolders(d:ImportDraft){
   const episodic=d.kind!=="Filme";

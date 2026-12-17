@@ -1,3 +1,4 @@
+import {shorts} from "../scripts/shorts.ts";
 import {shareApproved,DriveError,type Managed} from "../scripts/storage-drive.ts";
 import {randomUUID,createHash} from "node:crypto";
 import {MongoClient} from "mongodb";
@@ -31,6 +32,7 @@ export function validateDraft(d:ImportDraft):ImportDraft{
     throw new Invalid("Informe série, temporada e episódio.");
   if(d.durationMinutes!==undefined&&(!Number.isFinite(d.durationMinutes)||d.durationMinutes<=0||d.durationMinutes>1440))throw new Invalid("Duração inválida.");
   if(d.year!==undefined&&(!Number.isInteger(d.year)||d.year<1888||d.year>2100))throw new Invalid("Ano inválido.");
+  if(d.genre==="Shorts"&&d.durationMinutes&&d.durationMinutes>3)throw new Invalid("Shorts devem ter até 3 minutos.");
   return {title,kind,url,original:"",seriesTitle,season:kind==="Filme"?1:d.season,episode:kind==="Filme"?0:d.episode,
     image,genre:field(d.genre,100),description:field(d.description,4000),year:d.year,durationMinutes:d.durationMinutes};
 }
@@ -54,6 +56,7 @@ export async function identify(input:string,hint="",fetcher=fetch){
   const original=name.replace(/\.(mp4|webm|mkv|m3u8)$/i,"").replace(/[._]+/g," ").slice(0,250);
   const draft=draftFromSource(url,{...metadata,original});
   if(drive&&!name)draft.title="";
+  if(youtubeId&&url.includes("/shorts/"))draft.genre="Shorts";
   draft.description=draft.description.slice(0,4000);
   const query=(draft.seriesTitle||draft.title).replace(/\s*\(?((?:19|20)\d{2})\)?$/,"").trim();
   const token=process.env.TMDB_READ_TOKEN;
@@ -117,6 +120,10 @@ export default async function handler(req:any,res:any){
   try{
     client??=new MongoClient(uri,{maxPoolSize:4,serverSelectionTimeoutMS:5000,ignoreUndefined:true});
     const db=client.db("velyon_play");
+    if(req.query?.shorts==="1"){
+      if(!owner)return res.status(401).end();
+      return await shorts(db,req,res,owner,environment,admin);
+    }
     const rows=db.collection<Row>("community_submissions");
     if(req.method==="GET"){
       const filter=admin?{environment,status:"Pendente" as const}:{environment,owner:owner!};
