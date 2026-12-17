@@ -1,3 +1,4 @@
+import type {MetadataProvider} from "./metadataSources.ts";
 import type { Item } from "./catalog.ts";
 import { httpsUrl } from "./catalogValidation.ts";
 import { seriesName, videoSource } from "./sharedCatalog.ts";
@@ -16,6 +17,7 @@ export type ImportDraft = {
   genre: string;
   description: string;
   image: string;
+  metadataSources?:MetadataProvider[];
   durationMinutes?: number;
   year?: number;
   trailerId?: string;
@@ -240,7 +242,7 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
     entries.push({
       ...source, ...coordinates, id: "shared-" + newId(), title, kind: draft.kind, image: image!,
       genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
-      durationMinutes: draft.durationMinutes, year: draft.year, trailerId: draft.trailerId, license: license.trim(),
+      durationMinutes: draft.durationMinutes, year: draft.year, metadataSources:draft.metadataSources, trailerId: draft.trailerId, license: license.trim(),
     });
   }
   return { entries, updates, duplicates };

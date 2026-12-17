@@ -1,6 +1,8 @@
 import {shorts} from "../scripts/shorts.ts";
 import {shareApproved,DriveError,type Managed} from "../scripts/storage-drive.ts";
-import {cleanCommunityName,titleKey} from "../scripts/community-title.ts";
+import {cleanCommunityName} from "../scripts/community-title.ts";
+import {resolveMetadata} from "../scripts/metadata.ts";
+import {parseMetadataSources} from "../src/metadataSources.ts";
 import {coverId,coverUrl,driveFrame,frameData} from "../scripts/community-artwork.ts";
 import type {Db} from "mongodb";
 import {randomUUID,createHash} from "node:crypto";
@@ -36,7 +38,8 @@ export function validateDraft(d:ImportDraft):ImportDraft{
   if(d.durationMinutes!==undefined&&(!Number.isFinite(d.durationMinutes)||d.durationMinutes<=0||d.durationMinutes>1440))throw new Invalid("Duração inválida.");
   if(d.year!==undefined&&(!Number.isInteger(d.year)||d.year<1888||d.year>2100))throw new Invalid("Ano inválido.");
   if(d.genre==="Shorts"&&d.durationMinutes&&d.durationMinutes>3)throw new Invalid("Shorts devem ter até 3 minutos.");
-  return {title,kind,url,original:"",seriesTitle,season:kind==="Filme"?1:d.season,episode:kind==="Filme"?0:d.episode,
+  let metadataSources;try{metadataSources=parseMetadataSources(d.metadataSources)}catch{throw new Invalid("Fonte de metadados inválida.")}
+  return {title,kind,url,metadataSources,original:"",seriesTitle,season:kind==="Filme"?1:d.season,episode:kind==="Filme"?0:d.episode,
     image,genre:field(d.genre,100),description:field(d.description,4000),year:d.year,durationMinutes:d.durationMinutes};
 }
 
@@ -67,41 +70,23 @@ export async function identify(input:string,hint="",fetcher=fetch){
 export async function enrichDraft(draft:ImportDraft,original=draft.seriesTitle||draft.title,fetcher=fetch){
   const label=draft.seriesTitle||draft.title;
   const query=label.replace(/\s+\(?((?:19|20)\d{2})\)?$/,"").trim()||label;
-  const token=process.env.TMDB_READ_TOKEN;
-  if(token&&query){
-    try{
-      const type=draft.kind==="Filme"?"movie":"tv";
-      const r=await fetcher("https://api.themoviedb.org/3/search/"+type+"?language=pt-BR&include_adult=false&query="+encodeURIComponent(query),
-        {headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(3500),redirect:"error"});
-      const hits=r.ok?(await r.json()).results:[];
-      const matches=hits.filter((v:any)=>!v.adult&&[v.title,v.name,v.original_title,v.original_name].some(name=>typeof name==="string"&&titleKey(name)===titleKey(query)));
-      const year=String(draft.year||original.match(/\b(?:19|20)\d{2}\b/)?.[0]||"");
-      const dated=year?matches.filter((v:any)=>(v.release_date||v.first_air_date||"").slice(0,4)===year):[];
-      const match=matches.length===1?matches[0]:dated.length===1?dated[0]:undefined;
-      if(match){
-        const genres:Record<number,string>={28:"Ação",12:"Aventura",16:"Animação",35:"Comédia",80:"Crime",99:"Documentário",18:"Drama",10751:"Família",14:"Fantasia",27:"Terror",10402:"Musical",9648:"Mistério",10749:"Romance",878:"Ficção científica",53:"Suspense",10759:"Ação",10765:"Fantasia"};
-        draft.genre ||= genres[match.genre_ids?.[0]]||"";
-        if(type==="movie"&&match.title)draft.title=match.title;
-        else if(type==="tv"&&match.name){
-          draft.seriesTitle=match.name;
-          if(match.origin_country?.includes("JP")&&match.genre_ids?.includes(16))draft.kind="Anime";
-        }
-        if(match.overview)draft.description=match.overview.slice(0,4000);
-        if(/^\/[\w.-]+$/.test(match.poster_path))draft.image="https://image.tmdb.org/t/p/w780"+match.poster_path;
-        else if(!draft.image&&/^\/[\w.-]+$/.test(match.backdrop_path))draft.image="https://image.tmdb.org/t/p/w1280"+match.backdrop_path;
-        draft.year=Number((match.release_date||match.first_air_date||"").slice(0,4))||undefined;
-        if(type==="tv"&&Number.isSafeInteger(match.id)&&draft.episode>0){
-          const episode=await fetcher("https://api.themoviedb.org/3/tv/"+match.id+"/season/"+draft.season+"/episode/"+draft.episode+"?language=pt-BR",
-            {headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(2500),redirect:"error"});
-          if(episode.ok){
-            const details=await episode.json();
-            if(details.name)draft.title=details.name.slice(0,250);
-            if(details.overview)draft.description=details.overview.slice(0,4000);
-          }
-        }
-      }
-    }catch{}
+  if(!query||draft.genre==="Shorts"||draft.genre==="Musical")return draft;
+  const requestedYear=String(draft.year||label.match(/\s+\(?((?:19|20)\d{2})\)?$/)?.[1]||"");
+  const match=await resolveMetadata(draft.kind==="Filme"?"movie":"tv",query,requestedYear,
+    draft.kind!=="Filme"?{season:draft.season,episode:draft.episode}:undefined,fetcher);
+  if(!match)return draft;
+  if(draft.kind==="Filme")draft.title=match.title;
+  else {
+    draft.seriesTitle=match.title;
+    if(match.anime)draft.kind="Anime";
+    if(match.episodeTitle)draft.title=match.episodeTitle;
   }
+  draft.genre ||= match.genre||"";
+  draft.description=match.episodeDescription||match.description||draft.description;
+  draft.image=match.image||draft.image||match.backdrop||"";
+  draft.year ||= Number(match.year)||undefined;
+  if(draft.kind==="Filme")draft.durationMinutes ||= match.duration;
+  draft.metadataSources=[...new Set([...(draft.metadataSources||[]),...(match.metadataSources||[match.provider])])];
   return draft;
 }
 
@@ -123,7 +108,10 @@ async function recoverArtwork(db:Db,row:Row,draft:ImportDraft,submittedFrame?:un
   if(draft.image&&!own)return {draft,coverFrame:candidate};
   if(submittedFrame&&candidate&&!draft.image)return {draft:{...draft,image:coverUrl(row._id)},coverFrame:candidate};
   const enriched=await enrichDraft({...draft,image:""});
-  // A manual review is authoritative. Renaming or changing season/episode here is not allowed.
+  // Preserve reviewed fields and coordinates while filling missing presentation metadata.
+  draft={...draft,genre:draft.genre||enriched.genre,description:draft.description||enriched.description,
+    year:draft.year||enriched.year,durationMinutes:draft.durationMinutes||enriched.durationMinutes,
+    metadataSources:enriched.metadataSources||draft.metadataSources};
   if(enriched.image)return {draft:{...draft,image:enriched.image},coverFrame:candidate};
   const youtubeId=videoSource(draft.url).youtubeId;
   if(youtubeId)return {draft:{...draft,image:"https://i.ytimg.com/vi/"+youtubeId+"/hqdefault.jpg"},coverFrame:candidate};

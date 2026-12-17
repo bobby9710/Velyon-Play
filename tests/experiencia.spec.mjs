@@ -165,7 +165,7 @@ test("admin confirma obra no TMDB e preserva os campos preenchidos", async ({pag
   await page.getByRole("button",{name:"Abrir painel"}).click();
   await page.getByRole("tab", {name:"Editor", exact:true}).click();
   await page.getByLabel("Título cadastrado").selectOption("shared-film");
-  await page.getByRole("button",{name:"Buscar no TMDB"}).click();
+  await page.getByRole("button",{name:"Buscar metadados"}).click();
   await page.getByRole("button",{name:"Horizonte (2024)",exact:true}).click();
   await expect(page.getByLabel("Ano de lançamento")).toHaveValue("2024");
   await expect(page.getByLabel("Sinopse")).toHaveValue("Uma viagem");

@@ -1,9 +1,16 @@
 {
   "functions": {
-    "api/storage.ts": {"maxDuration": 30},
-    "api/community.ts": {"maxDuration": 30},
+    "api/storage.ts": {
+      "maxDuration": 30
+    },
+    "api/community.ts": {
+      "maxDuration": 30
+    },
     "api/catalog-import.ts": {
       "maxDuration": 25
+    },
+    "api/catalog-tmdb.ts": {
+      "maxDuration": 30
     }
   },
   "headers": [

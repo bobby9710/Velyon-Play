@@ -1,3 +1,4 @@
+import {metadataLinks} from "./metadataSources";
 import {storageRequest,transferFile,type Transfer} from "./storageUpload";
 import CommunitySources from "./CommunitySources";
 import {inspectVideo} from "./communityMedia";
@@ -69,6 +70,7 @@ function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>vo
     {text("title",draft.kind==="Filme"?"Título":"Título do episódio")}
     <label>Ano<input data-focusable type="number" min={1888} max={2100} value={draft.year||""} onChange={e=>change({...draft,year:Number(e.target.value)||undefined})}/></label>
     <div className="vc-wide">{text("image","Capa HTTPS (opcional)")}</div>
+    {!!draft.metadataSources?.length&&<p className="vc-wide">Metadados: {draft.metadataSources.map((p,i)=><span key={p}>{i>0?" · ":""}<a style={{display:"inline"}} href={metadataLinks[p]} target="_blank" rel="noreferrer">{p}</a></span>)}</p>}
     <label className="vc-wide">Sinopse<textarea data-focusable rows={4} maxLength={4000} value={draft.description} onChange={e=>change({...draft,description:e.target.value})}/></label>
   </div>
 }
@@ -180,7 +182,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   async function recover(row:Submission,current:ImportDraft,localFrame?:string){
     const result=await request(adminKey,{action:"recover",id:row._id,created:row.created,draft:{...current,image:""},frame:localFrame});
     setDraft(result.draft);
-    setNotice(result.placeholder?"Não há uma capa oficial ou miniatura do vídeo disponível. Você pode extrair um quadro do arquivo original ou aprovar com uma capa provisória.":"Capa recuperada. Confira a prévia e aprove.");
+    setNotice(result.placeholder?"Não há uma capa oficial ou miniatura do vídeo disponível. Você pode extrair um quadro do arquivo original ou aprovar com uma capa provisória.":"Dados e capa atualizados. Confira a prévia e aprove.");
   }
   function openReview(row:Submission){
     reset();select(row);setDraft(row.draft);setNotice("");
@@ -259,7 +261,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
           <Fields draft={draft} change={setDraft}/>
           <Artwork draft={draft} frame={frame} rowId={row._id} adminKey={adminKey} useFrame={()=>setDraft({...draft,image:""})}/>
           <div className="vc-line vc-cover-tools">
-            <button type="button" data-focusable className="secondary" onClick={()=>void run(()=>recover(row,draft,frame))}><Sparkles size={16}/> Buscar capa automaticamente</button>
+            <button type="button" data-focusable className="secondary" onClick={()=>void run(()=>recover(row,draft,frame))}><Sparkles size={16}/> Buscar dados e capa</button>
             <label className="vc-file-cover">Extrair capa do arquivo original<input type="file" accept=".mp4,.webm" data-focusable onChange={e=>{
               const chosen=e.target.files?.[0];e.target.value="";if(!chosen)return;
               void run(async()=>{const media=await inspectVideo(chosen);if(!media.frame)throw Error("Não foi possível extrair um quadro desse arquivo.");setFrame(media.frame);setDraft({...draft,image:""});setNotice("Quadro extraído. Confira a prévia e aprove.")});

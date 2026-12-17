@@ -1,3 +1,4 @@
+import {sameMetadataTitle,type MetadataMatch} from "./metadataSources";
 import { useState } from "react";
 import type { Item } from "./catalog";
 import { canReclassifyImport, catalogImportUrl, importedEntries, importLimit, sourceKey, youtubePlaylistId,
@@ -45,7 +46,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       const response = await apiFetch("/api/catalog-tmdb?" + new URLSearchParams({ type, ...query }), {
         headers: { Authorization: "Bearer " + adminKey }, signal: deadline,
       });
-      if (!response.ok) throw new Error("TMDB indisponível. Revise os dados importados dos vídeos.");
+      if (!response.ok) throw new Error("Metadados indisponíveis. Revise os dados importados dos vídeos.");
       return response.json();
     }
     for (const draft of batch) {
@@ -53,17 +54,18 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       const {type, title, key} = identity(draft);
       if (title.length < 2 || queried.has(key)) continue;
       if (queried.size >= 12) {
-        warnings.add("Até 12 obras consultadas por análise. Selecione as obras restantes antes de usar Atualizar com TMDB.");
+        warnings.add("Até 12 obras consultadas por análise. Selecione as obras restantes antes de usar Atualizar metadados.");
         break;
       }
       queried.add(key);
       try {
         const {matches} = await request(type, {title});
-        const exact = matches.filter((match: {title: string}) => seriesName(match.title) === seriesName(title));
+        const exact = matches.filter((match: MetadataMatch) => [match.title,...match.aliases||[]].some(name=>sameMetadataTitle(name,title)));
         if (exact.length !== 1 || matches.length >= 6) continue;
-        const data = await request(type, {id: String(exact[0].id)});
+        const data = await request(type, {id: String(exact[0].id), ...(exact[0].provider&&exact[0].provider!=="TMDB"?{provider:exact[0].provider}:{})});
         enriched.set(key, {
           image: data.image || undefined,
+          metadataSources:data.metadataSources,
           description: type === "movie" ? data.description || undefined : undefined,
           year: Number(data.year) || undefined,
           trailerId: data.trailerId,
@@ -79,11 +81,12 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       return data ? {
         ...draft,
         image: data.image || draft.image,
+        metadataSources:data.metadataSources||draft.metadataSources,
         description: data.description || draft.description,
         year: draft.year || data.year,
         trailerId: draft.trailerId || data.trailerId,
         durationMinutes: draft.durationMinutes || data.durationMinutes,
-        notice: [draft.notice, "Metadados do TMDB. Confira antes de publicar."].filter(Boolean).join(" "),
+        notice: [draft.notice, "Metadados das fontes disponíveis. Confira antes de publicar."].filter(Boolean).join(" "),
       } : draft;
     });
   }
@@ -275,7 +278,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       </fieldset>;
       })}
       <button data-focusable type="button" disabled={disabled || !selected.length} onClick={() => void enrichSelection()}>
-        Atualizar com TMDB
+        Atualizar metadados
       </button>
       {needsLicense && <label>Licença ou autorização do lote<input data-focusable value={authorization} disabled={disabled}
         onChange={event => authorize(event.target.value)}/></label>}

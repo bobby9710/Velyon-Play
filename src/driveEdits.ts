@@ -1,3 +1,4 @@
+import {parseMetadataSources,type MetadataProvider} from "./metadataSources.ts";
 import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation.ts";
 
@@ -14,6 +15,7 @@ export type DriveEdit = {
   audio?: string;
   subtitles?: boolean;
   trailerId?: string;
+  metadataSources?:MetadataProvider[];
 };
 
 export function parseDriveEdits(value: unknown): DriveEdit[] {
@@ -36,7 +38,7 @@ export function parseDriveEdits(value: unknown): DriveEdit[] {
         (year !== undefined && (!Number.isInteger(year) || year < 1888 || year > 2100)) ||
         (trailerId !== undefined && (typeof trailerId !== "string" || !/^[\w-]{11}$/.test(trailerId))))
       throw new Error("Confira os dados do acervo e use HTTPS para a capa.");
-    return { key, title, genre, description, image, year, audio, subtitles, trailerId };
+    return { key, title, genre, description, image, year, audio, subtitles, trailerId, metadataSources:parseMetadataSources(entry.metadataSources) };
   });
 }
 
@@ -55,6 +57,7 @@ export function applyDriveEdits(items: Item[], edits?: DriveEdit[]) {
       result.image = meta.image || item.image;
       result.year = meta.year;
       result.trailerId = meta.trailerId;
+      result.metadataSources=meta.metadataSources;
       result.audioLanguages = meta.audio ? [meta.audio] : undefined;
       result.subtitleLanguages = meta.subtitles ? ["pt-BR"] : undefined;
     }

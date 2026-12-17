@@ -1,3 +1,5 @@
+import MetadataPanel from "./MetadataPanel";
+import {sameMetadataTitle,type MetadataMatch,type MetadataProvider} from "./metadataSources";
 import StoragePanel from "./StoragePanel";
 import Community from "./Community";
 import { LibraryTable } from "./admin/LibraryTable";
@@ -35,6 +37,7 @@ type Draft = {
   audio: string;
   subtitles: boolean;
   kidsApproved: boolean;
+  metadataSources?:MetadataProvider[];
 };
 
 const empty: Draft = {
@@ -63,8 +66,9 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
   const [selected, select] = useState("");
   const [applyTitle, setApplyTitle] = useState(false);
   const [draft, setDraft] = useState<Draft>(empty);
-  const [matchesTmdb, setMatchesTmdb] = useState<{id: number; title: string; year: string}[]>([]);
+  const [matchesTmdb, setMatchesTmdb] = useState<MetadataMatch[]>([]);
   const [tmdbStatus, setTmdbStatus] = useState("");
+  const [artChoices,setArtChoices]=useState<{url:string;label:string;provider:MetadataProvider}[]>([]);
   const lookup = useRef<AbortController | null>(null);
   const [shelfDraft, setShelfDraft] = useState<{hidden: string[]; order: string[]} | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,7 +128,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     setTmdbStatus("");
     select(id);
     setApplyTitle(false);
-    setMatchesTmdb([]);
+    setMatchesTmdb([]);setArtChoices([]);
     report("");
     setDraft(item && item.kind !== "Canal" ? {
       kind: item.kind, title: item.title, video: item.stream || item.sourcePage || "",
@@ -136,7 +140,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
       year: String(item.year ?? ""), duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
       season: item.season ?? 1, episode: item.episode ?? 1, audio: item.audioLanguages?.[0] || "",
       subtitles: item.subtitleLanguages?.includes("pt-BR") ?? false,
-      kidsApproved: item.kidsApproved === true,
+      kidsApproved: item.kidsApproved === true, metadataSources:item.metadataSources,
     } : empty);
   }
 
@@ -144,32 +148,32 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
   const lookupType = episodic ? "tv" : "movie";
   const catalogOpen = catalog !== null;
 
-  async function enrich(type: string, title: string, adminKey: string, id?: number, automatic = false) {
+  async function enrich(type: string, title: string, adminKey: string, id?: number|string, automatic = false, provider?:MetadataProvider) {
     lookup.current?.abort();
     const controller = new AbortController();
     lookup.current = controller;
-    setTmdbStatus("Consultando o TMDB…");
+    setTmdbStatus("Consultando fontes de metadados…");setArtChoices([]);
     const request = async (params: Record<string, string>) => {
       const response = await apiFetch("/api/catalog-tmdb?" + new URLSearchParams({ type, ...params }), {
         headers: { Authorization: "Bearer " + adminKey }, signal: controller.signal,
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok || !data) throw new Error(data?.error || "Consulta ao TMDB indisponível.");
+      if (!response.ok || !data) throw new Error(data?.error || "Consulta aos metadados indisponível.");
       return data;
     };
     try {
       if (!id) {
         const { matches } = await request({ title });
         if (controller.signal.aborted) return;
-        const exact = matches.filter((match: { title: string }) => seriesName(match.title) === seriesName(title));
-        if (automatic && exact.length === 1 && matches.length < 6) id = exact[0].id;
+        const exact = matches.filter((match: MetadataMatch) => [match.title,...match.aliases||[]].some(name=>sameMetadataTitle(name,title)));
+        if (automatic && exact.length === 1 && matches.length < 6) {id = exact[0].id;provider=exact[0].provider;}
         else {
           setMatchesTmdb(matches);
-          setTmdbStatus(matches.length ? "Selecione a obra correspondente para preencher os dados." : "Nenhum título encontrado no TMDB.");
+          setTmdbStatus(matches.length ? "Selecione a obra correspondente para preencher os dados." : "Nenhum título encontrado nas fontes disponíveis.");
           return;
         }
       }
-      const data = await request({ id: String(id) });
+      const data = await request({ id: String(id), ...(provider&&provider!=="TMDB"?{provider}:{}),...(!automatic?{artwork:"1"}:{}) });
       if (controller.signal.aborted) return;
       setDraft(previous => ({
         ...previous,
@@ -178,9 +182,18 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         description: previous.description || data.description || "",
         duration: previous.duration || (data.duration > 0 ? String(data.duration) : ""),
         trailerId: previous.trailerId || data.trailerId,
+        genre:previous.genre||data.genre||"",
+        metadataSources:[...new Set<MetadataProvider>([...(previous.metadataSources||[]),...(data.metadataSources||[])])],
       }));
+      if(!automatic){
+        const choices=[{url:data.image,label:"Capa encontrada",provider:data.provider||provider||"TMDB"},
+          {url:data.artwork?.image,label:"Pôster Fanart.tv",provider:"Fanart.tv"},
+          {url:data.artwork?.backdrop,label:"Banner Fanart.tv",provider:"Fanart.tv"},
+          {url:data.backdrop,label:"Banner da obra",provider:data.provider||provider||"TMDB"}];
+        setArtChoices(choices.filter((c,i)=>httpsUrl(c.url)&&choices.findIndex(x=>x.url===c.url)===i));
+      }
       setMatchesTmdb([]);
-      setTmdbStatus("Dados do TMDB preenchidos. Revise antes de salvar.");
+      setTmdbStatus("Metadados preenchidos. Revise antes de salvar.");
     } catch (error) {
       if (!controller.signal.aborted) setTmdbStatus((error as Error).message);
     }
@@ -238,7 +251,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           key: drive.seriesId || drive.id, title: (drive.seriesId ? draft.series : draft.title).trim(),
           genre: draft.genre.trim() || "Outros", image: draft.image.trim() || undefined,
           description: draft.description.trim(), year: draft.year ? Number(draft.year) : undefined,
-          trailerId: draft.trailerId, audio: draft.audio, subtitles: draft.subtitles,
+          trailerId: draft.trailerId, metadataSources:draft.metadataSources, audio: draft.audio, subtitles: draft.subtitles,
         }];
         if (drive.seriesId) {
           if ((drive.season !== draft.season || drive.episode !== draft.episode) &&
@@ -273,7 +286,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         id: selected || "shared-" + crypto.randomUUID(), title, kind: draft.kind,
         genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
         image, ...source, license: draft.license.trim(),
-        trailerId: draft.trailerId,
+        trailerId: draft.trailerId, metadataSources:draft.metadataSources,
         year: draft.year ? Number(draft.year) : undefined,
         durationMinutes: draft.duration ? Number(draft.duration) : undefined,
         audioLanguages: draft.audio ? [draft.audio] : undefined,
@@ -319,7 +332,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     if (!editingDrive && (name === "kind" || name === "series")) setApplyTitle(false);
     if (name === "kind" || name === (episodic ? "series" : "title")) {
       lookup.current?.abort();
-      setMatchesTmdb([]);
+      setMatchesTmdb([]);setArtChoices([]);
       setTmdbStatus("");
     }
     setDraft(previous => ({ ...previous, [name]: value }));
@@ -355,10 +368,11 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           <div key={label} className="adm-stat"><strong>{value}</strong><span>{label}</span></div>)}
       </section>
       <div className="adm-tabs" role="tablist" aria-label="Painel">
-        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento"].map(name =>
+        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento","Metadados"].map(name =>
           <button key={name} role="tab" data-focusable aria-selected={tab === name}
             onClick={() => setTab(name)}>{name}</button>)}
       </div>
+      {tab==="Metadados"&&<MetadataPanel adminKey={key.trim()}/>}
       {tab==="Armazenamento"&&<StoragePanel adminKey={key.trim()}/>}
       {tab==="Contribuições"&&<Community adminKey={key.trim()} onPublish={updated=>{
         setCatalog(updated);onUpdate(updated);setRefreshId(id=>id+1);
@@ -447,11 +461,12 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
             onChange={event => setDraft(previous => ({ ...previous, video: event.target.value, kidsApproved: false }))}/></label>
           <small id="shared-video-help">Use um vídeo do YouTube com incorporação permitida ou um link direto HTTPS, como MP4, WebM ou HLS.</small></>}
           <button type="button" data-focusable disabled={!(episodic ? draft.series : draft.title).trim()}
-            onClick={() => void enrich(lookupType, lookupTitle, key.trim())}>Buscar no TMDB</button>
+            onClick={() => void enrich(lookupType, lookupTitle, key.trim())}>Buscar metadados</button>
           {tmdbStatus && <small role="status">{tmdbStatus}</small>}
-          {matchesTmdb.map(match => <button type="button" data-focusable key={match.id}
-            onClick={() => void enrich(lookupType, lookupTitle, key.trim(), match.id)}>{match.title} {match.year && "(" + match.year + ")"}</button>)}
+          {matchesTmdb.map(match => <button type="button" data-focusable key={(match.provider||"TMDB")+match.id}
+            onClick={() => void enrich(lookupType, lookupTitle, key.trim(), match.id,false,match.provider)}>{match.title} {match.year && "(" + match.year + ")"}</button>)}
           {draft.trailerId && <button type="button" data-focusable onClick={() => update("trailerId", undefined)}>Remover trailer</button>}
+          {!!artChoices.length&&<div className="meta-editor-art" aria-label="Capas alternativas">{artChoices.map(c=><button type="button" data-focusable key={c.url} aria-pressed={draft.image===c.url} onClick={()=>setDraft(prev=>({...prev,image:c.url,metadataSources:[...new Set([...(prev.metadataSources||[]),c.provider])]}))}><img src={c.url} alt=""/><span>{c.label}</span></button>)}</div>}
           <label>Link da capa<input data-focusable type="url" value={draft.image}
             placeholder={editingDrive ? "Em branco para usar a miniatura original" : "Opcional para vídeos do YouTube"} onChange={event => update("image", event.target.value)}/></label>
           <label>Gênero<input data-focusable list="studio-genres" value={draft.genre} onChange={event => update("genre", event.target.value)}/></label>
