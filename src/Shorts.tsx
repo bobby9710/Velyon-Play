@@ -39,7 +39,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
   const switchClip=useRef<(()=>void)|null>(null);
   const [failedId,setFailedId]=useState<string|null>(null),[endedId,setEndedId]=useState<string|null>(null);
   const error=failedId===clip.id,ended=endedId===clip.id;
-  const [playing,setPlaying]=useState(true),[ready,setReady]=useState(false),[nativeControls,setNativeControls]=useState(false);
+  const [playing,setPlaying]=useState(false),[ready,setReady]=useState(false),[nativeControls,setNativeControls]=useState(false);
   const youtube=!!yt;
   useEffect(()=>{
     const host=mount.current;
@@ -66,11 +66,11 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
     const embed=(id:string,controls=0)=>(kids?"https://www.youtube-nocookie.com/embed/":"https://www.youtube.com/embed/")+id+"?autoplay=1&mute="+(advance.current.muted?1:0)+"&playsinline=1&controls="+controls+"&cc_load_policy=0&enablejsapi=1&rel=0&origin="+encodeURIComponent(location.origin);
     frame.src=embed(active.youtubeId!);
     host.replaceChildren(frame);
-    setReady(false);setNativeControls(false);setPlaying(true);
+    setReady(false);setNativeControls(false);setPlaying(false);
     const sync=()=>{
       const desired=advance.current.clip;
       if(disposed||!desired.youtubeId||active.id===desired.id||!apiReady&&!fallback)return;
-      active=desired;frame.title=desired.title;started=false;mutedRetry=false;setPlaying(true);
+      active=desired;frame.title=desired.title;started=false;mutedRetry=false;setPlaying(false);
       clearCaptions();captionsOff=defaultCaptionsOff();
       if(fallback){frame.src=embed(desired.youtubeId,1);return}
       const p=player.current;
@@ -91,13 +91,20 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
         onReady:e=>{
           if(disposed)return;
           apiReady=true;setReady(true);
-          if(!advance.current.muted){e.target.unMute();e.target.setVolume(75)}
+          // Do not issue volume/play commands at every start: the embed already requests autoplay.
+          // Preserve the player's existing audible volume, only changing it when necessary.
+          if(advance.current.muted){
+            if(e.target.isMuted?.()===false)e.target.mute?.();
+          }else{
+            if(e.target.isMuted?.()===true)e.target.unMute();
+            if(e.target.getVolume?.()===0)e.target.setVolume(75);
+          }
           if(active.id!==advance.current.clip.id)sync();else checkCaptions(e.target);
         },
         onApiChange:e=>{if(!disposed&&active.id===advance.current.clip.id)captionsOff(e.target)},
         onError:()=>{if(!disposed&&active.id===advance.current.clip.id)setFailedId(active.id)},
         onAutoplayBlocked:e=>{
-          if(disposed)return;
+          if(disposed||e.target.getPlayerState?.()===1)return;
           if(!advance.current.muted&&!mutedRetry){
             // Browser policy can require silent autoplay; keep the real sound button available.
             mutedRetry=true;
@@ -131,7 +138,12 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
   function toggleSound(){
     if(yt&&player.current){
       const p=player.current;
-      if(muted){p.unMute();p.setVolume(75);p.playVideo()}else p.setVolume(0);
+      if(muted){
+        p.unMute();
+        if(p.getVolume?.()===0)p.setVolume(75);
+        // Unmuting an already playing clip must not send another play command.
+        if(p.getPlayerState?.()!==1&&!playing)p.playVideo();
+      }else p.mute?p.mute():p.setVolume(0);
     }
     sound(!muted);
   }
@@ -148,12 +160,13 @@ function Media({clip,next,auto,muted,sound,visible,kids=false}:{clip:Clip;next:(
   },[canPlay,clip.id,error,ended]);
   return <>
     <div ref={mediaBox} className="vs-media" style={{backgroundImage:'url('+JSON.stringify(clip.image)+')'}}>
-      {canPlay&&(error?<button className="vs-replay" onClick={()=>{setFailedId(null);next()}}>Vídeo indisponível · Próximo</button>:ended?<button className="vs-replay" onClick={()=>{setEndedId(null);setPlaying(true)}}><Play size={20}/> Assistir novamente</button>:yt?<div className="vs-iframe" ref={mount}/>:drive?<iframe title={clip.title} tabIndex={-1} allowFullScreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" src={drive}/>:<video ref={video} playsInline autoPlay muted={muted} loop={!auto} src={clip.stream} poster={clip.image} onEnded={()=>{if(auto)next()}} onError={()=>setFailedId(clip.id)}
+      {canPlay&&!error&&!ended&&(yt?<div className="vs-iframe" ref={mount}/>:drive?<iframe title={clip.title} tabIndex={-1} allowFullScreen allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" src={drive}/>:<video ref={video} playsInline muted={muted} loop={!auto} src={clip.stream} poster={clip.image} onEnded={()=>{if(auto)next()}} onError={()=>setFailedId(clip.id)}
       onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onClick={toggle}/>)}
     </div>
     <div className="vs-meta">
       <div className="vs-description"><strong title={clip.title}>{clip.title}</strong><span>{clip.author}{yt?" · YouTube":""}</span></div>
-      {!drive&&!nativeControls&&canPlay&&!error&&!ended&&<div className="vs-player-controls">
+      {canPlay&&(error||ended)?<button data-focusable className="vs-replay" aria-label={error?"Vídeo indisponível · Próximo":"Assistir novamente"} title={error?"Vídeo indisponível · Próximo":"Assistir novamente"} onClick={()=>{if(error){setFailedId(null);next()}else{setEndedId(null);setPlaying(false)}}}>{error?<ChevronDown size={18}/>:<Play size={18}/>}<span>{error?"Próximo":"Repetir"}</span></button>:
+      !drive&&!nativeControls&&canPlay&&<div className="vs-player-controls">
         <button data-focusable disabled={!!yt&&!ready} aria-label={playing?"Pausar":"Reproduzir"} title={playing?"Pausar":"Reproduzir"} onClick={toggle}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>
         <button data-focusable disabled={!!yt&&!ready} aria-label={muted?"Ativar som":"Silenciar"} title={muted?"Ativar som":"Silenciar"} onClick={toggleSound}>{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>
       </div>}

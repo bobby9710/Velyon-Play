@@ -99,3 +99,26 @@
 .vs-kids .vs-kids-start>svg{color:#c5b3ff}
 .vs-feed .vs-replay{background:#382a60;color:white;padding:14px 18px;z-index:1;border-radius:12px}
 @media(max-width:600px){.vs-kids .vs-head>div{width:100%;border-radius:14px}.vs-kids .vs-head>div button{font-size:12px;padding:9px 12px}.vs-kids .vs-actions{justify-content:center;gap:12px}.vs-kids .vs-actions button{flex:initial;min-width:54px}}
+
+/* One consistent vertical stage; the third-party player's own UI stays unobstructed. */
+.vs-meta{padding:7px 3px 0}
+.vs-description{gap:2px}
+.vs-meta strong{font-size:14px;line-height:1.35}
+.vs-meta span{font-size:12px;line-height:1.3}
+.vs-gesture{min-height:27px;margin-top:4px;font-size:11px;background:transparent;border-color:#ffffff0f}
+.vs-gesture svg{width:15px;height:15px}
+.vs-feed .vs-replay{flex:none;min-height:34px;padding:6px 10px;font-size:12px;border-radius:10px}
+@supports (aspect-ratio:9/16){
+  .vs-column{height:auto;flex:0 0 auto;min-width:200px;width:min(420px,calc(56.25dvh - 118px),calc(100% - 85px));max-width:100%}
+  .vs-media{flex:none;width:100%;aspect-ratio:9/16;min-height:200px;border-radius:18px;background-size:contain;background-repeat:no-repeat}
+  @supports (height:1cqh){
+    .vs-layout{container-type:size}
+    .vs-column{width:min(420px,max(200px,calc(56.25cqh - 42px)),calc(100% - 85px))}
+    .vs-layout:has(.vs-comments) .vs-column{width:min(420px,max(200px,calc(56.25cqh - 42px)),48%)}
+  }
+  @media(max-width:600px){
+    .vs-column{width:min(100%,max(200px,calc(56.25dvh - 144px)));min-height:0}
+    .vs-media{border-radius:15px}
+    @supports(height:1cqh){.vs-column{width:min(100%,max(200px,calc(56.25cqh - 75px)))}}
+  }
+}

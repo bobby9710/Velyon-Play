@@ -7,7 +7,7 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   const clips=["abcdefghijk","12345678901"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo "+i,author:"Canal teste",image:""}));
   let saved=false,liked=false,comments=[];
   await page.route("https://www.youtube.com/**",r=>{
-    if(r.request().url().endsWith("/iframe_api"))return r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();setTimeout(()=>{this.events.onReady({target:this});this.playVideo()},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.playVideo();setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} unMute(){this.muted=false} mute(){this.muted=true} setVolume(v){this.volume=v} playVideo(){this.events.onStateChange({data:1,target:this})} pauseVideo(){this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`});
+    if(r.request().url().endsWith("/iframe_api"))return r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();this.volume=75;this.muted=new URL(frame.src).searchParams.get("mute")==="1";this.state=-1;this.playCalls=0;setTimeout(()=>{this.events.onReady({target:this});this.state=1;this.events.onStateChange({data:1,target:this})},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.state=1;this.events.onStateChange({data:1,target:this});setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} unMute(){this.muted=false} mute(){this.muted=true} isMuted(){return this.muted} getVolume(){return this.volume} getPlayerState(){return this.state} setVolume(v){this.volume=v} playVideo(){this.playCalls++;this.state=1;this.events.onStateChange({data:1,target:this})} pauseVideo(){this.state=2;this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`});
     return r.fulfill({contentType:"text/html",body:"player"});
   });
   await page.route("**/api/community?shorts=1**",r=>{
@@ -27,6 +27,10 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   const feed=page.locator(".vs-feed");
   const btn=name=>feed.getByRole("button",{name,exact:true});
   await expect(feed.locator("iframe")).toHaveCount(1);
+  await expect(btn("Pausar")).toBeVisible();
+  const media=await feed.locator(".vs-media").boundingBox();
+  expect(media.width/media.height).toBeCloseTo(9/16,2);
+  await expect(feed.locator(".vs-media button")).toHaveCount(0);
   await btn("Curtir").click();
   await expect(btn("Curtir")).toHaveAttribute("aria-pressed","true");
   await btn("Salvar nos favoritos").click();
@@ -94,7 +98,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
     return r.fulfill({json:{clips,more:false,savedIds:[],extra:[]}});
   });
   await page.route("https://www.youtube-nocookie.com/**",r=>r.fulfill({contentType:"text/html",body:"player"}));
-  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();setTimeout(()=>{this.events.onReady({target:this});this.playVideo()},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.playVideo();setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} getOptions(){return this.captionsAvailable?["captions"]:[]} unloadModule(m){window.captionsOff=m;window.captionCalls=(window.captionCalls||0)+1;this.captionsAvailable=false} unMute(){this.muted=false} mute(){this.muted=true} setVolume(v){this.volume=v} playVideo(){this.events.onStateChange({data:1,target:this})} pauseVideo(){this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`}));
+  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();this.volume=75;this.muted=new URL(frame.src).searchParams.get("mute")==="1";this.state=-1;this.playCalls=0;setTimeout(()=>{this.events.onReady({target:this});this.state=1;this.events.onStateChange({data:1,target:this})},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.state=1;this.events.onStateChange({data:1,target:this});setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} getOptions(){return this.captionsAvailable?["captions"]:[]} unloadModule(m){window.captionsOff=m;window.captionCalls=(window.captionCalls||0)+1;this.captionsAvailable=false} unMute(){this.muted=false} mute(){this.muted=true} isMuted(){return this.muted} getVolume(){return this.volume} getPlayerState(){return this.state} setVolume(v){this.volume=v} playVideo(){this.playCalls++;this.state=1;this.events.onStateChange({data:1,target:this})} pauseVideo(){this.state=2;this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`}));
   await page.goto("/");
   const nav=page.locator(width>600?"#app-sidebar":".mobile-bottom");
   await nav.getByText("Shorts",{exact:true}).click();
@@ -109,11 +113,17 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   await expect(feed.locator("iframe")).toHaveAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
   await expect.poll(()=>page.evaluate(()=>window.captionsOff)).toBe("captions");
   await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(75);
+  const media=await feed.locator(".vs-media").boundingBox();
+  expect(media.width/media.height).toBeCloseTo(9/16,2);
+  await expect(feed.locator(".vs-media button")).toHaveCount(0);
+  expect(await page.evaluate(()=>window.testPlayer.playCalls)).toBe(0);
   // Simulate browser blocking audible autoplay, then recover using the real sound control.
-  await page.evaluate(()=>window.testPlayer.events.onAutoplayBlocked({target:window.testPlayer}));
+  await page.evaluate(()=>{window.testPlayer.state=-1;window.testPlayer.events.onAutoplayBlocked({target:window.testPlayer})});
   await expect(btn("Ativar som")).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(0);
+  const playCalls=await page.evaluate(()=>window.testPlayer.playCalls);
   await btn("Ativar som").click();
+  expect(await page.evaluate(()=>window.testPlayer.playCalls)).toBe(playCalls);
   await expect(btn("Silenciar")).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(75);
   await expect(btn("Comentários")).toHaveCount(0);
@@ -133,6 +143,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   await expect.poll(()=>page.evaluate(()=>window.testPlayer?.videoId)).toBe("12345678901");
   await page.evaluate(()=>window.testPlayer.events.onStateChange({data:0,target:window.testPlayer}));
   await expect(btn("Assistir novamente")).toBeVisible();
+  await expect(feed.locator(".vs-media button")).toHaveCount(0);
   await expect(feed.locator("iframe")).toHaveCount(0);
   expect(calls).toHaveLength(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
