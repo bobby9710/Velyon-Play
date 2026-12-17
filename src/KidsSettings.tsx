@@ -1,5 +1,6 @@
+import {ages} from "./kidsTopics";
 import { useState } from "react";
-import { createProfile, profiles, kidsYoutubeAllowed, setKidsPin, setKidsYoutubeAllowed, switchProfile } from "./profiles";
+import { kidsAge,saveKidsAge,createProfile, profiles, kidsYoutubeAllowed, setKidsPin, setKidsYoutubeAllowed, switchProfile } from "./profiles";
 
 export default function KidsSettings({ onKidsCreated }: { onKidsCreated: () => void }) {
   const [error, setError] = useState("");
@@ -41,6 +42,13 @@ export default function KidsSettings({ onKidsCreated }: { onKidsCreated: () => v
       <button className="primary" data-focusable disabled={busy}>{kids ? "Atualizar PIN" : "Criar perfil Kids"}</button>
       {pinStatus && <p role="status">{pinStatus}</p>}
     </form>
+    {kids && <label>Faixa etária do Shorts Kids neste dispositivo
+      <select data-focusable defaultValue={kidsAge(kids.id)} onChange={e=>{
+        try{saveKidsAge(kids.id,Number(e.target.value));setError("")}
+        catch{e.target.value=String(kidsAge(kids.id));setError("Não foi possível salvar a faixa etária.")}
+      }}>{ages.map((age,i)=><option key={age} value={i}>{age}</option>)}</select>
+    </label>}
+    {kids&&<p>A faixa é uma sugestão editorial automática. Confira os vídeos e ajuste as classificações no Admin.</p>}
     {kids && <label className="autoplay-setting"><input data-focusable type="checkbox" checked={youtube}
       onChange={event => {
         try {

@@ -191,3 +191,14 @@
  .vs-kids .vs-actions button:is(:nth-child(2),:nth-child(4)) svg{transform:rotate(-90deg)}
  @supports(height:1cqh){.vs-kids .vs-column{width:min(100%,calc(56.25cqh - 57px))}}
 }
+
+.vs-kids .vs-heading small{font-size:12px;white-space:nowrap;color:#d0c2f8;order:0}
+.vs-kids .vs-heading .vs-immersive{order:1}
+.vs-kids .vs-heading .vs-exit{order:2}
+.vs-kids .vs-head>div.vs-topics{flex:1 1 360px;scrollbar-width:thin;scrollbar-color:#66549b transparent;scroll-padding:6px}
+.vs-kids .vs-head .vs-topics button:nth-child(6n+7){--fg:#93efbc;--bg:#143c2e}
+.vs-kids .vs-head .vs-topics button:nth-child(6n+8){--fg:#ffadc5;--bg:#412137}
+.vs-kids .vs-head .vs-topics button:nth-child(6n+9){--fg:#ffdb88;--bg:#432f15}
+.vs-kids .vs-head .vs-topics button:nth-child(6n+10){--fg:#8de1fd;--bg:#173451}
+@media(max-width:1100px){.vs-kids .vs-head>div.vs-topics{flex-basis:100%;scrollbar-width:none}}
+@media(max-width:360px){.vs-kids .vs-heading small{display:none}}

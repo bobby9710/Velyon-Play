@@ -3,11 +3,12 @@
 import type {Db} from "mongodb";
 import {createHash} from "node:crypto";
 
-export type KidsCategory="Aprender"|"Desafios"|"Diversão"|"Música";
-export const kidsCategories:KidsCategory[]=["Aprender","Desafios","Diversão","Música"];
+import {topics,detectTopic,topicName,suggestedAges,type Topic} from "../src/kidsTopics.ts";
+export type KidsCategory=Topic|"Automática"|"Aprender"|"Desafios"|"Diversão";
+export const kidsCategories:KidsCategory[]=["Automática",...topics,"Aprender","Desafios","Diversão"];
 export type KidsState="active"|"blocked"|"removed";
-export type Source={id:string;shortsOnly?:boolean;category:KidsCategory;strict?:boolean;name?:string;state?:KidsState;restrictionOnly?:boolean};
-export type KidsVideoRule={id:string;state:KidsState;manual:boolean;category?:KidsCategory};
+export type Source={challengeOnly?:boolean;automatic?:boolean;age?:number;id:string;shortsOnly?:boolean;category:KidsCategory;strict?:boolean;name?:string;state?:KidsState;restrictionOnly?:boolean};
+export type KidsVideoRule={age?:number;id:string;state:KidsState;manual:boolean;category?:KidsCategory};
 export type KidsPolicy={_id:string;revision:number;channels:Source[];videos:KidsVideoRule[]};
 export const channelPattern=/^UC[-\w]{22}$/;
 export const videoPattern=/^[-\w]{11}$/;
@@ -22,7 +23,7 @@ export const kidsChannels:readonly Source[]=[
   {id:"UCVfMph5JayaSAGKI7T3LZgQ",category:"Desafios",strict:true,name:"Quiz Kidz"}, // Quiz Kidz
   {id:"UCwKMS6FoBTj-L-7OChkJ6Wg",category:"Desafios",strict:true,name:"SpeedQuiz"}, // SpeedQuiz
 ];
-export type KidsClip={id:string;youtubeId:string;title:string;author:string;image:string;category:KidsCategory;channelId:string;duration:number;fromShorts?:boolean};
+export type KidsClip={ages?:number[];id:string;youtubeId:string;title:string;author:string;image:string;category:KidsCategory;channelId:string;duration:number;fromShorts?:boolean};
 type Video={id?:string;snippet?:{title?:string;channelId?:string;channelTitle?:string;liveBroadcastContent?:string};contentDetails?:{duration?:string;contentRating?:{ytRating?:string};regionRestriction?:{allowed?:string[];blocked?:string[]}};status?:{madeForKids?:boolean;embeddable?:boolean;privacyStatus?:string;uploadStatus?:string}};
 type Batch={_id:string;clips:KidsClip[];until:number;fingerprint:string};
 const normalized=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -44,8 +45,11 @@ export function kidsClip(v:Video,sources:readonly Source[]=kidsChannels,explicit
   const text=normalized(title);
   if(disallowed.test(text))return;
   const isChallenge=challenge.test(text);
-  if(channel?.strict&&(channel.category==="Desafios"?!isChallenge:!isChallenge&&!positive.test(text)))return;
-  return {id:"yt-"+v.id,youtubeId:v.id,title,author:s?.channelTitle||"YouTube",image:"https://i.ytimg.com/vi/"+v.id+"/hqdefault.jpg",category:explicit||(isChallenge?"Desafios":channel!.category),channelId:s.channelId,duration:seconds};
+  if(channel?.strict&&((channel.category==="Desafios"||channel.category==="Desafios educativos"||channel.challengeOnly)?!isChallenge:!isChallenge&&!positive.test(text)))return;
+  const fallback=topicName(channel?.category)||detectTopic(s.channelTitle||channel?.name||"")||"Curtas infantis";
+  const fixed=topicName(explicit)||(!explicit&&topics.includes(channel?.category as Topic)&&channel?.automatic===false?fallback:undefined);
+  const category=fixed||(isChallenge?"Desafios educativos":detectTopic(title))||fallback;
+  return {id:"yt-"+v.id,youtubeId:v.id,title,author:s?.channelTitle||"YouTube",image:"https://i.ytimg.com/vi/"+v.id+"/hqdefault.jpg",category,ages:suggestedAges(title,s.channelTitle||channel?.name||"",category),channelId:s.channelId,duration:seconds};
 }
 export async function queryKidsYoutube(key:string,path:string,params:Record<string,string>,request:typeof fetch){
   const r=await request("https://www.googleapis.com/youtube/v3/"+path+"?"+new URLSearchParams({key,...params}),{signal:AbortSignal.timeout(5500)});
@@ -124,9 +128,9 @@ export function kidsClipState(clip:KidsClip,policy:KidsPolicy):KidsState{
 }
 export function policyFingerprint(policy:KidsPolicy){
   // Blocks are applied to every response even while this candidate cache is warm.
-  const sources=policy.channels.filter(c=>c.state!=="removed"&&!c.restrictionOnly).map(({id,category,strict,shortsOnly})=>({id,category,strict,shortsOnly:shortsOnly!==false}));
+  const sources=policy.channels.filter(c=>c.state!=="removed"&&!c.restrictionOnly).map(({id,category,strict,shortsOnly,automatic,challengeOnly})=>({id,category,strict,automatic,challengeOnly,shortsOnly:shortsOnly!==false}));
   const manual=policy.videos.filter(v=>v.manual&&v.state!=="removed").map(({id,category})=>({id,category}));
-  return createHash("sha256").update(JSON.stringify(["shorts-mode-v2",sources,manual])).digest("hex");
+  return createHash("sha256").update(JSON.stringify(["kids-topics-v1",sources,manual])).digest("hex");
 }
 const inflight=new Map<string,Promise<KidsClip[]>>();
 export async function kidsCandidates(db:Db,env:string,policy:KidsPolicy,request=fetch,force=false){
@@ -148,10 +152,17 @@ export async function kidsCandidates(db:Db,env:string,policy:KidsPolicy,request=
   }
   try{return {clips:await job,offline:false}}catch{return {clips:[] as KidsClip[],offline:true}}
 }
+export function editorialClip(c:KidsClip,policy:KidsPolicy){
+  const rule=policy.videos.find(v=>v.id===c.youtubeId);
+  const source=policy.channels.find(v=>v.id===c.channelId&&!v.restrictionOnly);
+  const category=topicName(rule?.category)||topicName(c.category)||"Curtas infantis";
+  const age=rule?.age??source?.age;
+  return {...c,category,ages:age!==undefined?[age]:suggestedAges(c.title,c.author,category)};
+}
 export async function kidsShorts(db:Db,env:string,request=fetch){
   const policy=await readKidsPolicy(db,env);
   const result=await kidsCandidates(db,env,policy,request);
   const latest=await readKidsPolicy(db,env);
   // Apply the latest moderation decisions even if an admin acted during refresh.
-  return {clips:result.clips.filter(c=>kidsClipState(c,latest)==="active"),offline:result.offline};
+  return {clips:result.clips.filter(c=>kidsClipState(c,latest)==="active").map(c=>editorialClip(c,latest)),offline:result.offline};
 }

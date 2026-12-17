@@ -50,9 +50,9 @@ test("Kids exclui vídeos sem MadeForKids, canais externos e títulos ou duraç�
   const good=make(maria,"Brincando de escola");
   const educational=make(learn,"Aprenda as vogais","bbbbbbbbbbb");
   const challenge=make(quiz,"Adivinhe a música","ccccccccccc");
-  assert.equal(kidsClip(good).category,"Diversão");
-  assert.equal(kidsClip(educational).category,"Aprender");
-  assert.equal(kidsClip(challenge).category,"Desafios");
+  assert.equal(kidsClip(good).category,"Movimento");
+  assert.equal(kidsClip(educational).category,"Educação");
+  assert.equal(kidsClip(challenge).category,"Desafios educativos");
   for(const invalid of [
     make("external","Aprenda a contar"),make(maria,"Pegadinha assustadora"),make(quiz,"Ganhei dinheiro"),
     {...good,status:{...good.status,madeForKids:false}},{...good,status:{...good.status,madeForKids:undefined}},
@@ -75,12 +75,12 @@ test("Kids exclui vídeos sem MadeForKids, canais externos e títulos ou duraç�
     assert.equal(params.get("part"),"snippet,contentDetails,status");
     return Response.json({items:[good,educational,challenge,make("external","Quiz infantil","ddddddddddd")]});
   });
-  assert.deepEqual(clips.map(v=>v.category),["Diversão","Aprender","Desafios"]);
+  assert.deepEqual(clips.map(v=>v.category),["Movimento","Educação","Desafios educativos"]);
 });
 test("endpoint Kids é somente leitura, sem perfil, comentários ou recomendações adultas",async()=>{
   const {defaultKidsPolicy,policyFingerprint,kidsChannels}=await import("../kids-shorts.ts");
   const policy=defaultKidsPolicy("testing");
-  const cache={_id:"testing:kids:v2",fingerprint:policyFingerprint(policy),until:Date.now()+10000,clips:[{fromShorts:true,id:"yt-abcdefghijk",youtubeId:"abcdefghijk",channelId:kidsChannels[1].id,category:"Aprender"}]};
+  const cache={_id:"testing:kids:v2",fingerprint:policyFingerprint(policy),until:Date.now()+10000,clips:[{fromShorts:true,id:"yt-abcdefghijk",youtubeId:"abcdefghijk",channelId:kidsChannels[1].id,category:"Educação",ages:[0,1],title:"Cores",author:"Escola"}]};
   const db={collection(name){return {findOne:f=>name==="kids_shorts_policy"?policy:(assert.equal(f._id,cache._id),cache)}}};
   const call=(query,method="GET")=>shorts(db,{query:{kids:"1",...query},method},{json:x=>x,status:n=>({end:()=>n,json:()=>({status:n})})},"account","testing",false);
   const result=await call({});

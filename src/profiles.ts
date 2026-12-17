@@ -194,3 +194,13 @@ export function createProfile(name: string, kids = false, options?: { avatar: Pr
   localStorage.setItem(accountKey(rosterKey), JSON.stringify([...existing.slice(1), profile]));
   if (!kids && options?.activate !== false) switchProfile(id);
 }
+
+export function kidsAge(id:string){
+  try{
+    const value=Number(localStorage.getItem(accountKey("kids-shorts-age:"+id)));
+    return Number.isInteger(value)&&value>=0&&value<=3?value:0;
+  }catch{return 0}
+}
+export function saveKidsAge(id:string,value:number){
+  localStorage.setItem(accountKey("kids-shorts-age:"+id),String(value));
+}

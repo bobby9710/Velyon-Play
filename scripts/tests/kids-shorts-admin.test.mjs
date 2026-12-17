@@ -109,3 +109,25 @@ test("Somente Shorts exclui uploads comuns mesmo com hashtag e invalida cache ao
     assert.equal(uploads,1);
   }finally{if(prev===undefined)delete process.env.VELYON_YOUTUBE_API_KEY;else process.env.VELYON_YOUTUBE_API_KEY=prev}
 });
+test("Classificação dos doze temas e quatro faixas, com prioridade para decisões individuais",async()=>{
+  const {topics,detectTopic,goals,suggestedAges,preference}=await import("../../src/kidsTopics.ts");
+  assert.deepEqual(["Vogais","Cantiga","Planetas","Fábula","Animais","Higiene","Pintura","Dança","Empatia","Geografia","Animação","Quiz"].map(detectTopic),topics);
+  assert.equal(goals.reduce((n,g)=>n+g[1],0),300);
+  assert.deepEqual(suggestedAges("Tecnologia","Manual do Mundo","Ciência"),[3]);
+  assert.deepEqual(suggestedAges("Cores","Mundo Bita","Educação"),[0,1]);
+  assert.equal(preference("Quintal da Cultura",1),0);
+  const prev=process.env.VELYON_YOUTUBE_API_KEY;process.env.VELYON_YOUTUBE_API_KEY="fixture";
+  try{
+    const db=fakeDb(),env="classify";
+    const classify=(revision,kind,id,category,age)=>manageKidsShorts(db,{method:"POST",body:{action:"classify",revision,kind,id,category,age}},{json:data=>({status:200,data}),status:n=>({json:data=>({status:n,data})})},env,true,fakeYoutube);
+    assert.equal((await classify(0,"channel",learn,"Ciência",4)).status,400);
+    assert.equal((await classify(0,"channel",learn,"Ciência",2)).status,200);
+    assert.equal((await classify(1,"video",a.id,"Natureza",1)).status,200);
+    const feed=async()=> (await kidsShorts(db,env,fakeYoutube)).clips.map(c=>[c.category,c.ages]);
+    assert.deepEqual(await feed(),[["Natureza",[1]],["Ciência",[2]]]);
+    await classify(2,"video",a.id,"Automática",-1);
+    assert.deepEqual(await feed(),[["Ciência",[2]],["Ciência",[2]]]);
+    await classify(3,"channel",learn,"Automática",-1);
+    assert.deepEqual(await feed(),[["Educação",[0,1]],["Educação",[0,1]]]);
+  }finally{if(prev===undefined)delete process.env.VELYON_YOUTUBE_API_KEY;else process.env.VELYON_YOUTUBE_API_KEY=prev}
+});

@@ -90,7 +90,8 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
     localStorage.setItem("velyon-kids-youtube","on");
     sessionStorage.setItem("velyon-profile-chosen","1");
   },kidId);
-  const clips=["abcdefghijk","12345678901","bbbbbbbbbbb","ccccccccccc"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:["Brincadeira com Maria Clara e JP","Adivinhe a música","Aprender as cores","Encontre a cor"][i],category:["Diversão","Desafios","Aprender","Desafios"][i],author:"Canal infantil",image:""}));
+  const clips=["abcdefghijk","12345678901","bbbbbbbbbbb","ccccccccccc"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:["Brincadeira com Maria Clara e JP","Adivinhe a música","Aprender as cores","Encontre a cor"][i],category:["Diversão","Desafios","Aprender","Desafios"][i],author:"Canal infantil",ages:[0],image:""}));
+  clips.unshift({...clips[0],id:"yt-zzzzzzzzzzz",youtubeId:"zzzzzzzzzzz",title:"Somente maiores",ages:[3]});
   const calls=[];
   await page.route("**/api/community?shorts=1**",r=>{
     calls.push(r.request().url());
@@ -106,6 +107,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   await nav.getByText("Shorts",{exact:true}).click();
   const feed=page.locator(".vs-kids");
   const btn=name=>feed.getByRole("button",{name,exact:true});
+  await expect(feed.locator(".vs-topics button")).toHaveCount(14);
   await expect(btn("Começar a assistir")).toHaveCount(0);
   await expect(feed.getByRole("heading",{name:"Shorts Kids"})).toBeVisible();
   await expect(feed.locator(".vs-actions button")).toHaveCount(5);
@@ -154,7 +156,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   await expect(btn("Comunidade")).toHaveCount(0);
   await expect(btn("Rolagem automática")).toHaveAttribute("aria-pressed","false");
   const initialPlayer=await page.evaluate(()=>window.playerCreations);
-  await btn("Desafios").click();
+  await btn("Desafios educativos").click();
   await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).toBe("12345678901");
   expect(await page.evaluate(()=>window.playerCreations)).toBe(initialPlayer);
   await expect(feed.getByText("Adivinhe a música",{exact:true})).toBeVisible();
@@ -174,7 +176,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   await expect(feed.locator("iframe")).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>window.testPlayer?.videoId)).not.toBe("abcdefghijk");
   const firstAfterReload=await page.evaluate(()=>window.testPlayer?.videoId);
-  await btn("Desafios").click();
+  await btn("Desafios educativos").click();
   await expect.poll(()=>page.evaluate(()=>window.testPlayer?.videoId)).not.toBe(firstAfterReload);
   expect(calls).toHaveLength(2);
 });
@@ -206,7 +208,7 @@ test("Kids retira vídeo bloqueado durante a sessão",async({page})=>{
     sessionStorage.setItem("velyon-profile-chosen","1");
   });
   let blocked=false,calls=0;
-  const clips=["abcdefghijk","bbbbbbbbbbb"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo infantil "+i,author:"Canal",image:"",category:"Aprender"}));
+  const clips=["abcdefghijk","bbbbbbbbbbb"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo infantil "+i,author:"Canal",ages:[0],image:"",category:"Aprender"}));
   await page.route("**/api/community?shorts=1**",r=>{calls++;return r.fulfill({json:{clips:blocked?clips.slice(1):clips,more:false}})});
   await page.route("https://www.youtube-nocookie.com/**",r=>r.fulfill({contentType:"text/html",body:"player"}));
   await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;setTimeout(()=>{this.events.onReady({target:this});this.events.onStateChange({data:1,target:this})},0)} loadVideoById(id){window.currentVideo=id;this.events.onStateChange({data:1,target:this})} destroy(){this.frame.remove()}},PlayerState:{PLAYING:1}};window.onYouTubeIframeAPIReady();`}));
@@ -218,4 +220,22 @@ test("Kids retira vídeo bloqueado durante a sessão",async({page})=>{
   await expect(page.getByText("Vídeo infantil 1",{exact:true})).toBeVisible();
   await expect(page.getByText("Vídeo infantil 0",{exact:true})).toHaveCount(0);
   expect(calls).toBeGreaterThanOrEqual(2);
+});
+
+test("Responsável configura a faixa de Shorts Kids por perfil neste dispositivo",async({page})=>{
+  const id="12345678-1234-1234-1234-123456789abc";
+  await page.addInitScript(id=>{
+    localStorage.setItem("velyon-profiles",JSON.stringify([{id,name:"Kids",kids:true}]));
+    sessionStorage.setItem("velyon-profile-chosen","1");
+  },id);
+  const settings=async()=>{
+    await page.goto("/");
+    await page.locator("#app-sidebar").getByText("Configurações",{exact:true}).click();
+    await page.locator(".settings-nav").getByText("Velyon Kids").click();
+    return page.getByLabel("Faixa etária do Shorts Kids neste dispositivo");
+  };
+  const picker=await settings();
+  await expect(picker).toHaveValue("0");
+  await picker.selectOption("3");
+  await expect(await settings()).toHaveValue("3");
 });

@@ -1,7 +1,8 @@
+import {topics,topicName,preference,ageLabels} from "./kidsTopics";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Star,BookOpen,Trophy,Smile,Music,Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,GripHorizontal} from "lucide-react";
+import {FlaskConical,Leaf,HeartPulse,Palette,Footprints,Globe,Film,BookText,Star,BookOpen,Trophy,Smile,Music,Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,GripHorizontal} from "lucide-react";
 import type {Item} from "./catalog";
-import {kidsYoutubeAllowed,profileKey,type Profile} from "./profiles";
+import {kidsAge,kidsYoutubeAllowed,profileKey,type Profile} from "./profiles";
 import {shortsCaptionsOff} from "./youtubeCaptions";
 import {apiFetch} from "./apiBase";
 import {drivePreview} from "./communitySource";
@@ -9,11 +10,11 @@ import {loadYouTubeApi} from "./EmbeddedPlayer";
 import {remoteKey,tvPlatform} from "./tvPlatform";
 import "./shorts.css";
 
-type Clip={id:string;title:string;author:string;image:string;youtubeId?:string;stream?:string;category?:"Aprender"|"Desafios"|"Diversão"|"Música"};
+type Clip={id:string;title:string;author:string;image:string;youtubeId?:string;stream?:string;category?:string;ages?:number[]};
 type Social={liked:boolean;saved:boolean;likes:number;count:number;comments:{id:string;name:string;text:string;mine:boolean;created:number}[]};
 const tabs=["Para você","Comunidade","Salvos"];
-const kidsIcons=[Star,BookOpen,Trophy,Smile,Music,Bookmark];
-const kidsTabs=["Para você","Aprender","Desafios","Diversão","Música","Salvos"];
+const kidsIcons=[Star,Bookmark,BookOpen,Music,FlaskConical,BookText,Leaf,HeartPulse,Palette,Footprints,Smile,Globe,Film,Trophy];
+const kidsTabs=["Para você","Salvos",...topics];
 const deepLink=new URLSearchParams(location.search).get("short");
 // A non-behavioral local counter rotates the existing curated list, without tracking views.
 function rotate<T>(items:T[],offset:number):T[]{
@@ -22,7 +23,7 @@ function rotate<T>(items:T[],offset:number):T[]{
   return [...items.slice(i),...items.slice(0,i)];
 }
 function kidsList(remote:Clip[],tab:number,saved:string[],entry:number){
-  if(tab===kidsTabs.length-1)return saved.flatMap(id=>remote.find(v=>v.id===id)||[]);
+  if(tab===1)return saved.flatMap(id=>remote.find(v=>v.id===id)||[]);
   const home=rotate(remote,entry);
   if(tab===0)return home;
   const filtered=rotate(remote.filter(v=>v.category===kidsTabs[tab]),entry);
@@ -192,9 +193,10 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls}:{kid
 
 export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader}:{kidsHeader?:React.ReactNode;profile:Profile;catalog?:Item[];savedOnly:boolean;upload:()=>void}){
   const kids=profile.kids===true;
+  const age=kids?kidsAge(profile.id):0;
   const allowed=!kids||kidsYoutubeAllowed();
   const options=kids?kidsTabs:tabs;
-  const savedTab=kids?kidsTabs.length-1:2;
+  const savedTab=kids?1:2;
   const url=kids?"/api/community?shorts=1&kids=1":"/api/community?shorts=1&profile="+encodeURIComponent(profile.id);
   const entryKey=profileKey(kids?"velyon-kids-shorts-entry":"velyon-shorts-entry");
   const [entry]=useState(()=>{try{const value=Number(localStorage.getItem(entryKey));return Number.isSafeInteger(value)&&value>=0?value:0}catch{return 0}});
@@ -246,7 +248,9 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader}:{ki
       const data=await r.json();
       if(controller.signal.aborted)return;
       const received:Clip[]=Array.isArray(data.clips)?data.clips:[];
-      const validated=kids?received.filter(v=>v&&typeof v.youtubeId==="string"&&/^[-\w]{11}$/.test(v.youtubeId)&&v.id==="yt-"+v.youtubeId&&kidsTabs.slice(1,-1).includes(v.category||"")&&!v.stream):received;
+      const validated=kids?received.filter(v=>v&&typeof v.youtubeId==="string"&&/^[-\w]{11}$/.test(v.youtubeId)&&v.id==="yt-"+v.youtubeId&&topicName(v.category)&&!v.stream&&Array.isArray(v.ages)&&v.ages.includes(age))
+        .map(v=>({...v,category:topicName(v.category)}))
+        .sort((a,b)=>preference(a.author,age)-preference(b.author,age)):received;
       const ordered=kids?validated:rotate(validated,entry);
       if(kids){
         const current=selection.current;
@@ -260,7 +264,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader}:{ki
     }).catch(()=>{if(!controller.signal.aborted){setOffline(true);if(kids){setRemote([]);setIndex(0)}tell("Não foi possível atualizar o feed.")}})
       .finally(()=>{if(!controller.signal.aborted)setReady(true)});
     return ()=>controller.abort();
-  },[url,page,retry,kids,allowed,entry]);
+  },[url,page,retry,kids,allowed,entry,age]);
   // Recheck server moderation for an already open Kids feed without tracking views.
   useEffect(()=>{
     if(!kids||!allowed)return;
@@ -362,10 +366,10 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader}:{ki
     onPointerCancel={()=>{gesture.current=undefined}}
     onClickCapture={e=>{if(e.target instanceof Element&&e.target.closest(".vs-media video")&&Date.now()<suppressClick.current){e.preventDefault();e.stopPropagation();suppressClick.current=0}}}>
     <header className="vs-head">
-      {kids?<section className="vs-heading">{kidsHeader}</section>:<h1><Clapperboard/> Shorts</h1>}
-      <div>{options.map((t,i)=>{
+      {kids?<section className="vs-heading">{kidsHeader}<small>{ageLabels[age]} anos</small></section>:<h1><Clapperboard/> Shorts</h1>}
+      <div className={kids?"vs-topics":undefined} onWheel={e=>{if(kids){e.stopPropagation();if(Math.abs(e.deltaY)>Math.abs(e.deltaX))e.currentTarget.scrollLeft+=e.deltaY}}}>{options.map((t,i)=>{
         const Icon=kidsIcons[i];
-        return <button data-focusable key={t} aria-pressed={tab===i} onClick={()=>{setTab(i);setIndex(0);show(false)}}>{kids&&<Icon size={17} fill={i===0?"currentColor":"none"}/>}{t}</button>
+        return <button data-focusable key={t} onFocus={e=>{if(kids)e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}} aria-pressed={tab===i} onClick={()=>{setTab(i);setIndex(0);show(false)}}>{kids&&<Icon size={17} fill={i===0?"currentColor":"none"}/>}{t}</button>
       })}</div>
       {!kids&&<button data-focusable className="vs-add" onClick={upload} aria-label="Enviar um Short"><Plus size={18}/><span>Enviar</span></button>}
     </header>

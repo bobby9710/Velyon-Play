@@ -33,3 +33,13 @@
 .vks-import span{flex:1 1 240px;font-size:13px;line-height:1.5;color:#c5c1d8}
 .vks-admin label.vks-only{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;padding:8px 6px}
 .vks-admin .vks-only input[type=checkbox]{appearance:auto;accent-color:#9c78fc;width:18px;height:18px;margin:0;padding:0;cursor:pointer}
+
+.vks-goals{margin:12px 0;background:#1c1b2b;padding:14px;border-radius:12px;font-size:14px}
+.vks-goals summary{font-weight:650;cursor:pointer;color:#ded2ff}
+.vks-goals>div{display:grid;grid-template-columns:minmax(0,1fr) 32% 60px;align-items:center;gap:10px;margin-top:10px;font-size:13px}
+.vks-goals progress{width:100%;accent-color:#a98cfb;height:10px}
+.vks-editor{display:grid;gap:6px;min-width:0;flex:1 1 190px}
+.vks-editor label{display:grid;min-width:0;color:#c8c1db;font-size:12px;gap:3px}
+.vks-editor select{padding:7px;max-width:100%}
+.vks-channel .vks-channel-info{min-width:min(155px,100%)}
+.vks-video-info{grid-template-columns:minmax(0,1fr)}

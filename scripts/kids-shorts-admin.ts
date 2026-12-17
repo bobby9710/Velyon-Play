@@ -1,5 +1,6 @@
 import type {Db} from "mongodb";
-import {channelPattern,videoPattern,kidsCategories,kidsClip,kidsClipState,readKidsPolicy,kidsCandidates,queryKidsYoutube,type KidsCategory,type KidsState,type KidsPolicy} from "./kids-shorts.ts";
+import {detectTopic,topicName} from "../src/kidsTopics.ts";
+import {editorialClip,channelPattern,videoPattern,kidsCategories,kidsClip,kidsClipState,readKidsPolicy,kidsCandidates,queryKidsYoutube,type KidsCategory,type KidsState,type KidsPolicy} from "./kids-shorts.ts";
 
 class AdminError extends Error {status:number;constructor(message:string,status=400){super(message);this.status=status}}
 const validCategory=(value:unknown):value is KidsCategory=>kidsCategories.includes(value as KidsCategory);
@@ -48,7 +49,7 @@ async function verifyChannel(input:unknown,category:KidsCategory,request:typeof 
   const data=await queryKidsYoutube(youtubeKey(),"channels",{part:"snippet",...params,maxResults:"1"},request);
   const c=data.items?.[0];
   if(!c||!channelPattern.test(c.id)||typeof c.snippet?.title!=="string")throw new AdminError("Canal não encontrado.");
-  return {id:c.id,name:c.snippet.title.slice(0,150),category,strict:category==="Desafios"||category==="Diversão",restrictionOnly:false,state:"active" as const};
+  return {id:c.id,name:c.snippet.title.slice(0,150),category,automatic:category==="Automática",challengeOnly:category==="Desafios"||category==="Desafios educativos",strict:category==="Desafios"||category==="Desafios educativos"||category==="Diversão",restrictionOnly:false,state:"active" as const};
 }
 async function verifyVideo(input:unknown,category:KidsCategory,policy:KidsPolicy,request:typeof fetch){
   const id=videoInput(input);
@@ -64,9 +65,9 @@ async function adminView(db:Db,env:string,request:typeof fetch,force=false){
   const result=await kidsCandidates(db,env,policy,request,force);
   const latest=await readKidsPolicy(db,env);
   const seen=new Set(result.clips.map(c=>c.youtubeId));
-  const clips=result.clips.map(c=>({...c,state:kidsClipState(c,latest),manual:!!latest.videos.find(v=>v.id===c.youtubeId)?.manual,individualState:latest.videos.find(v=>v.id===c.youtubeId)?.state||"active",channelState:latest.channels.find(ch=>ch.id===c.channelId)?.state||"active",eligible:true}));
+  const clips=result.clips.map(c=>({...editorialClip(c,latest),override:latest.videos.find(v=>v.id===c.youtubeId)?.category,age:latest.videos.find(v=>v.id===c.youtubeId)?.age,state:kidsClipState(c,latest),manual:!!latest.videos.find(v=>v.id===c.youtubeId)?.manual,individualState:latest.videos.find(v=>v.id===c.youtubeId)?.state||"active",channelState:latest.channels.find(ch=>ch.id===c.channelId)?.state||"active",eligible:true}));
   const absent=latest.videos.filter(v=>!seen.has(v.id)).map(v=>({id:"yt-"+v.id,youtubeId:v.id,title:v.id,author:"",channelId:"",image:"",duration:0,category:v.category,state:v.state,individualState:v.state,channelState:"active",manual:v.manual,eligible:false}));
-  return {revision:latest.revision,channels:latest.channels,clips:[...clips,...absent],offline:result.offline};
+  return {revision:latest.revision,channels:latest.channels.map(c=>({...c,detected:detectTopic(c.name||"")||topicName(c.category)||"Curtas infantis"})),clips:[...clips,...absent],offline:result.offline};
 }
 export async function manageKidsShorts(db:Db,req:any,res:any,env:string,admin:boolean,request=fetch){
   if(!admin)return res.status(403).json({error:"Apenas administradores podem gerenciar Shorts Kids."});
@@ -79,7 +80,26 @@ export async function manageKidsShorts(db:Db,req:any,res:any,env:string,admin:bo
     const policy=await readKidsPolicy(db,env);
     if(body.revision!==policy.revision)throw new AdminError("O catálogo foi alterado. Atualize e tente novamente.",409);
     const next:KidsPolicy={...policy,revision:policy.revision+1,channels:policy.channels.map(c=>({...c})),videos:policy.videos.map(v=>({...v}))};
-    if(body.action==="addChannel"){
+    if(body.action==="classify"){
+      if(!validCategory(body.category)||!Number.isInteger(body.age)||body.age< -1||body.age>3||typeof body.id!=="string")throw new AdminError("Classificação inválida.");
+      const age=body.age===-1?undefined:body.age;
+      if(body.kind==="channel"){
+        const channel=next.channels.find(c=>c.id===body.id&&!c.restrictionOnly);
+        if(!channel)throw new AdminError("Canal não encontrado.");
+        channel.challengeOnly??=channel.category==="Desafios";
+        if(age===undefined)delete channel.age;
+        channel.automatic=body.category==="Automática";
+        channel.category=body.category;
+        if(age!==undefined)channel.age=age;
+      }else if(body.kind==="video"&&videoPattern.test(body.id)){
+        let rule=next.videos.find(v=>v.id===body.id);
+        if(!rule){
+          if(next.videos.length>=500)throw new AdminError("Limite de decisões individuais.");
+          rule={id:body.id,manual:false,state:"active"};next.videos.push(rule);
+        }
+        rule.category=body.category;if(age===undefined)delete rule.age;else rule.age=age;
+      }else throw new AdminError("Conteúdo inválido.");
+    }else if(body.action==="addChannel"){
       if(!validCategory(body.category))throw new AdminError("Selecione uma categoria.");
       if(body.shortsOnly!==undefined&&typeof body.shortsOnly!=="boolean")throw new AdminError("Modo de importação inválido.");
       const source={...await verifyChannel(body.input,body.category,request),shortsOnly:body.shortsOnly!==false};
