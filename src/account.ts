@@ -1,12 +1,13 @@
+import { apiFetch, nativeAccountAvailable } from "./apiBase";
 import { readProfileIdentity, type ProfileIdentity } from "./profileIdentity";
 
-export const accountPreview = import.meta.env.VITE_PROFILE_SYNC === "1" ||
+export const accountPreview = nativeAccountAvailable() || import.meta.env.VITE_PROFILE_SYNC === "1" ||
   /-git-preview-(?:v2|email-login)-[a-z0-9-]+\.vercel\.app$/i.test(location.hostname);
 let account: string | null = null;
 export const currentAccount = () => account;
 
 export async function restoreAccount() {
-  const response = await fetch("/api/account", {cache:"no-store", signal:AbortSignal.timeout(12000)});
+  const response = await apiFetch("/api/account", {cache:"no-store", signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error("Conta indisponível nesta prévia.");
   const status = await response.json();
   if (typeof status.available !== "boolean") throw new Error("Conta indisponível nesta prévia.");
@@ -16,7 +17,7 @@ export async function restoreAccount() {
 }
 
 async function postAccount(action: string, details?: object) {
-  const response = await fetch("/api/account?action=" + action, {
+  const response = await apiFetch("/api/account?action=" + action, {
     method:"POST", cache:"no-store", signal:AbortSignal.timeout(12000),
     headers:{"Content-Type":"application/json"}, body:JSON.stringify(details ?? {}),
   });

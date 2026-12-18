@@ -50,18 +50,15 @@ def main(apk):
     launch = adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     if "Status: ok" not in launch:
         raise RuntimeError(launch)
-    first_screen = find_label("Usar perfil Principal", "Assistir agora")
-    if "Usar perfil Principal" in (first_screen.get("text"), first_screen.get("content-desc")):
-        tap(first_screen)
-        find_label("Assistir agora")
-    tap(find_label("Abrir menu"))
-    tap(find_label("TV ao Vivo"))
-    find_label("Guia de programação (EPG)")
-    tap(find_label("Abrir menu"))
-    tap(find_label("Configurações"))
-    tap(find_label("Diagnóstico"))
-    find_label("Buscar atualizações")
-    print("APK instalado, interface aberta, atualizador e guia acessíveis. Launcher de TV confirmado.", flush=True)
+    find_label("E-mail")
+    find_label("Senha")
+    find_label("Entrar")
+    # A guest-only APK must never pass this smoke test.
+    tap(find_label("Criar conta"))
+    find_label("Voltar para entrar")
+    tap(find_label("Voltar para entrar"))
+    find_label("E-mail")
+    print("APK instalado, launcher TV confirmado, login e cadastro acessíveis pela API de produção.", flush=True)
 
 
 if __name__ == "__main__":

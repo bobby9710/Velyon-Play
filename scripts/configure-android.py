@@ -42,7 +42,7 @@ for folder in res.glob("drawable*"):
 # Native Media3 player and Capacitor bridge.
 java=Path("android/app/src/main/java/com/velyon/play")
 java.mkdir(parents=True,exist_ok=True)
-for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java","VelyonUpdatesPlugin.java"]:
+for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java","VelyonUpdatesPlugin.java","VelyonApiPlugin.java"]:
     shutil.copy(Path("assets/android")/name,java/name)
 (java/"MainActivity.java").write_text("""package com.velyon.play;
 import android.os.Bundle;
@@ -93,6 +93,7 @@ public class MainActivity extends BridgeActivity {
  @Override public void onCreate(Bundle savedInstanceState){
   registerPlugin(VelyonPlayerPlugin.class);
   registerPlugin(VelyonUpdatesPlugin.class);
+  registerPlugin(VelyonApiPlugin.class);
   File active = VelyonUpdatesPlugin.activeBundle(this);
   if (active != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, active.getAbsolutePath()));
   super.onCreate(savedInstanceState);
@@ -113,4 +114,6 @@ g=re.sub(r'(?m)^(\s*versionName\s+)"[^"]+"',lambda match: f'{match[1]}"{version}
 g=re.sub(r'(?m)^(\s*versionCode\s+)\d+',lambda match: f'{match[1]}{major*1000000+minor*1000+patch}',g)
 if "androidx.media3:media3-exoplayer:" not in g:
     g += "\ndependencies {\n" + "".join("    implementation 'androidx.media3:"+module+":1.6.1'\n" for module in ["media3-exoplayer","media3-exoplayer-hls","media3-exoplayer-dash","media3-ui"]) + "}\n"
+if "com.squareup.okhttp3:okhttp:" not in g:
+    g += "\ndependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }\n"
 gradle.write_text(g)

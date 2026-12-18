@@ -33,7 +33,7 @@ public class VelyonUpdatesPlugin extends Plugin {
     private static final String REVISION = "[a-f0-9]{64}";
     private static final String FILE_PATH = "(?:index\\.html|[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:json|svg|webmanifest|js)|"
         + "(?:assets|covers)/[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:js|css|json|svg|png|jpe?g|webp|woff2))";
-    private static final int PROTOCOL = 1;
+    private static final int PROTOCOL = 2;
     private static final int MAX_BYTES = 20 * 1024 * 1024;
     private static final int MAX_MANIFEST = 96 * 1024;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();

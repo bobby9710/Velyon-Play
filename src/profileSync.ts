@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiBase";
 import { useEffect } from "react";
 import { exportProfile, importProfile } from "./profileTransfer";
 import { accountStateEnabled } from "./accountState";
@@ -44,7 +45,7 @@ function apply(values: SyncSnapshot["values"]) {
 }
 
 async function request(method: string, token: string, body?: SyncSnapshot, signal?: AbortSignal) {
-  const response = await fetch("/api/profile-sync", {
+  const response = await apiFetch("/api/profile-sync", {
     method, signal: AbortSignal.any([AbortSignal.timeout(12000), ...(signal ? [signal] : [])]),
     headers: {...(token !== "@account" && {Authorization:"Bearer " + token}), ...(body && {"Content-Type":"application/json"})},
     body: body && JSON.stringify(body), cache:"no-store",

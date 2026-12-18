@@ -1,5 +1,7 @@
+import "./abortSignals";
+import { confirmAndroidUpdate } from "./androidUpdates";
 import { Capacitor } from "@capacitor/core";
-import { StrictMode, useState } from "react";
+import { StrictMode, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { accountPreview } from "./account";
 import { consumeProfileSwitch } from "./profiles";
@@ -11,6 +13,7 @@ import "./motion.css";
 const switchingProfile = consumeProfileSwitch();
 
 function Opening() {
+  useEffect(() => { void confirmAndroidUpdate(); }, []);
   const [visible, setVisible] = useState(() =>
     !switchingProfile && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );

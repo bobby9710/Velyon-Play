@@ -1,4 +1,3 @@
-import { confirmAndroidUpdate } from "./androidUpdates";
 import { useEffect, useState } from "react";
 import App from "./App";
 import { currentAccount } from "./account";
@@ -19,7 +18,6 @@ export default function Velyon() {
   const [arriving, setArriving] = useState(pendingProfileArrival);
   useEffect(() => {
     clearProfileArrival();
-    void confirmAndroidUpdate();
   }, []);
 
   useEffect(() => {

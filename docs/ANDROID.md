@@ -1,12 +1,12 @@
 # Android / Android TV / Fire TV
-Primeiro pacote experimental Capacitor, com player WebView existente. Media3 nativo ainda não integrado.
+Pacote experimental Capacitor com interface compartilhada com a web e player Media3 nativo. A partir da 0.2.11, login obrigatório e chamadas autenticadas à API de produção pela ponte nativa HTTPS, inclusive perfis Kids. Cookies de sessão HttpOnly permanecem no armazenamento nativo; não são enviados ao JavaScript.
 No GitHub Actions, execute **Android debug APK → Run workflow**. O fluxo entrega um artefato e tenta publicar o APK de teste em Releases. Em produção, alterações em assets Android ou no workflow também disparam a compilação.
 Instalação local: adb install -r app-debug.apk.
 Testar controle direcional, voltar, reprodução MP4/HLS, memória, suspensão e retomada em cada aparelho. Fire OS baseado em Android é alvo experimental; dispositivos com outros sistemas não são suportados por este APK.
 Build debug não é distribuição comercial. Banner provisório; assinatura release e assets definitivos pendentes.
 
-O CI instala e abre o APK em um emulador Android, confere o launcher de TV e navega até a tela do guia. A homologação em Android TV, TV Box e Fire TV ainda exige teste nos dispositivos de destino.
+O CI instala e abre o APK em um emulador Android, confere o launcher de TV e exige as telas de login e cadastro (sem criar contas reais no CI). A homologação em Android TV, TV Box e Fire TV ainda exige teste nos dispositivos de destino.
 
 ## Atualizar pelo app
 
-Em **Configurações → Diagnóstico → Buscar atualizações**, o APK compara o pacote web instalado ao manifesto publicado em `https://velyon-play.vercel.app/android-update.json`. O download usa HTTPS, valida tamanho e hash SHA-256, e mantém a versão anterior até a nova interface confirmar que abriu. A atualização preserva a origem local do WebView usada pelos perfis. Mudanças nos componentes nativos ou incompatibilidade do protocolo exigem outro APK.
+Em **Configurações → Diagnóstico → Buscar atualizações**, o APK compara o pacote web instalado ao manifesto publicado em `https://velyon-play.vercel.app/android-update.json`. O download usa HTTPS, valida tamanho e hash SHA-256, e mantém a versão anterior até a nova interface confirmar que abriu. A atualização preserva a origem local do WebView usada pelos perfis. Mudanças nos componentes nativos ou incompatibilidade do protocolo exigem outro APK. O protocolo 2 exige a versão 0.2.11 ou posterior: instale o novo APK sem desinstalar o anterior se a assinatura permitir, para conservar os dados locais. Dados de convidado sem identidade não são importados automaticamente para uma conta.

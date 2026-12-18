@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiBase";
 import { tvPlatform } from "./tvPlatform";
 import { validateTelemetry, type TelemetryEvent } from "./sourceTelemetry";
 import type { PlaybackEvent } from "./playbackMetrics";
@@ -13,7 +14,7 @@ function send() {
   if (!queue.length) return;
   const body = JSON.stringify(queue);
   queue = [];
-  void fetch("/api/source-monitor", {
+  void apiFetch("/api/source-monitor", {
     method:"POST", headers:{"Content-Type":"application/json"}, body, keepalive:true,
   }).catch(() => {});
 }

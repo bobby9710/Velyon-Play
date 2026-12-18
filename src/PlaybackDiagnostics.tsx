@@ -1,3 +1,4 @@
+import { apiFetch } from "./apiBase";
 import { centralMonitorEnabled } from "./centralPlaybackMetrics";
 import type { SourceSummary } from "./sourceTelemetry";
 import { useState } from "react";
@@ -9,7 +10,7 @@ export default function PlaybackDiagnostics({ adminKey, active }: { active?: boo
   async function loadCentral() {
     setCentralStatus("Consultando o monitor central…");
     try {
-      const response = await fetch("/api/source-monitor", {headers:{Authorization:"Bearer " + adminKey},cache:"no-store"});
+      const response = await apiFetch("/api/source-monitor", {headers:{Authorization:"Bearer " + adminKey},cache:"no-store"});
       const data = await response.json().catch(() => null);
       if (!response.ok || !Array.isArray(data?.rows)) throw new Error(data?.error || "Monitor central indisponível.");
       setCentralRows(data.rows);

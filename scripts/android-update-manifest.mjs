@@ -27,6 +27,6 @@ if (!paths.includes("index.html") || !paths.some(path => /^assets\/index-.*\.js$
     total > 20 * 1024 * 1024 || files.length > 300) {
   throw new Error("Pacote web incompatível com o atualizador Android.");
 }
-const manifest = { protocol: 1, version, files };
+const manifest = { protocol: 2, version, files };
 const revision = hash(JSON.stringify(manifest));
 await writeFile(join(root, "android-update.json"), JSON.stringify({ revision, ...manifest }) + "\n");

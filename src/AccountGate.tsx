@@ -1,15 +1,34 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authenticate, currentAccount, restoreAccount } from "./account";
 import { clearProfileChoice, restoreMainProfile } from "./profiles";
 import { flushAccountState, restoreAccountState } from "./accountState";
 import Velyon from "./Velyon";
+import { initTV, remoteKey, tvPlatform } from "./tvPlatform";
 import "./account.css";
 
 export default function AccountGate() {
+  const card = useRef<HTMLElement>(null);
   const [status, setStatus] = useState<"checking" | "ready" | "unavailable" | "signed-in">("checking");
   const [submitting, setSubmitting] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!tvPlatform() || status === "signed-in") return;
+    initTV();
+    const controls = () => Array.from(card.current?.querySelectorAll<HTMLElement>("input:not(:disabled), button:not(:disabled)") ?? []);
+    // Do not automatically open the soft keyboard; begin on the primary action.
+    card.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    const navigate = (event: KeyboardEvent) => {
+      const key = remoteKey(event);
+      if (key !== "ArrowUp" && key !== "ArrowDown") return;
+      const items = controls(), index = items.indexOf(document.activeElement as HTMLElement);
+      const next = items[index < 0 ? 0 : Math.max(0,Math.min(items.length-1,index+(key==="ArrowDown"?1:-1)))];
+      if (next) { event.preventDefault(); next.focus(); }
+    };
+    window.addEventListener("keydown",navigate);
+    return () => window.removeEventListener("keydown",navigate);
+  }, [status, registering]);
 
   async function checkSession() {
     try {
@@ -62,7 +81,7 @@ export default function AccountGate() {
 
   if (status === "signed-in" && currentAccount()) return <Velyon/>;
   return <main className="account-screen">
-    <section className="account-card" aria-labelledby="account-title">
+    <section ref={card} className="account-card" aria-labelledby="account-title">
       <p className="account-brand">Velyon Play</p>
       <h1 id="account-title">{registering ? "Criar conta" : "Entrar"}</h1>
       {status === "checking" && <p role="status">Verificando sua sessão…</p>}
