@@ -35,7 +35,17 @@ async function checkFullscreen(page,feed,native){
     const exit=await btn("Sair da tela cheia").boundingBox();
     expect(expanded.height).toBeGreaterThanOrEqual(bounds.height-41);
     expect(expanded.width).toBeGreaterThanOrEqual(bounds.width-1);
-    expect(exit.y+exit.height).toBeLessThanOrEqual(expanded.y+1);
+    if(native){
+      expect(exit.y).toBeGreaterThanOrEqual(expanded.y+expanded.height-1);
+      // Native Android reports actual hardware cutouts, not hidden status-bar height.
+      await page.evaluate(()=>{document.documentElement.style.setProperty("--velyon-kids-cutout-top","24px");document.documentElement.style.setProperty("--velyon-kids-cutout-bottom","10px")});
+      await expect.poll(async()=>Math.round((await feed.locator(".vs-media").boundingBox()).y-bounds.y)).toBe(24);
+      const insetStage=await feed.locator(".vs-media").boundingBox();
+      const insetExit=await btn("Sair da tela cheia").boundingBox();
+      expect(insetExit.y).toBeGreaterThanOrEqual(insetStage.y+insetStage.height-1);
+      expect(insetExit.y+insetExit.height).toBeLessThanOrEqual(bounds.y+bounds.height-9);
+      await page.evaluate(()=>{document.documentElement.style.removeProperty("--velyon-kids-cutout-top");document.documentElement.style.removeProperty("--velyon-kids-cutout-bottom")});
+    }else expect(exit.y+exit.height).toBeLessThanOrEqual(expanded.y+1);
     expect(exit.x+exit.width).toBeGreaterThan(bounds.x+bounds.width-10);
     await feed.focus();
     await page.keyboard.press("ArrowDown");
@@ -55,11 +65,14 @@ async function checkFullscreen(page,feed,native){
     }
     await expect(feed).toHaveClass(/vs-fullscreen/);
     await expect.poll(()=>page.evaluate(()=>window.nativeShortsCalls.some(c=>c.method==="setShortsFullscreen"&&c.options.enabled))).toBe(true);
+    const isKids=await feed.evaluate(el=>el.classList.contains("vs-kids"));
+    expect(await page.evaluate(()=>window.nativeShortsCalls.find(c=>c.method==="setShortsFullscreen"&&c.options.enabled)?.options.kidsEdgeToEdge)).toBe(isKids);
     await expect.poll(()=>page.evaluate(()=>window.nativeShortsCalls.filter(c=>c.method==="setShortsGestureRegion").at(-1)?.options.enabled)).toBe(true);
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent("velyon-shorts-exit")));
   }else await btn("Sair da tela cheia").click();
   await expect(feed).not.toHaveClass(/vs-fullscreen/);
   await expect(btn("Tela cheia")).toBeVisible();
+  if(native)await expect.poll(()=>page.evaluate(()=>window.nativeShortsCalls.filter(c=>c.method==="setShortsFullscreen").at(-1)?.options.enabled)).toBe(false);
   await expect(btn("Próximo")).toBeVisible();
   await expect(btn("Pausar")).toBeVisible();
 }
