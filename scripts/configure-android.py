@@ -72,6 +72,9 @@ public class MainActivity extends BridgeActivity {
  private int experienceOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
  private boolean experienceBarsHidden = false;
  private int experiencePreviousFlags;
+ private boolean musicEdgeToEdge = false;
+ private int musicPreviousCutoutMode;
+ private final View.OnLayoutChangeListener musicInsetsListener = (v,l,t,r,b,ol,ot,or,ob) -> updateMusicCutoutInsets();
 
  private boolean shortsFullscreen = false, shortsRegionEnabled = false;
  private boolean shortsKidsEdgeToEdge = false;
@@ -122,6 +125,7 @@ public class MainActivity extends BridgeActivity {
  }
  @Override public void onDestroy() {
   setKidsShortsEdgeToEdge(false);
+  setMusicEdgeToEdge(false);
   setShortsVolumeSync(false);
   shortsVolumeHandler.removeCallbacks(updateShortsVolume);
   super.onDestroy();
@@ -280,23 +284,74 @@ public class MainActivity extends BridgeActivity {
   }
   applyExperienceBars();
  }
+ // Music landscape can use the display cutout area without affecting games,
+ // Shorts or the rest of the app. Keep only interactive controls in safe areas.
+ private void updateMusicCutoutInsets() {
+  if (!musicEdgeToEdge || getBridge() == null || getBridge().getWebView() == null) return;
+  WebView web = getBridge().getWebView();
+  View decor = getWindow().getDecorView();
+  int left=0, right=0, bottom=0;
+  if (Build.VERSION.SDK_INT >= 28) {
+   WindowInsets insets = decor.getRootWindowInsets();
+   DisplayCutout cutout = insets != null ? insets.getDisplayCutout() : null;
+   if (cutout != null) {
+    int[] windowLocation = new int[2], webLocation = new int[2];
+    decor.getLocationOnScreen(windowLocation); web.getLocationOnScreen(webLocation);
+    int x=webLocation[0]-windowLocation[0], y=webLocation[1]-windowLocation[1];
+    float density=getResources().getDisplayMetrics().density;
+    left=(int)Math.ceil(Math.max(0,cutout.getSafeInsetLeft()-x)/density);
+    right=(int)Math.ceil(Math.max(0,cutout.getSafeInsetRight()-(decor.getWidth()-x-web.getWidth()))/density);
+    bottom=(int)Math.ceil(Math.max(0,cutout.getSafeInsetBottom()-(decor.getHeight()-y-web.getHeight()))/density);
+   }
+  }
+  web.evaluateJavascript("(()=>{const s=document.documentElement.style;s.setProperty('--velyon-music-cutout-left','"+left+"px');s.setProperty('--velyon-music-cutout-right','"+right+"px');s.setProperty('--velyon-music-cutout-bottom','"+bottom+"px')})()",null);
+ }
+ private void setMusicEdgeToEdge(boolean enabled) {
+  if (musicEdgeToEdge == enabled) return;
+  musicEdgeToEdge = enabled;
+  View decor = getWindow().getDecorView();
+  if (Build.VERSION.SDK_INT >= 28) {
+   WindowManager.LayoutParams attrs = getWindow().getAttributes();
+   if (enabled) {
+    musicPreviousCutoutMode = attrs.layoutInDisplayCutoutMode;
+    attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+   } else attrs.layoutInDisplayCutoutMode = musicPreviousCutoutMode;
+   getWindow().setAttributes(attrs);
+  }
+  if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 35) getWindow().setDecorFitsSystemWindows(!enabled);
+  if (getBridge() != null && getBridge().getWebView() != null) {
+   WebView web = getBridge().getWebView();
+   if (enabled) { web.addOnLayoutChangeListener(musicInsetsListener); web.post(this::updateMusicCutoutInsets); }
+   else {
+    web.removeOnLayoutChangeListener(musicInsetsListener);
+    web.evaluateJavascript("(()=>{const s=document.documentElement.style;for(const k of ['left','right','bottom'])s.removeProperty('--velyon-music-cutout-'+k)})()",null);
+   }
+  }
+  decor.requestApplyInsets();
+ }
  private void applyExperienceBars() {
   if (videoDisplayMode || shortsFullscreen) return;
-  boolean hide = "games".equals(experienceMode) || ("music".equals(experienceMode) &&
-    getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+  boolean musicLandscape = "music".equals(experienceMode) &&
+    getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+  boolean hide = "games".equals(experienceMode) || musicLandscape;
   View decor = getWindow().getDecorView();
   if (hide) {
    if (!experienceBarsHidden) experiencePreviousFlags = decor.getSystemUiVisibility();
    experienceBarsHidden = true;
+   setMusicEdgeToEdge(musicLandscape);
+   if (musicLandscape) updateMusicCutoutInsets();
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
    if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
     WindowInsetsController controller = getWindow().getInsetsController();
     controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
     controller.hide(WindowInsets.Type.systemBars());
    } else {
-    decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    int flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+    if (musicLandscape) flags |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+    decor.setSystemUiVisibility(flags);
    }
   } else if (experienceBarsHidden) {
+   setMusicEdgeToEdge(false);
    experienceBarsHidden = false;
    if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null)
     getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
