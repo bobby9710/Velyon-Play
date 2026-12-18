@@ -1,8 +1,9 @@
+import { games, gameProgressKey, validateGameProgress } from "./kidsGamesData";
 import { Check, Compass, Globe2, Palette, ShieldCheck, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ages } from "./kidsTopics";
 import { flushAccountState } from "./accountState";
-import { kidsAge, saveKidsAge, createProfile, profiles, kidsYoutubeAllowed, setKidsPin, setKidsYoutubeAllowed, switchProfile } from "./profiles";
+import { profileKey, kidsAge, saveKidsAge, createProfile, profiles, kidsYoutubeAllowed, setKidsPin, setKidsYoutubeAllowed, switchProfile } from "./profiles";
 
 const bands=[
   {icon:Sparkles,detail:"Primeiras descobertas",color:"#c9a7ff"},
@@ -31,6 +32,8 @@ export default function KidsSettings({ onKidsCreated }: { onKidsCreated: () => v
     catch(cause){setError((cause as Error).message);}
     finally{const current=profiles().find(p=>p.kids);if(!kids&&current)onKidsCreated();setKids(current);setBusy(false)}
   }
+  let progress:Record<string,number>={};
+  try{if(kids)progress=validateGameProgress(JSON.parse(localStorage.getItem(profileKey(gameProgressKey,kids.id))||"{}"))}catch{}
   return <div className="kids-settings-stack">
     <div className="settings-card kids-preferences">
       <h3><ShieldCheck size={20}/> Controle dos responsáveis</h3>
@@ -51,8 +54,8 @@ export default function KidsSettings({ onKidsCreated }: { onKidsCreated: () => v
     </div>
     {kids&&<>
       <div className="settings-card kids-age-card">
-        <h3 id="kids-age-label">Faixa etária do Shorts Kids</h3>
-        <p>Escolha a idade de {kids.name} para personalizar a seleção de vídeos.</p>
+        <h3 id="kids-age-label">Faixa etária do Kids</h3>
+        <p>Escolha a idade de {kids.name} para personalizar os vídeos e a dificuldade dos jogos.</p>
         <div className="kids-age-grid" role="group" aria-labelledby="kids-age-label">
           {bands.map(({icon:Icon,detail,color},i)=><button type="button" key={i} data-focusable aria-pressed={age===i} disabled={busy} style={{"--age-color":color} as React.CSSProperties}
             onClick={()=>{setAge(i);void save(()=>saveKidsAge(kids.id,i),"Faixa etária salva.");}}>
@@ -62,6 +65,7 @@ export default function KidsSettings({ onKidsCreated }: { onKidsCreated: () => v
         </div>
         <p>A seleção é uma sugestão editorial, não uma garantia de adequação individual. Revise os vídeos no Admin.</p>
       </div>
+      <div className="settings-card kids-preferences"><h3>Progresso dos jogos · {ages[age].split(" · ")[1]}</h3><p>Melhor resultado por atividade nesta faixa etária (até 3 estrelas).</p><div className="kids-game-summary">{games.map(([id,title])=><Fragment key={id}><strong>{title}</strong><span>{progress[age+":"+id]??0}/3 ⭐</span></Fragment>)}</div></div>
       <div className="settings-card kids-preferences">
         <h3>Conteúdo permitido</h3>
         <label className="settings-row autoplay-setting"><span>Vídeos aprovados do YouTube<small>Inclui o feed Shorts Kids de canais infantis selecionados.</small></span>

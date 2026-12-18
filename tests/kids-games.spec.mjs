@@ -1,0 +1,101 @@
+import {test,expect} from "@playwright/test";
+test.use({hasTouch:true});
+test.setTimeout(60000);
+const id="12345678-1234-1234-1234-123456789abc";
+async function setup(page,width,age=0,kids=true){
+  await page.setViewportSize({width,height:820});
+  await page.route("https://**/*",r=>r.abort());
+  await page.addInitScript(({id,age,kids})=>{
+    localStorage.setItem("velyon-profiles",JSON.stringify([{id,name:"Kids",kids:true}]));
+    if(kids)localStorage.setItem("velyon-active-profile",id);
+    localStorage.setItem("kids-shorts-age:"+id,String(age));
+    sessionStorage.setItem("velyon-profile-chosen","1");
+    Math.random=()=>.42;
+    window.spoken=[];
+    Object.defineProperty(window,"SpeechSynthesisUtterance",{value:class {constructor(text){this.text=text}}});
+    Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>[{lang:"pt-BR",localService:true}],cancel:()=>{},speak:u=>window.spoken.push(u.text),addEventListener:()=>{},removeEventListener:()=>{}}});
+  },{id,age,kids});
+  await page.goto("/",{waitUntil:"domcontentloaded"});
+}
+async function openGames(page,width){
+  await page.locator(width<=600?".mobile-bottom":"#app-sidebar").getByText("Jogos",{exact:true}).click();
+  await expect(page.locator(".kg-card")).toHaveCount(10);
+}
+for(const width of [390,1280])test("games grid, quiz, persistence, navigation "+width,async({page})=>{
+  await setup(page,width);
+  await openGames(page,width);
+  await expect(page.locator(".kg-age")).toHaveText("3–4 anos");
+  await expect(page.locator(".kg-card .kg-art").first()).toHaveCSS("background-image",/kids-games-.*webp/);
+  expect(await page.locator(".kg-page").evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+  await page.getByRole("button",{name:/Mundo das Letras/}).click();
+  for(let i=0;i<5;i++){
+    const prompt=await page.locator(".kg-prompt h2").textContent();
+    const answer=prompt.trim().slice(-1);
+    if(i===0){
+      await page.locator(".kg-choice").filter({hasNotText:answer}).first().click();
+      await expect(page.locator(".kg-feedback")).toContainText("Quase");
+      await page.getByRole("button",{name:"Ouvir pergunta"}).click();
+      await expect.poll(()=>page.evaluate(()=>window.spoken.length)).toBeGreaterThan(0);
+    }
+    await page.locator(".kg-choice").getByText(answer,{exact:true}).click();
+    await page.getByRole("button",{name:i===4?"Concluir":"Próximo",exact:true}).click();
+  }
+  await expect(page.getByText("Parabéns!",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Escolher outro jogo"}).click();
+  await expect(page.locator(".kg-card").filter({hasText:"Mundo das Letras"})).toContainText("Jogar");
+  expect(await page.evaluate(id=>JSON.parse(localStorage.getItem("velyon-profile:"+id+":velyon-kids-games-progress")),id)).toEqual({"0:letters":2});
+  await page.reload();await openGames(page,width);
+  await expect(page.getByLabel("2 de 3 estrelas")).toHaveCount(1);
+});
+test("repeat, puzzle, memory, and music are playable",async({page})=>{
+  await setup(page,390);await openGames(page,390);
+  await page.getByRole("button",{name:/Ouça e Repita/}).click();
+  await page.getByRole("button",{name:"Ouvir",exact:true}).click();
+  for(let i=0;i<5;i++)await page.getByRole("button",{name:/Já repeti/}).click();
+  await expect(page.getByText("Parabéns!",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Escolher outro jogo"}).click();
+  await page.getByRole("button",{name:/Quebra-Cabeças/}).click();
+  for(let i=0;i<4;i++){
+    const selected=page.locator(".kg-puzzle button").nth(i);
+    const label=await selected.getAttribute("aria-label");
+    if(!label.startsWith("Peça "+(i+1)+",")){
+      await selected.click();await page.getByRole("button",{name:new RegExp("^Peça "+(i+1)+",")}).click();
+    }
+  }
+  await page.getByRole("button",{name:"Concluir"}).click();
+  await page.getByRole("button",{name:"Escolher outro jogo"}).click();
+  await page.getByRole("button",{name:/Jogo da Memória/}).click();
+  const cards=page.locator(".kg-memory button");
+  // Explore each card, then match discovered pairs.
+  const values=[];
+  for(let i=0;i<6;i+=2){
+    await cards.nth(i).click();values[i]=await cards.nth(i).textContent();
+    await cards.nth(i+1).click();values[i+1]=await cards.nth(i+1).textContent();
+    await page.waitForTimeout(1000);
+  }
+  for(let i=0;i<6;i++)if(await cards.nth(i).isEnabled()){
+    const other=values.findIndex((v,j)=>j!==i&&v===values[i]);
+    await cards.nth(i).click();await cards.nth(other).click();
+  }
+  await page.getByRole("button",{name:"Concluir"}).click();
+  await page.getByRole("button",{name:"Escolher outro jogo"}).click();
+  await page.getByRole("button",{name:/Pequenos Músicos/}).click();
+  for(let i=0;i<5;i++){
+    await page.getByRole("button",{name:/Ouvir sequência/}).click();
+    await expect(page.getByText("Agora é sua vez!")).toBeVisible();
+    await page.getByRole("button",{name:/Mi/}).click();await page.getByRole("button",{name:/Mi/}).click();
+    await page.getByRole("button",{name:i===4?"Concluir":"Próxima sequência"}).click();
+  }
+  await expect(page.getByText("Parabéns!",{exact:true})).toBeVisible();
+});
+test("age setting increases complexity and adult profile has no games",async({page})=>{
+  await setup(page,1280,3);await openGames(page,1280);
+  await expect(page.locator(".kg-age")).toHaveText("9–10 anos");
+  await page.getByRole("button",{name:/Quebra-Cabeças/}).click();await expect(page.locator(".kg-puzzle button")).toHaveCount(16);
+  await page.getByRole("button",{name:"Todos os jogos"}).click();
+  await page.getByRole("button",{name:/Aventura dos Números/}).click();await expect(page.locator(".kg-prompt")).toContainText("vezes");
+});
+test("adult navigation unchanged",async({page})=>{
+  await setup(page,1280,0,false);await expect(page.locator("#app-sidebar")).toBeVisible();
+  await expect(page.locator("#app-sidebar").getByText("Jogos",{exact:true})).toHaveCount(0);
+});

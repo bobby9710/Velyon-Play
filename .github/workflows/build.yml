@@ -51,6 +51,8 @@ jobs:
         run: node scripts/validate-catalog.mjs
       - name: Test protected Drive API
         run: node --test scripts/tests/acervo.test.mjs
+      - name: Test educational games and profile sync
+        run: node --test scripts/tests/kids-games.test.mjs scripts/tests/account-state.test.mjs scripts/tests/account-state-api.test.mjs
       - name: Probe catalog sources (diagnostic)
         continue-on-error: true
         run: node scripts/check-sources.mjs

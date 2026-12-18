@@ -2,7 +2,7 @@ import {createHash, randomBytes} from "node:crypto";
 import {MongoClient, MongoServerError} from "mongodb";
 import {accountEnabled, cookieName, isAccountOrigin, readAccount, secureCookie, signSession} from "../scripts/account-session.ts";
 import {readProfileIdentity, type ProfileIdentity} from "../src/profileIdentity.ts";
-import {validateAccountValues, type AccountState} from "../src/accountStateData.ts";
+import {gamesAccountAccept, isGameProgressKey, validateAccountValues, type AccountState} from "../src/accountStateData.ts";
 import {validateSyncData, type SyncSnapshot} from "../src/syncData.ts";
 
 import {normalizeEmail, passwordHash, verifyPassword} from "../scripts/account-password.mjs";
@@ -59,12 +59,16 @@ export default async function handler(req: any, res: any) {
   const available = !!(uri && signing && signing.length >= 32);
   const account = available ? readAccount(req.headers.cookie) : null;
   const action = req.query.action;
+  // Legacy web bundles reject unknown account keys. Negotiate game progress using
+  // Accept, which is already supported by the Android native API bridge.
+  const supportsGames=req.headers.accept===gamesAccountAccept;
+  const visibleState=(state:AccountState):AccountState=>supportsGames?state:{...state,values:Object.fromEntries(Object.entries(state.values).filter(([key])=>!isGameProgressKey(key)))};
   if (req.method === "GET" && !action) {
     if (!account) return res.json({available, account:null, profile:null});
     try {
       const user = await accountDatabase(uri!).collection<Credentials>("preview_accounts")
         .findOne({accountId:account}, {projection:{_id:1,profile:1}});
-      return res.json({available, account:user ? account : null, profile:readProfileIdentity(user?.profile), ...(user&&{email:normalizeEmail(user._id),state:await loadAccountState(uri!,account)})});
+      return res.json({available, account:user ? account : null, profile:readProfileIdentity(user?.profile), ...(user&&{email:normalizeEmail(user._id),state:visibleState(await loadAccountState(uri!,account))})});
     } catch {
       return res.status(503).json({error:"Não foi possível carregar a conta agora."});
     }
@@ -80,7 +84,7 @@ export default async function handler(req: any, res: any) {
     try{
       const db=accountDatabase(uri!);
       if(!await db.collection<Credentials>("preview_accounts").findOne({accountId:account},{projection:{_id:1}}))return res.status(401).end();
-      if(req.method==="GET")return res.json(await loadAccountState(uri!,account));
+      if(req.method==="GET")return res.json(visibleState(await loadAccountState(uri!,account)));
       let values,revision;
       try{
         values=validateAccountValues(req.body?.values);
@@ -88,9 +92,14 @@ export default async function handler(req: any, res: any) {
         if(!Number.isSafeInteger(revision)||revision<1)throw new Error();
       }catch{return res.status(400).json({error:"Dados da conta inválidos."});}
       const states=db.collection<AccountState & {_id:string}>("account_profile_state_v1");
+      if(!supportsGames){
+        const current=await loadAccountState(uri!,account);
+        if(current.revision!==revision)return res.status(409).json(visibleState(current));
+        values={...Object.fromEntries(Object.entries(values).filter(([key])=>!isGameProgressKey(key))),...Object.fromEntries(Object.entries(current.values).filter(([key])=>isGameProgressKey(key)))};
+      }
       const updated=await states.updateOne({_id:account,revision},{$set:{values},$inc:{revision:1}});
-      if(updated.matchedCount)return res.json({revision:revision+1,values});
-      return res.status(409).json(await loadAccountState(uri!,account));
+      if(updated.matchedCount)return res.json(visibleState({revision:revision+1,values}));
+      return res.status(409).json(visibleState(await loadAccountState(uri!,account)));
     }catch{return res.status(503).json({error:"Não foi possível sincronizar a conta."});}
   }
   if (action === "profile" && req.method === "POST") {
