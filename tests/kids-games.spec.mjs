@@ -2,7 +2,7 @@ import {test,expect} from "@playwright/test";
 test.use({hasTouch:true});
 test.setTimeout(60000);
 const id="12345678-1234-1234-1234-123456789abc";
-async function setup(page,width,age=0,kids=true){
+async function setup(page,width,age=0,kids=true,tv=false){
   await page.setViewportSize({width,height:820});
   await page.route("https://**/*",r=>r.abort());
   await page.addInitScript(({id,age,kids})=>{
@@ -15,7 +15,7 @@ async function setup(page,width,age=0,kids=true){
     Object.defineProperty(window,"SpeechSynthesisUtterance",{value:class {constructor(text){this.text=text}}});
     Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>[{lang:"pt-BR",localService:true}],cancel:()=>{},speak:u=>window.spoken.push(u.text),addEventListener:()=>{},removeEventListener:()=>{}}});
   },{id,age,kids});
-  await page.goto("/",{waitUntil:"domcontentloaded"});
+  await page.goto(tv?"/?tv=1":"/",{waitUntil:"domcontentloaded"});
 }
 async function openGames(page,width){
   await page.locator(width<=600?".mobile-bottom":"#app-sidebar").getByText("Jogos",{exact:true}).click();
@@ -98,4 +98,16 @@ test("age setting increases complexity and adult profile has no games",async({pa
 test("adult navigation unchanged",async({page})=>{
   await setup(page,1280,0,false);await expect(page.locator("#app-sidebar")).toBeVisible();
   await expect(page.locator("#app-sidebar").getByText("Jogos",{exact:true})).toHaveCount(0);
+});
+
+test("TV simulator uses directional focus and remote selection",async({page})=>{
+  await setup(page,1280,0,true,true);
+  await openGames(page,1280);
+  await expect(page.locator("html")).toHaveClass(/smart-tv/);
+  const cards=page.locator(".kg-card");
+  await cards.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(cards.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".kg-play h1")).toHaveText("Aventura dos Números");
 });

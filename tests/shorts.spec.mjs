@@ -343,7 +343,7 @@ test("Responsável configura a faixa de Shorts Kids com cartões",async({page})=
     await page.goto("/");
     await page.locator("#app-sidebar").getByText("Configurações",{exact:true}).click();
     await page.locator(".settings-nav").getByText("Velyon Kids").click();
-    return page.getByRole("group",{name:"Faixa etária do Shorts Kids"});
+    return page.getByRole("group",{name:"Faixa etária do Kids"});
   };
   const picker=await settings();
   await expect(picker.getByRole("button",{name:/3–4 anos/})).toHaveAttribute("aria-pressed","true");
