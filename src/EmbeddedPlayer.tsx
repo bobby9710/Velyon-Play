@@ -3,9 +3,9 @@ import {countMusic} from "./musicHistory";
 import PlaybackLoader from "./PlaybackLoader";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, SkipBack, SkipForward, Maximize, Minimize, RotateCw, Volume2 } from "lucide-react";
 import type { Item } from "./catalog";
-import { setLiveRemoteMode, setVideoDisplayMode } from "./nativePlayer";
+import { setLiveRemoteMode, setVideoDisplayMode, setExperienceMode } from "./nativePlayer";
 import { isMusic } from "./homeShelves";
 import { isKidsMusical } from "./kidsCatalog";
 import { catalogTitle } from "./vodCatalog";
@@ -95,7 +95,7 @@ export function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 
-export default function EmbeddedPlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, onChannel, kids, musicMode=false, autoAdvance = false, preloadOnly = false, onYoutubeReady }: {
+export default function EmbeddedPlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, onChannel, kids, musicMode=false, musicMinimized=false, autoAdvance = false, preloadOnly = false, onYoutubeReady }: {
   item: Item;
   episodePicker?: ReactNode;
   onClose: () => void;
@@ -106,6 +106,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   onChannel?: (delta: number) => void;
   kids?: boolean;
   musicMode?: boolean;
+  musicMinimized?: boolean;
   preloadOnly?: boolean;
   onYoutubeReady?: (id: string) => void;
 }) {
@@ -115,6 +116,8 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   const container = useRef<HTMLDivElement>(null);
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(!preloadOnly);
+  const music = musicMode || isMusic(item) || !!kids && isKidsMusical(item);
+  const musicActive = music && !preloadOnly && !musicMinimized;
   const preloadOnMount = useRef(preloadOnly);
   const preview = useRef(preloadOnly);
   preview.current = preloadOnly;
@@ -141,7 +144,19 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     const fullscreenChanged = () => setFallbackFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", fullscreenChanged);
     return () => { window.clearTimeout(hideTimer.current); document.removeEventListener("fullscreenchange", fullscreenChanged); };
-  }, [item.id, preloadOnly]);
+  }, [item.id, preloadOnly, musicMinimized]);
+  useEffect(()=>{
+    if(!musicActive)return;
+    void setExperienceMode("music");
+    const wake=()=>reveal();
+    // Android sees touches inside the cross-origin iframe without intercepting them.
+    window.addEventListener("velyon-music-touch",wake);
+    const focusIframe=()=>{if(document.activeElement===iframe.current)reveal()};
+    window.addEventListener("blur",focusIframe);
+    const orientation=window.matchMedia("(orientation: landscape)");
+    orientation.addEventListener?.("change",wake);
+    return()=>{window.removeEventListener("velyon-music-touch",wake);window.removeEventListener("blur",focusIframe);orientation.removeEventListener?.("change",wake);void setExperienceMode("none")};
+  },[musicActive]);
   const nextAction = useRef(onNext);
   nextAction.current = onNext;
   const shouldAdvance = useRef(autoAdvance);
@@ -156,10 +171,10 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   useEffect(() => {
     // Music does not need to force landscape. Avoid calling the old native
     // orientation bridge on installed APKs; the embedded player stays in-app.
-    if (preloadOnly || isMusic(item) || (kids && isKidsMusical(item)) || musicMode) return;
+    if (preloadOnly || music) return;
     void setVideoDisplayMode(true);
     return () => { void setVideoDisplayMode(false); };
-  }, [item.id, preloadOnly, kids, musicMode]);
+  }, [item.id, preloadOnly, music]);
   useEffect(() => {
     if (live || !item.youtubeId) return;
     let active = true;
@@ -275,16 +290,17 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     else setFallbackFullscreen(value => !value);
   }
 
-  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}${preloadOnly ? " embedded-preload" : ""}`}>
-    {!preloadOnly && <><div className="embedded-swipe-zone embedded-swipe-prev" aria-hidden="true"/><div className="embedded-swipe-zone embedded-swipe-next" aria-hidden="true"/><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header>
-      <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
-      <strong title={item.title}>{catalogTitle(item)}</strong>
-      {needsSound && <button data-focusable onClick={enableSound}>Reproduzir com som</button>}
+  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${music ? " embedded-music" : ""}${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}${preloadOnly ? " embedded-preload" : ""}`}>
+    {!preloadOnly && <><div className="embedded-swipe-zone embedded-swipe-prev" aria-hidden="true"/><div className="embedded-swipe-zone embedded-swipe-next" aria-hidden="true"/><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header className={music?"music-player-controls":undefined} aria-label={music?"Controles da música":undefined}>
+      <button data-focusable autoFocus aria-label="Voltar" title="Voltar" onClick={onClose}><ArrowLeft/>{!music&&" Voltar"}</button>
+      {!music&&<strong title={item.title}>{catalogTitle(item)}</strong>}
+      {needsSound && <button data-focusable aria-label="Reproduzir com som" title="Reproduzir com som" onClick={enableSound}>{music?<Volume2/>:"Reproduzir com som"}</button>}
       {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}
-{episodePicker}      {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
-      {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
-      <button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement || fallbackFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
-      <button data-focusable onClick={() => setAttempt(value => value + 1)}>Recarregar vídeo</button>
+{onPrevious && <button data-focusable aria-label="Episódio anterior" title="Episódio anterior" onClick={onPrevious}>{music?<SkipBack/>:"Episódio anterior"}</button>}
+      {onNext && <button data-focusable aria-label="Próximo episódio" title="Próximo episódio" onClick={onNext}>{music?<SkipForward/>:"Próximo episódio"}</button>}
+      {episodePicker}
+      <button data-focusable aria-label={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} title={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} onClick={toggleFullscreen}>{music?(document.fullscreenElement||fallbackFullscreen?<Minimize/>:<Maximize/>):(document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia")}</button>
+      <button data-focusable aria-label="Recarregar vídeo" title="Recarregar vídeo" onClick={() => setAttempt(value => value + 1)}>{music?<RotateCw/>:"Recarregar vídeo"}</button>
     </header></>}
     {!preloadOnly && loadedFrame !== item.id + ":" + attempt && <PlaybackLoader/>}
     <iframe onLoad={() => setLoadedFrame(item.id + ":" + attempt)} tabIndex={preloadOnly ? -1 : undefined} aria-hidden={preloadOnly} key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}

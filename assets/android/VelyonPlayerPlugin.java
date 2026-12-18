@@ -32,6 +32,22 @@ public class VelyonPlayerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setExperienceMode(PluginCall call) {
+        String mode = call.getString("mode", "none");
+        if (!"music".equals(mode) && !"games".equals(mode) && !"none".equals(mode)) {
+            call.reject("Modo inválido."); return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setExperienceMode(mode);
+                call.resolve();
+            } catch (RuntimeException failure) {
+                call.reject("Não foi possível configurar o modo imersivo.", failure);
+            }
+        });
+    }
+
+    @PluginMethod
     public void setShortsGestureRegion(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         float left = call.getFloat("left", 0f), top = call.getFloat("top", 0f);

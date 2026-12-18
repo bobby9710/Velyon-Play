@@ -51,6 +51,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.media.AudioManager;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
+import android.content.pm.PackageManager;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -66,6 +68,11 @@ import java.io.File;
 public class MainActivity extends BridgeActivity {
  private boolean liveRemoteMode = false;
  private boolean videoDisplayMode = false;
+ private String experienceMode = "none";
+ private int experienceOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+ private boolean experienceBarsHidden = false;
+ private int experiencePreviousFlags;
+
  private boolean shortsFullscreen = false, shortsRegionEnabled = false;
  private boolean shortsKidsEdgeToEdge = false;
  private int shortsPreviousCutoutMode, shortsPreviousUiFlags;
@@ -216,6 +223,7 @@ public class MainActivity extends BridgeActivity {
  @Override public boolean dispatchTouchEvent(MotionEvent event) {
   int action = event.getActionMasked();
   if (action == MotionEvent.ACTION_DOWN) {
+   if ("music".equals(experienceMode)) shortsEvent("velyon-music-touch", 0);
    shortsTracking = false; shortsCaptured = false;
    if (shortsRegionEnabled && getBridge() != null && getBridge().getWebView() != null) {
     WebView web = getBridge().getWebView();
@@ -255,8 +263,50 @@ public class MainActivity extends BridgeActivity {
   return super.dispatchTouchEvent(event);
  }
  @Override public void onBackPressed() {
+  if ("games".equals(experienceMode)) { setExperienceMode("none"); shortsEvent("velyon-games-back", 0); return; }
   if (shortsFullscreen) { setShortsFullscreen(false); shortsEvent("velyon-shorts-exit", 0); return; }
   super.onBackPressed();
+ }
+ // Separate from the legacy forced-landscape video bridge. Only music enables
+ // sensor rotation, and only on touch devices. All calls run on the UI thread.
+ public void setExperienceMode(String mode) {
+  if (experienceMode.equals(mode)) return;
+  boolean wasActive = !"none".equals(experienceMode);
+  if (!wasActive && !"none".equals(mode)) experienceOrientation = getRequestedOrientation();
+  if ("music".equals(experienceMode) && !"music".equals(mode)) setRequestedOrientation(experienceOrientation);
+  experienceMode = mode;
+  if ("music".equals(mode) && getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+   setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+  }
+  applyExperienceBars();
+ }
+ private void applyExperienceBars() {
+  if (videoDisplayMode || shortsFullscreen) return;
+  boolean hide = "games".equals(experienceMode) || ("music".equals(experienceMode) &&
+    getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE);
+  View decor = getWindow().getDecorView();
+  if (hide) {
+   if (!experienceBarsHidden) experiencePreviousFlags = decor.getSystemUiVisibility();
+   experienceBarsHidden = true;
+   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+   if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+    WindowInsetsController controller = getWindow().getInsetsController();
+    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    controller.hide(WindowInsets.Type.systemBars());
+   } else {
+    decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+   }
+  } else if (experienceBarsHidden) {
+   experienceBarsHidden = false;
+   if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null)
+    getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
+   decor.setSystemUiVisibility(experiencePreviousFlags);
+   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  }
+ }
+ @Override public void onConfigurationChanged(Configuration configuration) {
+  super.onConfigurationChanged(configuration);
+  if (!"none".equals(experienceMode)) applyExperienceBars();
  }
  public void setLiveRemoteMode(boolean enabled) { liveRemoteMode = enabled; }
  public void setVideoDisplayMode(boolean enabled) {
@@ -274,6 +324,7 @@ public class MainActivity extends BridgeActivity {
  }
  @Override public void onWindowFocusChanged(boolean hasFocus) {
   super.onWindowFocusChanged(hasFocus);
+  if (hasFocus && !"none".equals(experienceMode)) applyExperienceBars();
   if (hasFocus && shortsFullscreen && !videoDisplayMode) setShortsFullscreen(true, shortsKidsEdgeToEdge);
   if (hasFocus && videoDisplayMode) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
  }

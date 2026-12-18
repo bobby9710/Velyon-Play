@@ -16,7 +16,7 @@ test("busca música, minimiza e transfere o clipe para PiP",async({page})=>{
   await panel.getByRole("searchbox").fill("Cantor");
   await panel.getByRole("button",{name:"Tocar Cantor",exact:true}).click();
   expect(queries).toEqual(expect.arrayContaining(["","Rock músicas Brasil","Cantor","Pagode músicas Brasil","Gospel músicas Brasil","Funk músicas Brasil","Sertanejo músicas Brasil"]));
-  await page.getByText("Minimizar música").click();
+  await page.getByRole("button",{name:"Minimizar música"}).click();
   await page.locator("#app-sidebar").getByRole("button",{name:"Início",exact:true}).click();
   await expect(page.locator(".music-dock iframe")).toBeVisible();
   const request=page.context().waitForEvent("request",r=>r.url().includes("youtube-nocookie.com/embed/abcdefghijk") && new URL(r.url()).searchParams.has("origin"));
@@ -176,7 +176,7 @@ test("Continuar ouvindo restaura o segundo salvo e retira a faixa concluída",as
   const shelf=page.getByRole("region",{name:"Continuar ouvindo"});
   await shelf.getByRole("button",{name:"Continuar Meu som em 1:23"}).click();
   await expect.poll(()=>page.evaluate(()=>window.resumed)).toBe(83.5);
-  await page.getByText("Minimizar música").click();
+  await page.getByRole("button",{name:"Minimizar música"}).click();
   await expect(shelf).toHaveCount(0);
   await page.evaluate(()=>window.finishMusic());
   await page.getByLabel("Fechar miniplayer de música").click();

@@ -146,3 +146,22 @@ test("real bundled Faye voice plays when no system voice is installed",async({pa
   expect(await page.evaluate(()=>window.spoken)).toEqual([]);
   await expect(page.locator(".kg-voice")).toHaveCount(0);
 });
+
+test("game fills viewport and keeps back and current round while switching immersion",async({page})=>{
+  await setup(page,390);await openGames(page,390);
+  await page.getByRole("button",{name:/Mundo das Letras/}).click();
+  const screen=page.locator(".kg-immersive");
+  await expect(screen).toBeVisible();
+  expect(await screen.evaluate(el=>{const r=el.getBoundingClientRect();return r.x===0&&r.y===0&&Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2})).toBe(true);
+  const prompt=await page.locator(".kg-prompt h2").textContent();
+  const back=page.getByRole("button",{name:"Todos os jogos"});
+  await expect(back).toBeVisible();
+  await page.getByRole("button",{name:"Sair da tela cheia"}).click();
+  await expect(screen).toHaveCount(0);
+  await expect(page.locator(".kg-prompt h2")).toHaveText(prompt);
+  await page.getByRole("button",{name:"Tela cheia",exact:true}).click();
+  await expect(screen).toBeVisible();
+  await expect(page.locator(".kg-prompt h2")).toHaveText(prompt);
+  await back.click();
+  await expect(page.locator(".kg-card")).toHaveCount(10);
+});

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, ChevronRight, Gamepad2, Volume2, VolumeX, Star, RotateCcw, Check, Play } from "lucide-react";
+import { ArrowLeft, ChevronRight, Gamepad2, Volume2, VolumeX, Star, RotateCcw, Check, Play, Maximize, Minimize } from "lucide-react";
 import { games, type Game, type Choice, type GameProgress, gameProgressKey, validateGameProgress, mergeGameProgress, makeRounds, speechWords, makeMemory, makePuzzle, puzzleSize, sequenceSize, roundsFor } from "./kidsGamesData";
 import { profileKey, kidsAge } from "./profiles";
 import { ageLabels } from "./kidsTopics";
+import { setExperienceMode } from "./nativePlayer";
 import { flushAccountState } from "./accountState";
 import artwork from "./kids-games.webp";
 import sprites from "./kids-sprites.webp";
@@ -127,19 +128,41 @@ function Music({age,audio,finish}:PlayProps){
 export default function KidsGames({profileId}:{profileId:string}){
   const [age,setAge]=useState(()=>kidsAge(profileId)),[progress,setProgress]=useState(()=>readGamesProgress(profileId)),[game,setGame]=useState<Game|null>(null),[result,setResult]=useState(0),[session,setSession]=useState(0);
   const sound=useGameAudio(age);
+  const [immersive,setImmersive]=useState(false);
+  const screen=useRef<HTMLElement>(null);
+  const exitBrowserFullscreen=()=>{if(document.fullscreenElement===screen.current)void document.exitFullscreen().catch(()=>{})};
+  function leaveGame(){sound.stop();setGame(null);setResult(0);setImmersive(false);exitBrowserFullscreen()}
+  useEffect(()=>{
+    if(!immersive||!game)return;
+    void setExperienceMode("games");
+    return()=>{void setExperienceMode("none")};
+  },[immersive,!!game]);
+  useEffect(()=>{
+    const back=()=>leaveGame();
+    window.addEventListener("velyon-games-back",back);
+    return()=>window.removeEventListener("velyon-games-back",back);
+  });
+  useEffect(()=>{
+    if(!immersive)return;
+    const el=screen.current;
+    const previous=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    return()=>{document.body.style.overflow=previous;if(document.fullscreenElement===el)void document.exitFullscreen().catch(()=>{})}
+  },[immersive]);
+  function toggleImmersive(){if(immersive){setImmersive(false);exitBrowserFullscreen()}else setImmersive(true)}
   useEffect(()=>{const refresh=()=>{setProgress(readGamesProgress(profileId));setAge(kidsAge(profileId))};window.addEventListener("velyon-account-state",refresh);return()=>window.removeEventListener("velyon-account-state",refresh)},[profileId]);
-  useEffect(()=>{setGame(null);setResult(0);sound.stop()},[age,profileId]);
+  useEffect(()=>{setGame(null);setResult(0);setImmersive(false);sound.stop()},[age,profileId]);
   const current=games.find(g=>g[0]===game);
-  function start(id:Game){sound.stop();setGame(id);setResult(0);setSession(n=>n+1);sound.tone(1);window.scrollTo(0,0)}
+  function start(id:Game){sound.stop();setImmersive(true);setGame(id);setResult(0);setSession(n=>n+1);sound.tone(1);window.scrollTo(0,0)}
   function done(stars:number){
     if(!game)return;const key=age+":"+game,updated=mergeGameProgress(readGamesProgress(profileId),{[key]:stars});setProgress(updated);setResult(stars);
     try{localStorage.setItem(profileKey(gameProgressKey,profileId),JSON.stringify(updated));void flushAccountState().catch(()=>{})}catch{}
     sound.say("Parabéns! Você terminou a atividade.");sound.tone(0);sound.tone(1,.15);sound.tone(2,.3);
   }
-  return <section className="kg-page listing" aria-label="Jogos educativos">
-    <header className="kg-header"><div>{game?<button data-focusable className="kg-secondary" onClick={()=>{sound.stop();setGame(null);setResult(0)}}><ArrowLeft/> Todos os jogos</button>:<h1><Gamepad2/> Jogos</h1>}<span className="kg-age">{ageLabels[age]} anos</span></div><button data-focusable className="kg-sound" aria-label={sound.muted?"Ativar som":"Desativar som"} onClick={sound.toggle}>{sound.muted?<VolumeX/>:<Volume2/>}</button></header>
+  return <section ref={screen} className={"kg-page listing"+(immersive&&game?" kg-immersive":"")} aria-label="Jogos educativos">
+    <header className="kg-header"><div>{game?<button data-focusable className="kg-secondary" onClick={leaveGame}><ArrowLeft/> Todos os jogos</button>:<h1><Gamepad2/> Jogos</h1>}<span className="kg-age">{ageLabels[age]} anos</span></div><div className="kg-header-actions">{game&&<button data-focusable className="kg-sound" aria-label={immersive?"Sair da tela cheia":"Tela cheia"} onClick={toggleImmersive}>{immersive?<Minimize/>:<Maximize/>}</button>}<button data-focusable className="kg-sound" aria-label={sound.muted?"Ativar som":"Desativar som"} onClick={sound.toggle}>{sound.muted?<VolumeX/>:<Volume2/>}</button></div></header>
     {!sound.voice&&!sound.muted&&<p className="kg-note kg-voice">{age===0?"Narração indisponível neste momento. Os efeitos sonoros continuam disponíveis.":"A narração própria está disponível para 3–4 anos. Os efeitos sonoros continuam disponíveis nas demais faixas."}</p>}
     {!current?<><div className="kg-hero"><div><h2>Aprender é uma aventura!</h2><p>Brinque, descubra e ganhe estrelas no seu ritmo.</p><div className="kg-stars"><Star fill="currentColor"/> {Object.entries(progress).filter(([key])=>key.startsWith(age+":")).reduce((n,[,v])=>n+v,0)} estrelas conquistadas</div></div><div className="kg-art" style={atlas(10)}/></div>
-      <div className="kg-grid">{games.map(([id,title,desc,color],i)=><button data-focusable key={id} className="kg-card" style={{"--kg-accent":color} as CSSProperties} onClick={()=>start(id)}><span className="kg-art" style={atlas(i)} aria-hidden="true"/><span className="kg-card-body"><strong>{title}</strong><small>{desc}</small><span className="kg-card-footer"><span aria-label={`${progress[age+":"+id]??0} de 3 estrelas`}>{[1,2,3].map(n=><Star key={n} size={15} fill={(progress[age+":"+id]??0)>=n?"currentColor":"none"}/>)}</span><span>Jogar <ChevronRight size={16}/></span></span></span></button>)}</div></>:<div className="kg-play" data-game={game} data-age={age} style={{"--kg-accent":current[3]} as CSSProperties}><div className="kg-world-banner"><div className="kg-art" style={atlas(games.indexOf(current))}/><h1>{current[1]}</h1><span className="kg-world-star" aria-hidden="true">✦</span></div>{result?<div className="kg-result"><div className="kg-result-stars">{[1,2,3].map(n=><Star key={n} fill={n<=result?"currentColor":"none"}/>)}</div><h2>Parabéns!</h2><p>Você terminou a atividade!</p><button data-focusable className="kg-primary" onClick={()=>start(game!)}><RotateCcw/> Jogar de novo</button><button data-focusable className="kg-secondary" onClick={()=>{sound.stop();setGame(null);setResult(0)}}>Escolher outro jogo</button></div>:game==="memory"?<Memory key={session} game={game} age={age} audio={sound} finish={done}/>:game==="puzzle"?<Puzzle key={session} game={game} age={age} audio={sound} finish={done}/>:game==="music"?<Music key={session} game={game} age={age} audio={sound} finish={done}/>:game==="speech"?<Repeat key={session} game={game} age={age} audio={sound} finish={done}/>:<Quiz key={session} game={game!} age={age} audio={sound} finish={done}/>}</div>}
+      <div className="kg-grid">{games.map(([id,title,desc,color],i)=><button data-focusable key={id} className="kg-card" style={{"--kg-accent":color} as CSSProperties} onClick={()=>start(id)}><span className="kg-art" style={atlas(i)} aria-hidden="true"/><span className="kg-card-body"><strong>{title}</strong><small>{desc}</small><span className="kg-card-footer"><span aria-label={`${progress[age+":"+id]??0} de 3 estrelas`}>{[1,2,3].map(n=><Star key={n} size={15} fill={(progress[age+":"+id]??0)>=n?"currentColor":"none"}/>)}</span><span>Jogar <ChevronRight size={16}/></span></span></span></button>)}</div></>:<div className="kg-play" data-game={game} data-age={age} style={{"--kg-accent":current[3]} as CSSProperties}><div className="kg-world-banner"><div className="kg-art" style={atlas(games.indexOf(current))}/><h1>{current[1]}</h1><span className="kg-world-star" aria-hidden="true">✦</span></div>{result?<div className="kg-result"><div className="kg-result-stars">{[1,2,3].map(n=><Star key={n} fill={n<=result?"currentColor":"none"}/>)}</div><h2>Parabéns!</h2><p>Você terminou a atividade!</p><button data-focusable className="kg-primary" onClick={()=>start(game!)}><RotateCcw/> Jogar de novo</button><button data-focusable className="kg-secondary" onClick={leaveGame}>Escolher outro jogo</button></div>:game==="memory"?<Memory key={session} game={game} age={age} audio={sound} finish={done}/>:game==="puzzle"?<Puzzle key={session} game={game} age={age} audio={sound} finish={done}/>:game==="music"?<Music key={session} game={game} age={age} audio={sound} finish={done}/>:game==="speech"?<Repeat key={session} game={game} age={age} audio={sound} finish={done}/>:<Quiz key={session} game={game!} age={age} audio={sound} finish={done}/>}</div>}
   </section>
 }
