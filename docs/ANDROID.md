@@ -10,3 +10,5 @@ O CI instala e abre o APK em um emulador Android, confere o launcher de TV e exi
 ## Atualizar pelo app
 
 Em **Configurações → Diagnóstico → Buscar atualizações**, o APK compara o pacote web instalado ao manifesto publicado em `https://velyon-play.vercel.app/android-update.json`. O download usa HTTPS, valida tamanho e hash SHA-256, e mantém a versão anterior até a nova interface confirmar que abriu. A atualização preserva a origem local do WebView usada pelos perfis. Mudanças nos componentes nativos ou incompatibilidade do protocolo exigem outro APK. O protocolo 3 exige a versão 0.2.12 ou posterior: instale o novo APK sem desinstalar o anterior se a assinatura permitir, para conservar os dados locais. Dados de convidado sem identidade não são importados automaticamente para uma conta.
+
+A partir da 0.2.13, a interface obtém miniaturas do acervo Drive pela ponte nativa HTTPS, valida o tipo de imagem e usa URLs de objeto temporárias. A recuperação mantém a miniatura real de origem como alternativa a uma capa editada, sem armazenar imagens protegidas no disco. A 0.2.13 é compatível com a atualização web do APK 0.2.12 (protocolo 3).

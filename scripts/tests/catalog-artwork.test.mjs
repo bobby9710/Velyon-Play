@@ -9,3 +9,9 @@ test("failed Android covers try only same-title sources before the neutral fallb
   "https://localhost/covers/short.jpg","https://velyon-play.vercel.app/covers/short.jpg","fallback"]);
  assert.deepEqual(catalogArtworkSources({image:"https://example.com/picture.jpg"},"fallback"),["https://example.com/picture.jpg","fallback"]);
 });
+
+test("manual artwork can fall back to that title's actual Drive thumbnail",()=>{
+ const original="https://velyon-play.vercel.app/api/acervo?thumbnail=1&id=drive-original-file";
+ assert.deepEqual(catalogArtworkSources({image:"https://example.com/poster.jpg",fallbackImage:original},"fallback"),
+   ["https://example.com/poster.jpg",original,"fallback"]);
+});

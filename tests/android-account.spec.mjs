@@ -91,3 +91,45 @@ test("Android receives Shorts, music and approved Kids videos from the account A
     expect(calls.some(path=>path.startsWith("/api/community?shorts=1&kids=1"))).toBe(true);
   }finally{await child.close()}
 });
+
+test("Android renders the two reported Drive thumbnails through native binary transport",async({page})=>{
+  const account="d".repeat(64);
+  const png="iVBORw0KGgoAAAANSUhEUgAAABQAAAAMCAIAAADtbgqsAAAAGUlEQVR4nGNUyqxgIBcwka1zVPOoZpprBgAHkQEbWkh2TQAAAABJRU5ErkJggg==";
+  const titles=[
+    {id:"drive-curta-fixture",title:"CURTAS - Dia Mundial da Gentileza 2027(1080p)",kind:"Filme",genre:"Google Drive"},
+    {id:"drive-anime-fixture",title:"Tensei Akujo no Kuro Rekishi Temporada 1",kind:"Anime",genre:"Google Drive"}
+  ].map(item=>({...item,driveId:item.id,description:"Vídeo de teste",cloudDrive:true,image:"/api/acervo?thumbnail=1&id="+item.id}));
+  const calls=[];
+  // Direct WebView requests fail; native requests return the exact image bytes.
+  await page.route("https://**",route=>route.abort());
+  await page.exposeFunction("mockVelyonApi",async ({path})=>{
+    calls.push(path);
+    if(path.startsWith("/api/acervo?thumbnail=1"))return {status:200,headers:{"content-type":"image/png"},body:png};
+    let data={};
+    if(path==="/api/account")data={available:true,account,profile:{name:"Robert",avatar:"oceano"},state:{revision:1,values:{}}};
+    else if(path==="/api/account?action=state")data={revision:1,values:{}};
+    else if(path==="/api/profile-sync")data={revision:1,values:{"velyon-favorites":"[]","velyon-history":"[]"}};
+    else if(path==="/api/acervo?status=1")data={configured:true,publicAccess:true};
+    else if(path==="/api/acervo")data={items:titles};
+    else if(path==="/api/catalog-shared")data={version:1,revision:1,items:[]};
+    return {status:200,headers:{"content-type":"application/json"},body:Buffer.from(JSON.stringify(data)).toString("base64")};
+  });
+  await page.addInitScript(()=>{
+    window.androidBridge={};
+    window.Capacitor={PluginHeaders:[{name:"VelyonApi",methods:[{name:"request",rtype:"promise"}]},
+      {name:"App",methods:[{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}],
+      nativePromise:(plugin,method,options)=>plugin==="VelyonApi"?window.mockVelyonApi(options):Promise.resolve({}),
+      nativeCallback:()=>Promise.resolve("1")};
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Usar perfil Robert"}).click();
+  await page.locator("#app-sidebar").getByText("Pesquisar",{exact:true}).click();
+  for(const item of titles){
+    await page.getByLabel("Pesquisar no catálogo").fill(item.title);
+    const card=page.locator(".media-card").filter({hasText:item.title}).first();
+    await expect(card).toBeVisible();
+    await expect(card.locator("img")).toHaveAttribute("src",/^blob:/);
+    await expect.poll(()=>card.locator("img").evaluate(image=>image.naturalWidth)).toBe(20);
+    expect(calls.some(path=>path.includes("thumbnail=1&id="+item.id))).toBe(true);
+  }
+});

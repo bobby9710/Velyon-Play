@@ -54,6 +54,7 @@ export function applyDriveEdits(items: Item[], edits?: DriveEdit[]) {
       else result.title = meta.title;
       result.genre = meta.genre || item.genre;
       result.description = meta.description || item.description;
+      if(meta.image && meta.image!==item.image) result.fallbackImage=item.image;
       result.image = meta.image || item.image;
       result.year = meta.year;
       result.trailerId = meta.trailerId;

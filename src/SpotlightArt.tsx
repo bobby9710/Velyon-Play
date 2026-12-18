@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Item } from "./catalog";
+import {useNativeThumbnail} from "./useNativeThumbnail";
 import { spotlightArtwork } from "./spotlightArtwork";
 
 export default function SpotlightArt({ item }: { item: Item }) {
@@ -9,14 +10,15 @@ export default function SpotlightArt({ item }: { item: Item }) {
     window.matchMedia("(max-width: 600px) and (max-resolution: 2dppx)").matches,
     window.innerWidth * (window.devicePixelRatio || 1)));
   const source = candidates[attempt];
+  const {src,tryDirect}=useNativeThumbnail(source?.src);
 
   function next() {
     setLoaded(false);
-    setAttempt(attempt + 1);
+    if (!tryDirect()) setAttempt(attempt + 1);
   }
 
   return <div className="hero-art" aria-hidden="true">
-    {source && <img key={source.src} src={source.src} alt="" decoding="async" fetchPriority="high"
+    {source && src && <img key={src} src={src} alt="" decoding="async" fetchPriority="high"
       style={{ visibility: loaded ? "visible" : "hidden", objectPosition: source.width ? position : undefined }}
       onError={next} onLoad={event => {
         const { naturalWidth, naturalHeight } = event.currentTarget;

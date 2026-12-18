@@ -50,7 +50,7 @@ export function posterSources(key: string, original: string, fallback: string) {
 
 // On Android a failed large cover must not hide an otherwise playable title.
 // Only use variants of the same artwork or the item's own video thumbnail.
-export function catalogArtworkSources(item:{image:string;youtubeId?:string},fallback:string) {
+export function catalogArtworkSources(item:{image:string;youtubeId?:string;fallbackImage?:string},fallback:string) {
   const sources=[item.image];
   try{
     const url=new URL(item.image);
@@ -59,6 +59,7 @@ export function catalogArtworkSources(item:{image:string;youtubeId?:string},fall
     if(url.hostname==="localhost"&&/^\/covers\/[a-z0-9-]+\.(jpg|png|webp)$/.test(url.pathname))
       sources.push("https://velyon-play.vercel.app"+url.pathname);
   }catch{}
+  if(item.fallbackImage) sources.push(item.fallbackImage);
   if(item.youtubeId&&/^[\w-]{11}$/.test(item.youtubeId)){
     sources.push("https://i.ytimg.com/vi/"+item.youtubeId+"/hqdefault.jpg",
       "https://i.ytimg.com/vi/"+item.youtubeId+"/mqdefault.jpg");
