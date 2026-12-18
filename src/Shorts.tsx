@@ -251,6 +251,8 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
   const [direction,dir]=useState(1),[visible,setVisible]=useState(!document.hidden);
   const [fullscreen,setFullscreen]=useState(false);
   const fullscreenOwned=useRef(false);
+  const kidsFullscreen=kids&&fullscreen;
+  const wasKidsFullscreen=useRef(false);
   const autoKey=profileKey(kids?"velyon-kids-shorts-auto":"velyon-shorts-auto");
   const [auto,setAuto]=useState(()=>{try{return kids?localStorage.getItem(autoKey)==="1":localStorage.getItem(autoKey)!=="0"}catch{return !kids}});
   useEffect(()=>{
@@ -341,6 +343,11 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
     return()=>{window.removeEventListener("velyon-shorts-exit",exit);document.removeEventListener("fullscreenchange",changed);if(fullscreenOwned.current&&document.fullscreenElement)void document.exitFullscreen().catch(()=>{});void setShortsFullscreen(false)};
   },[]);
   useEffect(()=>{if(!current&&fullscreen)exitFullscreen()},[current,fullscreen]);
+  useEffect(()=>{
+    if(kidsFullscreen)root.current?.focus({preventScroll:true});
+    else if(wasKidsFullscreen.current)root.current?.querySelector<HTMLButtonElement>(".vs-fullscreen-toggle")?.focus({preventScroll:true});
+    wasKidsFullscreen.current=kidsFullscreen;
+  },[kidsFullscreen]);
   useEffect(()=>{setTab(!kids&&savedOnly?2:0);setIndex(0)},[savedOnly,kids]);
   useEffect(()=>{
     if(!allowed){setReady(true);return}
@@ -442,8 +449,8 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
       const key=remoteKey(e.nativeEvent);
       if((key==="Escape"||key==="GoBack")&&fullscreen){e.preventDefault();e.stopPropagation();exitFullscreen();return}
       if(e.target instanceof HTMLInputElement)return;
-      if(tvPlatform()&&e.target instanceof HTMLButtonElement&&["ArrowDown","ArrowUp"].includes(key))return;
-      if(e.target===root.current&&key==="ArrowRight"){e.preventDefault();root.current?.querySelector<HTMLButtonElement>(".vs-actions button:not(:disabled)")?.focus();return}
+      if(tvPlatform()&&!kidsFullscreen&&e.target instanceof HTMLButtonElement&&["ArrowDown","ArrowUp"].includes(key))return;
+      if(e.target===root.current&&key==="ArrowRight"){e.preventDefault();root.current?.querySelector<HTMLButtonElement>(kidsFullscreen?".vs-kids-fullscreen-exit":".vs-actions button:not(:disabled)")?.focus();return}
       if(["ArrowDown","ArrowUp","PageUp","PageDown","ChannelUp","ChannelDown"].includes(key)){
         e.preventDefault();e.stopPropagation();move(["ArrowDown","PageDown","ChannelDown"].includes(key)?1:-1);
       }
@@ -464,6 +471,9 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
     }}
     onPointerCancel={()=>{gesture.current=undefined}}
     onClickCapture={e=>{if(e.target instanceof Element&&e.target.closest(".vs-media video")&&Date.now()<suppressClick.current){e.preventDefault();e.stopPropagation();suppressClick.current=0}}}>
+    {kidsFullscreen&&<div className="vs-kids-fullscreen-bar">
+      <button data-focusable className="vs-kids-fullscreen-exit" type="button" aria-label="Sair da tela cheia" title="Sair da tela cheia" onClick={exitFullscreen}><Minimize size={19}/></button>
+    </div>}
     <header className="vs-head">
       {kids?<section className="vs-heading">{kidsHeader}<small>{ageLabels[age]} anos</small></section>:<h1><Clapperboard/> Shorts</h1>}
       <div className={kids?"vs-topics":undefined} onWheel={e=>{if(kids){e.stopPropagation();if(Math.abs(e.deltaY)>Math.abs(e.deltaX))e.currentTarget.scrollLeft+=e.deltaY}}}>{options.map((t,i)=>{
@@ -478,7 +488,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
     <div className="vs-layout">
       <div className="vs-column" style={{"--step":direction} as React.CSSProperties}>
         <Media key={current.youtubeId?"youtube":current.id} clip={current} next={()=>move(1)} auto={auto&&clips.length>1} muted={muted} sound={mute} visible={visible} kids={kids} deviceVolume={deviceVolume}
-          fullscreenControl={<button data-focusable className="vs-fullscreen-toggle" type="button" aria-label={fullscreen?"Sair da tela cheia":"Tela cheia"} title={fullscreen?"Sair da tela cheia":"Tela cheia"} aria-pressed={fullscreen} onClick={toggleFullscreen}>{fullscreen?<Minimize size={19}/>:<Maximize size={19}/>}</button>}
+          fullscreenControl={kidsFullscreen?null:<button data-focusable className="vs-fullscreen-toggle" type="button" aria-label={fullscreen?"Sair da tela cheia":"Tela cheia"} title={fullscreen?"Sair da tela cheia":"Tela cheia"} aria-pressed={fullscreen} onClick={toggleFullscreen}>{fullscreen?<Minimize size={19}/>:<Maximize size={19}/>}</button>}
           kidsControls={kids?(play,volume)=><>
             <div className="vs-actions" role="group" aria-label="Controles do Short">
               <button data-focusable aria-label="Salvar nos favoritos" title={saved.includes(id!)?"Remover dos salvos":"Salvar nos favoritos"} aria-pressed={saved.includes(id!)} onClick={()=>act("saved",!saved.includes(id!))}><Bookmark fill={saved.includes(id!)?"currentColor":"none"}/></button>

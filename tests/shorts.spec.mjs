@@ -25,7 +25,24 @@ async function checkFullscreen(page,feed,native){
   await expect(feed.locator("iframe")).toHaveCSS("pointer-events","auto");
   expect(await page.evaluate(()=>window.playerCreations)).toBe(playerCount);
   const original=await page.evaluate(()=>window.testPlayer.videoId);
-  await expect(btn("Próximo")).toBeInViewport({ratio:1});
+  if(await feed.evaluate(el=>el.classList.contains("vs-kids"))){
+    await expect(feed.locator("button:visible")).toHaveCount(1);
+    await expect(btn("Próximo")).toBeHidden();
+    await expect(btn("Pausar")).toBeHidden();
+    await expect(feed.locator(".vs-meta")).toBeHidden();
+    await expect(btn("Rolagem automática")).toBeHidden();
+    const bounds=await feed.boundingBox();
+    const exit=await btn("Sair da tela cheia").boundingBox();
+    expect(expanded.height).toBeGreaterThanOrEqual(bounds.height-41);
+    expect(expanded.width).toBeGreaterThanOrEqual(bounds.width-1);
+    expect(exit.y+exit.height).toBeLessThanOrEqual(expanded.y+1);
+    expect(exit.x+exit.width).toBeGreaterThan(bounds.x+bounds.width-10);
+    await feed.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).not.toBe(original);
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).toBe(original);
+  }else await expect(btn("Próximo")).toBeInViewport({ratio:1});
   if(native){
     await nativeSwipe(page,1);
     await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).not.toBe(original);
@@ -38,6 +55,8 @@ async function checkFullscreen(page,feed,native){
   }else await btn("Sair da tela cheia").click();
   await expect(feed).not.toHaveClass(/vs-fullscreen/);
   await expect(btn("Tela cheia")).toBeVisible();
+  await expect(btn("Próximo")).toBeVisible();
+  await expect(btn("Pausar")).toBeVisible();
 }
 for(const width of [1280,390])test.describe(String(width),()=>{
  test.use({hasTouch:width===390});

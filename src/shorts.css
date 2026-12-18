@@ -216,24 +216,18 @@ body:has(.vs-fullscreen){overflow:hidden}
 .vs-fullscreen:before,.vs-fullscreen .vs-head,.vs-fullscreen .vs-gesture{display:none!important}
 .vs-fullscreen .vs-layout{padding:0;gap:12px;container-type:size}
 .vs-fullscreen .vs-column{width:min(calc(56.25dvh - 40px),calc(100% - 85px));max-width:none;min-width:0}
-.vs-fullscreen.vs-kids .vs-column{width:min(calc(56.25dvh - 28px),calc(100% - 96px));grid-template-rows:auto 40px}
 .vs-fullscreen .vs-media{border-radius:0;min-height:0}
-.vs-fullscreen .vs-kids-auto{align-self:center}
 @media(max-width:600px){
   .vs-feed.vs-fullscreen{padding-left:0;padding-right:0}
   .vs-fullscreen .vs-layout{gap:4px}
   .vs-fullscreen .vs-column{flex:0 0 auto;width:min(100%,calc(56.25dvh - 64px))}
   .vs-fullscreen .vs-meta{padding:5px 8px 0}
   .vs-fullscreen .vs-actions{padding:0 6px}
-  .vs-fullscreen.vs-kids .vs-column{width:min(100%,calc(56.25dvh - 65px));grid-template-rows:auto 38px 62px}
-  .vs-fullscreen.vs-kids .vs-description{justify-content:start}
 }
 @supports(height:1cqh){
   .vs-fullscreen .vs-column{width:min(calc(56.25cqh - 34px),calc(100% - 85px))}
-  .vs-fullscreen.vs-kids .vs-column{width:min(calc(56.25cqh - 24px),calc(100% - 96px))}
   @media(max-width:600px){
     .vs-fullscreen .vs-column{width:min(100%,calc(56.25cqh - 58px))}
-    .vs-fullscreen.vs-kids .vs-column{width:min(100%,calc(56.25cqh - 57px))}
   }
 }
 
@@ -288,3 +282,26 @@ body:has(.vs-fullscreen){overflow:hidden}
   .vs-feed:not(.vs-kids) .vs-adult-actions button{min-height:32px;min-width:32px}
   .vs-feed:not(.vs-kids) .vs-adult-actions svg,.vs-feed:not(.vs-kids) .vs-adult-actions .vs-play-button svg{width:32px;height:32px;padding:7px}
 }
+
+
+/* Immersive Kids: give the player the whole available rectangle, without
+   cropping the embed or covering any of its own controls. The exit is
+   reserved in a slim corner bar outside the video. */
+.vs-feed.vs-kids.vs-fullscreen{
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  background:#000;
+}
+.vs-kids.vs-fullscreen .vs-kids-fullscreen-bar{
+  display:flex;flex:none;justify-content:flex-end;align-items:center;height:40px;padding:0 4px;
+}
+.vs-kids.vs-fullscreen .vs-kids-fullscreen-exit{
+  width:40px;height:40px;border-radius:12px;color:#e8e3f3;background:#16141d;
+}
+.vs-kids.vs-fullscreen .vs-layout{width:100%;height:auto;flex:1;min-height:0;padding:0;gap:0}
+.vs-kids.vs-fullscreen .vs-column{
+  display:flex;flex:1 1 auto;width:100%;height:100%;max-width:none;min-width:0;min-height:0;
+}
+.vs-kids.vs-fullscreen .vs-media{
+  flex:1 1 auto;width:100%;height:100%;min-height:0;aspect-ratio:auto;border-radius:0;box-shadow:none;background-color:#000;
+}
+.vs-kids.vs-fullscreen .vs-meta,.vs-kids.vs-fullscreen .vs-actions,.vs-kids.vs-fullscreen .vs-kids-auto{display:none!important}
