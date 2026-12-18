@@ -350,7 +350,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
   function toggleFullscreen(){
     if(fullscreen){exitFullscreen();return}
     setFullscreen(true);
-    if(Capacitor.getPlatform()==="android")void setShortsFullscreen(true);
+    if(Capacitor.getPlatform()==="android")void setShortsFullscreen(true,kids);
     else if(!document.fullscreenElement&&document.documentElement.requestFullscreen){
       fullscreenOwned.current=true;
       void document.documentElement.requestFullscreen({navigationUI:"hide"}).catch(()=>{fullscreenOwned.current=false});

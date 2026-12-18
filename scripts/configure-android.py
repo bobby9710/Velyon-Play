@@ -59,6 +59,7 @@ import com.getcapacitor.ServerPath;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.WindowInsets;
+import android.view.DisplayCutout;
 import android.view.WindowInsetsController;
 import android.webkit.WebView;
 import java.io.File;
@@ -66,6 +67,9 @@ public class MainActivity extends BridgeActivity {
  private boolean liveRemoteMode = false;
  private boolean videoDisplayMode = false;
  private boolean shortsFullscreen = false, shortsRegionEnabled = false;
+ private boolean shortsKidsEdgeToEdge = false;
+ private int shortsPreviousCutoutMode, shortsPreviousUiFlags;
+ private final View.OnLayoutChangeListener kidsInsetsListener = (v,l,t,r,b,ol,ot,or,ob) -> updateKidsCutoutInsets();
  private float shortsLeft, shortsTop, shortsRight, shortsBottom;
  private float shortsStartX, shortsStartY;
  private boolean shortsTracking = false, shortsCaptured = false;
@@ -110,6 +114,7 @@ public class MainActivity extends BridgeActivity {
   super.onPause();
  }
  @Override public void onDestroy() {
+  setKidsShortsEdgeToEdge(false);
   setShortsVolumeSync(false);
   shortsVolumeHandler.removeCallbacks(updateShortsVolume);
   super.onDestroy();
@@ -119,8 +124,69 @@ public class MainActivity extends BridgeActivity {
   shortsLeft = Math.max(0, left); shortsTop = Math.max(0, top);
   shortsRight = Math.min(1, right); shortsBottom = Math.min(1, bottom);
  }
- public void setShortsFullscreen(boolean enabled) {
+ // Draw into space reserved for hidden system bars, but keep actual camera
+ // cutout insets available to the web layout. Never change other screens.
+ private void updateKidsCutoutInsets() {
+  if (!shortsKidsEdgeToEdge || getBridge() == null || getBridge().getWebView() == null) return;
+  WebView web = getBridge().getWebView();
+  View decor = getWindow().getDecorView();
+  int top=0, right=0, bottom=0, left=0;
+  if (Build.VERSION.SDK_INT >= 28) {
+   WindowInsets insets = decor.getRootWindowInsets();
+   DisplayCutout cutout = insets != null ? insets.getDisplayCutout() : null;
+   if (cutout != null) {
+    int[] windowLocation = new int[2], webLocation = new int[2];
+    decor.getLocationOnScreen(windowLocation); web.getLocationOnScreen(webLocation);
+    int x = webLocation[0]-windowLocation[0], y = webLocation[1]-windowLocation[1];
+    float density = getResources().getDisplayMetrics().density;
+    top = (int) Math.ceil(Math.max(0, cutout.getSafeInsetTop()-y)/density);
+    left = (int) Math.ceil(Math.max(0, cutout.getSafeInsetLeft()-x)/density);
+    right = (int) Math.ceil(Math.max(0, cutout.getSafeInsetRight()-(decor.getWidth()-x-web.getWidth()))/density);
+    bottom = (int) Math.ceil(Math.max(0, cutout.getSafeInsetBottom()-(decor.getHeight()-y-web.getHeight()))/density);
+   }
+  }
+  web.evaluateJavascript("(()=>{const s=document.documentElement.style;s.setProperty('--velyon-kids-cutout-top','"+top+"px');s.setProperty('--velyon-kids-cutout-right','"+right+"px');s.setProperty('--velyon-kids-cutout-bottom','"+bottom+"px');s.setProperty('--velyon-kids-cutout-left','"+left+"px')})()",null);
+ }
+ private void setKidsShortsEdgeToEdge(boolean enabled) {
+  if (shortsKidsEdgeToEdge == enabled) return;
+  shortsKidsEdgeToEdge = enabled;
+  View decor = getWindow().getDecorView();
+  if (enabled) {
+   shortsPreviousUiFlags = decor.getSystemUiVisibility();
+   if (Build.VERSION.SDK_INT >= 28) {
+    WindowManager.LayoutParams attrs = getWindow().getAttributes();
+    shortsPreviousCutoutMode = attrs.layoutInDisplayCutoutMode;
+    attrs.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+    getWindow().setAttributes(attrs);
+   }
+   // Target SDK 35 already uses edge-to-edge on Android 15 and newer.
+   // Prior Android versions require explicitly opting in for fullscreen.
+   if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 35) getWindow().setDecorFitsSystemWindows(false);
+   if (getBridge() != null && getBridge().getWebView() != null) {
+    WebView web = getBridge().getWebView();
+    web.addOnLayoutChangeListener(kidsInsetsListener);
+    web.post(this::updateKidsCutoutInsets);
+   }
+  } else {
+   if (Build.VERSION.SDK_INT >= 28) {
+    WindowManager.LayoutParams attrs = getWindow().getAttributes();
+    attrs.layoutInDisplayCutoutMode = shortsPreviousCutoutMode;
+    getWindow().setAttributes(attrs);
+   }
+   if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 35) getWindow().setDecorFitsSystemWindows(true);
+   decor.setSystemUiVisibility(shortsPreviousUiFlags);
+   if (getBridge() != null && getBridge().getWebView() != null) {
+    WebView web = getBridge().getWebView();
+    web.removeOnLayoutChangeListener(kidsInsetsListener);
+    web.evaluateJavascript("(()=>{const s=document.documentElement.style;for(const k of ['top','right','bottom','left'])s.removeProperty('--velyon-kids-cutout-'+k)})()",null);
+   }
+  }
+  decor.requestApplyInsets();
+ }
+ public void setShortsFullscreen(boolean enabled) { setShortsFullscreen(enabled, false); }
+ public void setShortsFullscreen(boolean enabled, boolean kidsEdgeToEdge) {
   shortsFullscreen = enabled;
+  setKidsShortsEdgeToEdge(enabled && kidsEdgeToEdge && !videoDisplayMode);
   if (videoDisplayMode) return;
   View decor = getWindow().getDecorView();
   if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
@@ -208,7 +274,7 @@ public class MainActivity extends BridgeActivity {
  }
  @Override public void onWindowFocusChanged(boolean hasFocus) {
   super.onWindowFocusChanged(hasFocus);
-  if (hasFocus && shortsFullscreen && !videoDisplayMode) setShortsFullscreen(true);
+  if (hasFocus && shortsFullscreen && !videoDisplayMode) setShortsFullscreen(true, shortsKidsEdgeToEdge);
   if (hasFocus && videoDisplayMode) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
  }
  @Override public boolean dispatchKeyEvent(KeyEvent event) {
