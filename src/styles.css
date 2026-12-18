@@ -623,6 +623,11 @@
 .music-dock .embedded-music{height:auto;aspect-ratio:16/9}
 .music-dock .embedded-music > header.music-player-controls{display:none}
 @media(orientation:landscape) and (max-height:650px){
- .embedded-music > header.music-player-controls{bottom:max(66px,calc(env(safe-area-inset-bottom) + 58px));gap:8px;padding:6px}
+ /* Use the available landscape viewport without enlarging/cropping YouTube's video.
+    Keep Velyon shortcuts just above the YouTube timeline and clear of the camera cutout. */
+ .embedded-music:not(.embedded-preload){--music-left:max(env(safe-area-inset-left,0px),var(--velyon-music-cutout-left,0px));--music-right:max(env(safe-area-inset-right,0px),var(--velyon-music-cutout-right,0px));--music-bottom:max(env(safe-area-inset-bottom,0px),var(--velyon-music-cutout-bottom,0px))}
+ .embedded-music > header.music-player-controls{bottom:calc(36px + var(--music-bottom,0px));left:calc(50% + (var(--music-left,0px) - var(--music-right,0px))/2);max-width:calc(100% - var(--music-left,0px) - var(--music-right,0px) - 16px);gap:5px;padding:4px}
+ .embedded-music > header.music-player-controls button,.embedded-music .music-episode-container{width:38px;height:38px;min-height:38px;flex-basis:38px}
+ .embedded-music:not(.embedded-preload) > iframe{inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0}
 }
 @media(max-width:360px){.embedded-music > header.music-player-controls{gap:4px;padding:5px}.embedded-music > header.music-player-controls button,.embedded-music .music-episode-container{width:36px;flex-basis:36px;height:38px;min-height:38px}}
