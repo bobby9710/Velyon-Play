@@ -16,9 +16,9 @@ from piper import PiperVoice
 root = pathlib.Path(__file__).resolve().parents[1]
 phrases = json.loads(subprocess.check_output(["node", "--experimental-strip-types", "scripts/kids-narration-text.mjs"], cwd=root))
 voice = PiperVoice.load(sys.argv[1])
-target = root / "public/assets/kids-voice"
+target = root / "public/assets"
 target.mkdir(parents=True, exist_ok=True)
-for file in target.glob("*.json"):
+for file in target.glob("kids-voice-*.json"):
     file.unlink()
 manifest = {}
 with tempfile.TemporaryDirectory() as temp:
@@ -30,9 +30,9 @@ with tempfile.TemporaryDirectory() as temp:
         encoded = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(wav), "-af", "asetrate=26460,aresample=22050,atempo=0.90", "-ac", "1", "-b:a", "40k", "-f", "mp3", "-"])
         name = str(i//20)
         manifest[text] = name
-        destination = target / (name+".json")
+        destination = target / ("kids-voice-"+name+".json")
         clips = json.loads(destination.read_text()) if destination.exists() else {}
         clips[text] = base64.b64encode(encoded).decode("ascii")
         destination.write_text(json.dumps(clips, ensure_ascii=False), encoding="utf-8")
-(target/"manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+(target/"kids-voice-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
 print(f"Generated {len(phrases)} phrases in {target}")

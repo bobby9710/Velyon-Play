@@ -28,5 +28,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: kids-narration-pt-br
-          path: public/assets/kids-voice/
+          path: public/assets/kids-voice-*.json
           if-no-files-found: error

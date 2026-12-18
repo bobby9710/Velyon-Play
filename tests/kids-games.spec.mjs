@@ -12,6 +12,12 @@ async function setup(page,width,age=0,kids=true,tv=false){
     sessionStorage.setItem("velyon-profile-chosen","1");
     Math.random=()=>.42;
     window.spoken=[];
+    window.narrationPlayback=[];
+    const realPlay=HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play=function(...args){
+      if(this.src.startsWith("data:audio/mpeg;base64,"))this.addEventListener("playing",()=>window.narrationPlayback.push(this.src),{once:true});
+      return realPlay.apply(this,args);
+    };
     Object.defineProperty(window,"SpeechSynthesisUtterance",{value:class {constructor(text){this.text=text}}});
     Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>[{lang:"pt-BR",localService:true}],cancel:()=>{},speak:u=>window.spoken.push(u.text),addEventListener:()=>{},removeEventListener:()=>{}}});
   },{id,age,kids});
@@ -35,7 +41,7 @@ for(const width of [390,1280])test("games grid, quiz, persistence, navigation "+
       await page.locator(".kg-choice").filter({hasNotText:answer}).first().click();
       await expect(page.locator(".kg-feedback")).toContainText("Quase");
       await page.getByRole("button",{name:"Ouvir pergunta"}).click();
-      await expect.poll(()=>page.evaluate(()=>window.spoken.length)).toBeGreaterThan(0);
+      await expect.poll(()=>page.evaluate(()=>window.narrationPlayback.length)).toBeGreaterThan(0);
     }
     await page.locator(".kg-choice").getByText(answer,{exact:true}).click();
     await page.getByRole("button",{name:i===4?"Concluir":"Próximo",exact:true}).click();
@@ -113,8 +119,8 @@ test("TV simulator uses directional focus and remote selection",async({page})=>{
 });
 
 test("bundled Portuguese narration takes precedence over device voice",async({page})=>{
-  await page.route("**/assets/kids-voice/manifest.json",r=>r.fulfill({json:Object.fromEntries(Array.from("AEIOU",letter=>["Encontre a letra "+letter,"0"]))}));
-  await page.route("**/assets/kids-voice/0.json",r=>r.fulfill({json:Object.fromEntries(Array.from("AEIOU",letter=>["Encontre a letra "+letter,"SUQz"]))}));
+  await page.route("**/assets/kids-voice-manifest.json",r=>r.fulfill({json:Object.fromEntries(Array.from("AEIOU",letter=>["Encontre a letra "+letter,"0"]))}));
+  await page.route("**/assets/kids-voice-0.json",r=>r.fulfill({json:Object.fromEntries(Array.from("AEIOU",letter=>["Encontre a letra "+letter,"SUQz"]))}));
   await page.addInitScript(()=>{
     window.embeddedNarration=[];
     window.Audio=class {constructor(src){this.src=src} pause(){} play(){window.embeddedNarration.push(this.src);return Promise.resolve()}};
@@ -128,4 +134,15 @@ test("bundled Portuguese narration takes precedence over device voice",async({pa
   const count=await page.evaluate(()=>window.embeddedNarration.length);
   await page.getByRole("button",{name:"Ouvir pergunta"}).click();
   expect(await page.evaluate(()=>window.embeddedNarration.length)).toBe(count);
+});
+
+test("real bundled Faye voice plays when no system voice is installed",async({page})=>{
+  await setup(page,390);
+  await page.evaluate(()=>{window.speechSynthesis.getVoices=()=>[]});
+  await openGames(page,390);
+  await page.getByRole("button",{name:/Mundo das Letras/}).click();
+  await page.getByRole("button",{name:"Ouvir pergunta"}).click();
+  await expect.poll(()=>page.evaluate(()=>window.narrationPlayback.length)).toBeGreaterThan(0);
+  expect(await page.evaluate(()=>window.spoken)).toEqual([]);
+  await expect(page.locator(".kg-voice")).toHaveCount(0);
 });

@@ -14,12 +14,12 @@ export function readGamesProgress(id?:string):GameProgress{
 const atlas=(i:number):CSSProperties=>({backgroundImage:`url("${artwork}")`,backgroundPosition:`${i%3*50}% ${Math.floor(i/3)*100/3}%`});
 const pitch=[261.63,329.63,392,440];
 type AudioControls = {say:(text:string)=>void; tone:(i:number,offset?:number)=>void; stop:()=>void; muted:boolean; voice:boolean};
-function useGameAudio(){
+function useGameAudio(age:number){
   const context=useRef<AudioContext|null>(null),oscillators=useRef<Set<OscillatorNode>>(new Set());
   const [muted,setMuted]=useState(false),[voice,setVoice]=useState(false),[bundled,setBundled]=useState(false);
-  const manifest=useRef<Record<string,string>>({}),packs=useRef<Record<string,Promise<Record<string,string>>>>({}),player=useRef<HTMLAudioElement|null>(null),request=useRef(0);
-  const directory=new URL("assets/kids-voice/",document.baseURI);
-  useEffect(()=>{let alive=true;fetch(new URL("manifest.json",directory)).then(r=>{if(!r.ok)throw Error("Narração indisponível");return r.json()}).then(data=>{if(alive&&data&&Object.keys(data).length){manifest.current=data;setBundled(true)}}).catch(()=>{});return()=>{alive=false}},[]);
+  const manifest=useRef<Record<string,string>>({}),manifestLoading=useRef<Promise<void>|null>(null),packs=useRef<Record<string,Promise<Record<string,string>>>>({}),player=useRef<HTMLAudioElement|null>(null),request=useRef(0);
+  const directory=new URL("assets/",document.baseURI);
+  useEffect(()=>{let alive=true;manifestLoading.current=fetch(new URL("kids-voice-manifest.json",directory)).then(r=>{if(!r.ok)throw Error("Narração indisponível");return r.json()}).then(data=>{if(alive&&data&&Object.keys(data).length){manifest.current=data;setBundled(true)}}).catch(()=>{});return()=>{alive=false}},[]);
   const getVoice=()=>window.speechSynthesis?.getVoices().find(v=>v.localService&&/^pt[-_]BR$/i.test(v.lang))??window.speechSynthesis?.getVoices().find(v=>v.localService&&/^pt/i.test(v.lang));
   useEffect(()=>{const update=()=>setVoice(!!getVoice());update();window.speechSynthesis?.addEventListener("voiceschanged",update);return()=>window.speechSynthesis?.removeEventListener("voiceschanged",update)},[]);
   function stop(){request.current++;player.current?.pause();player.current=null;window.speechSynthesis?.cancel();for(const o of oscillators.current){try{o.stop()}catch{}}oscillators.current.clear()}
@@ -28,9 +28,13 @@ function useGameAudio(){
     if(muted)return;
     const token=++request.current;
     player.current?.pause();player.current=null;window.speechSynthesis?.cancel();
+    void playPhrase();
+    async function playPhrase(){
+    await manifestLoading.current;
+    if(token!==request.current)return;
     const part=manifest.current[text];
     if(part!==undefined){
-      const loading=packs.current[part]??=(fetch(new URL(part+".json",directory)).then(r=>{if(!r.ok)throw Error("Áudio indisponível");return r.json()}));
+      const loading=packs.current[part]??=(fetch(new URL("kids-voice-"+part+".json",directory)).then(r=>{if(!r.ok)throw Error("Áudio indisponível");return r.json()}));
       void loading.then(clips=>{
         if(token!==request.current||!clips[text])return;
         const audio=new Audio("data:audio/mpeg;base64,"+clips[text]);player.current=audio;
@@ -41,6 +45,7 @@ function useGameAudio(){
     if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
     const v=getVoice();if(!v)return;
     window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.voice=v;utterance.lang=v.lang;utterance.rate=.83;window.speechSynthesis.speak(utterance);
+    }
   }
   function tone(i:number,offset=0){
     if(muted)return;
@@ -50,7 +55,7 @@ function useGameAudio(){
       o.type="sine";o.frequency.value=pitch[i%pitch.length];g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.16,t+.04);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(ctx.destination);oscillators.current.add(o);o.onended=()=>{oscillators.current.delete(o);o.disconnect();g.disconnect()};o.start(t);o.stop(t+.34);
     }catch{}
   }
-  return {say,tone,stop,muted,voice:voice||bundled,toggle:()=>{stop();setMuted(v=>!v)}};
+  return {say,tone,stop,muted,voice:voice||(bundled&&age===0),toggle:()=>{stop();setMuted(v=>!v)}};
 }
 const spriteSymbols=["🍎","🍌","⚽","🏠","☀️","📚","🥛","👟","🐟","🌷","🍐","🌙","🍇","🐘","⛪","🥚","🐶","🐱","🐮","🦆","🦁","🐸","🐝","🐔","🐍","🦉","🦋","🦊","🐼","🐰","🐙","😊","😢","😠","😲","😌"];
 function Sprite({symbol}:{symbol:string}){
@@ -121,7 +126,7 @@ function Music({age,audio,finish}:PlayProps){
 }
 export default function KidsGames({profileId}:{profileId:string}){
   const [age,setAge]=useState(()=>kidsAge(profileId)),[progress,setProgress]=useState(()=>readGamesProgress(profileId)),[game,setGame]=useState<Game|null>(null),[result,setResult]=useState(0),[session,setSession]=useState(0);
-  const sound=useGameAudio();
+  const sound=useGameAudio(age);
   useEffect(()=>{const refresh=()=>{setProgress(readGamesProgress(profileId));setAge(kidsAge(profileId))};window.addEventListener("velyon-account-state",refresh);return()=>window.removeEventListener("velyon-account-state",refresh)},[profileId]);
   useEffect(()=>{setGame(null);setResult(0);sound.stop()},[age,profileId]);
   const current=games.find(g=>g[0]===game);
@@ -133,7 +138,7 @@ export default function KidsGames({profileId}:{profileId:string}){
   }
   return <section className="kg-page listing" aria-label="Jogos educativos">
     <header className="kg-header"><div>{game?<button data-focusable className="kg-secondary" onClick={()=>{sound.stop();setGame(null);setResult(0)}}><ArrowLeft/> Todos os jogos</button>:<h1><Gamepad2/> Jogos</h1>}<span className="kg-age">{ageLabels[age]} anos</span></div><button data-focusable className="kg-sound" aria-label={sound.muted?"Ativar som":"Desativar som"} onClick={sound.toggle}>{sound.muted?<VolumeX/>:<Volume2/>}</button></header>
-    {!sound.voice&&!sound.muted&&<p className="kg-note kg-voice">Narração indisponível neste momento. Os efeitos sonoros continuam disponíveis.</p>}
+    {!sound.voice&&!sound.muted&&<p className="kg-note kg-voice">{age===0?"Narração indisponível neste momento. Os efeitos sonoros continuam disponíveis.":"A narração própria está disponível para 3–4 anos. Os efeitos sonoros continuam disponíveis nas demais faixas."}</p>}
     {!current?<><div className="kg-hero"><div><h2>Aprender é uma aventura!</h2><p>Brinque, descubra e ganhe estrelas no seu ritmo.</p><div className="kg-stars"><Star fill="currentColor"/> {Object.entries(progress).filter(([key])=>key.startsWith(age+":")).reduce((n,[,v])=>n+v,0)} estrelas conquistadas</div></div><div className="kg-art" style={atlas(10)}/></div>
       <div className="kg-grid">{games.map(([id,title,desc,color],i)=><button data-focusable key={id} className="kg-card" style={{"--kg-accent":color} as CSSProperties} onClick={()=>start(id)}><span className="kg-art" style={atlas(i)} aria-hidden="true"/><span className="kg-card-body"><strong>{title}</strong><small>{desc}</small><span className="kg-card-footer"><span aria-label={`${progress[age+":"+id]??0} de 3 estrelas`}>{[1,2,3].map(n=><Star key={n} size={15} fill={(progress[age+":"+id]??0)>=n?"currentColor":"none"}/>)}</span><span>Jogar <ChevronRight size={16}/></span></span></span></button>)}</div></>:<div className="kg-play" data-game={game} data-age={age} style={{"--kg-accent":current[3]} as CSSProperties}><div className="kg-world-banner"><div className="kg-art" style={atlas(games.indexOf(current))}/><h1>{current[1]}</h1><span className="kg-world-star" aria-hidden="true">✦</span></div>{result?<div className="kg-result"><div className="kg-result-stars">{[1,2,3].map(n=><Star key={n} fill={n<=result?"currentColor":"none"}/>)}</div><h2>Parabéns!</h2><p>Você terminou a atividade!</p><button data-focusable className="kg-primary" onClick={()=>start(game!)}><RotateCcw/> Jogar de novo</button><button data-focusable className="kg-secondary" onClick={()=>{sound.stop();setGame(null);setResult(0)}}>Escolher outro jogo</button></div>:game==="memory"?<Memory key={session} game={game} age={age} audio={sound} finish={done}/>:game==="puzzle"?<Puzzle key={session} game={game} age={age} audio={sound} finish={done}/>:game==="music"?<Music key={session} game={game} age={age} audio={sound} finish={done}/>:game==="speech"?<Repeat key={session} game={game} age={age} audio={sound} finish={done}/>:<Quiz key={session} game={game!} age={age} audio={sound} finish={done}/>}</div>}
   </section>
