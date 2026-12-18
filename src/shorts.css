@@ -288,7 +288,7 @@ body:has(.vs-fullscreen){overflow:hidden}
    cropping the embed or covering any of its own controls. The exit is
    reserved in a slim corner bar outside the video. */
 .vs-feed.vs-kids.vs-fullscreen{
-  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+  padding:max(env(safe-area-inset-top,0px),var(--velyon-kids-cutout-top,0px)) max(env(safe-area-inset-right,0px),var(--velyon-kids-cutout-right,0px)) max(env(safe-area-inset-bottom,0px),var(--velyon-kids-cutout-bottom,0px)) max(env(safe-area-inset-left,0px),var(--velyon-kids-cutout-left,0px));
   background:#000;
 }
 .vs-kids.vs-fullscreen .vs-kids-fullscreen-bar{
@@ -305,3 +305,9 @@ body:has(.vs-fullscreen){overflow:hidden}
   flex:1 1 auto;width:100%;height:100%;min-height:0;aspect-ratio:auto;border-radius:0;box-shadow:none;background-color:#000;
 }
 .vs-kids.vs-fullscreen .vs-meta,.vs-kids.vs-fullscreen .vs-actions,.vs-kids.vs-fullscreen .vs-kids-auto{display:none!important}
+
+/* A tall phone should devote its upper edge to the video; the exit stays
+   in a small bottom corner outside the embedded player's controls. */
+@media(max-width:600px) and (orientation:portrait){
+  .vs-kids.vs-fullscreen .vs-kids-fullscreen-bar{order:1}
+}
