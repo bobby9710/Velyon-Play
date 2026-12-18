@@ -46,8 +46,9 @@ public class VelyonPlayerPlugin extends Plugin {
     @PluginMethod
     public void setShortsFullscreen(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        boolean kidsEdgeToEdge = enabled && Boolean.TRUE.equals(call.getBoolean("kidsEdgeToEdge", false));
         getActivity().runOnUiThread(() -> {
-            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setShortsFullscreen(enabled);
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setShortsFullscreen(enabled, kidsEdgeToEdge);
             call.resolve();
         });
     }
