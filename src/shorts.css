@@ -202,3 +202,37 @@
 .vs-kids .vs-head .vs-topics button:nth-child(6n+10){--fg:#8de1fd;--bg:#173451}
 @media(max-width:1100px){.vs-kids .vs-head>div.vs-topics{flex-basis:100%;scrollbar-width:none}}
 @media(max-width:360px){.vs-kids .vs-heading small{display:none}}
+
+/* Fullscreen is a continuous feed, not a separate player. Keep actions outside
+   the video so YouTube attribution and its native controls remain available. */
+.vs-media video{touch-action:none}
+.vs-feed .vs-fullscreen-toggle{flex:none;width:34px;height:34px;background:#242430;border-radius:10px}
+.vs-feed .vs-fullscreen-toggle:hover{background:#49365e}
+.vs-kids .vs-fullscreen-toggle{background:#27243f}
+.vs-kids .vs-description{padding-left:0}
+body:has(.vs-fullscreen){overflow:hidden}
+.app:has(.vs-fullscreen) .sidebar,.app:has(.vs-fullscreen) .topbar,.app:has(.vs-fullscreen) .mobile-bottom{display:none!important}
+.vs-feed.vs-fullscreen{position:fixed;inset:0;z-index:100;height:100dvh;min-height:0;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#08070d;overflow:hidden;box-sizing:border-box}
+.vs-fullscreen:before,.vs-fullscreen .vs-head,.vs-fullscreen .vs-gesture{display:none!important}
+.vs-fullscreen .vs-layout{padding:0;gap:12px;container-type:size}
+.vs-fullscreen .vs-column{width:min(calc(56.25dvh - 40px),calc(100% - 85px));max-width:none;min-width:0}
+.vs-fullscreen.vs-kids .vs-column{width:min(calc(56.25dvh - 28px),calc(100% - 96px));grid-template-rows:auto 40px}
+.vs-fullscreen .vs-media{border-radius:0;min-height:0}
+.vs-fullscreen .vs-kids-auto{align-self:center}
+@media(max-width:600px){
+  .vs-feed.vs-fullscreen{padding-left:0;padding-right:0}
+  .vs-fullscreen .vs-layout{gap:4px}
+  .vs-fullscreen .vs-column{flex:0 0 auto;width:min(100%,calc(56.25dvh - 64px))}
+  .vs-fullscreen .vs-meta{padding:5px 8px 0}
+  .vs-fullscreen .vs-actions{padding:0 6px}
+  .vs-fullscreen.vs-kids .vs-column{width:min(100%,calc(56.25dvh - 65px));grid-template-rows:auto 38px 62px}
+  .vs-fullscreen.vs-kids .vs-description{justify-content:start}
+}
+@supports(height:1cqh){
+  .vs-fullscreen .vs-column{width:min(calc(56.25cqh - 34px),calc(100% - 85px))}
+  .vs-fullscreen.vs-kids .vs-column{width:min(calc(56.25cqh - 24px),calc(100% - 96px))}
+  @media(max-width:600px){
+    .vs-fullscreen .vs-column{width:min(100%,calc(56.25cqh - 58px))}
+    .vs-fullscreen.vs-kids .vs-column{width:min(100%,calc(56.25cqh - 57px))}
+  }
+}

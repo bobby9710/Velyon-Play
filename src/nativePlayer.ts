@@ -9,6 +9,8 @@ const player = registerPlugin<{
   }>;
   setLiveRemoteMode(options: { enabled: boolean }): Promise<void>;
   setVideoDisplayMode(options: { enabled: boolean }): Promise<void>;
+  setShortsGestureRegion(options: { enabled: boolean; left?:number; top?:number; right?:number; bottom?:number }): Promise<void>;
+  setShortsFullscreen(options: { enabled: boolean }): Promise<void>;
 }>("VelyonPlayer");
 
 export async function setLiveRemoteMode(enabled: boolean) {
@@ -45,4 +47,18 @@ export async function nativePlay(id: string, title: string, urls: string[], live
     if (result.episodeDelta === -1) return "previous";
     return result.completed ? "completed" : "closed";
   } catch { return "failed"; }
+}
+
+/** Only native Android can observe vertical gestures initiated inside a cross-origin iframe. */
+export async function setShortsGestureRegion(rect?:DOMRect) {
+  if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return false;
+  try {
+    await player.setShortsGestureRegion(rect?{enabled:true,left:rect.left/innerWidth,top:rect.top/innerHeight,right:rect.right/innerWidth,bottom:rect.bottom/innerHeight}:{enabled:false});
+    return true;
+  } catch { return false; }
+}
+
+export async function setShortsFullscreen(enabled:boolean) {
+  if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return false;
+  try { await player.setShortsFullscreen({enabled}); return true; } catch { return false; }
 }

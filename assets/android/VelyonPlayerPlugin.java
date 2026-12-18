@@ -24,6 +24,26 @@ public class VelyonPlayerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setShortsGestureRegion(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        float left = call.getFloat("left", 0f), top = call.getFloat("top", 0f);
+        float right = call.getFloat("right", 0f), bottom = call.getFloat("bottom", 0f);
+        getActivity().runOnUiThread(() -> {
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setShortsGestureRegion(enabled, left, top, right, bottom);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setShortsFullscreen(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        getActivity().runOnUiThread(() -> {
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setShortsFullscreen(enabled);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void play(PluginCall call) {
         ArrayList<String> urls = new ArrayList<>();
         JSArray input = call.getArray("urls");

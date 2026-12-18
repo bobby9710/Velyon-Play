@@ -353,6 +353,9 @@ useEffect(() => {
   const key = (event: KeyboardEvent) => {
     const direction = remoteKey(event);
     const target = event.target instanceof HTMLElement ? event.target : null;
+    if(page==="Shorts"&&document.querySelector(".vs-fullscreen")&&["Escape","GoBack"].includes(direction)){
+      event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent("velyon-shorts-exit"));return;
+    }
     if(page==="Shorts"&&!open&&target?.closest(".vs-feed")&&((!document.querySelector(".vs-comments")&&(["PageUp","PageDown","ChannelUp","ChannelDown"].includes(direction)||(["ArrowDown","ArrowUp"].includes(direction)&&!(tvPlatform()&&target.matches("button")))||(target.matches(".vs-feed")&&direction==="ArrowRight")))||(direction==="Escape"&&document.querySelector(".vs-comments"))))return;
     const editing = !!target && (target.matches("input,textarea,select") || target.isContentEditable);
     if (playing && !miniPlayer && playing.kind !== "Canal" && !editing &&
@@ -614,7 +617,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
     refresh={() => refreshProgress(n => n + 1)}/>
   {(loadingShared || loadingCatalog) && <LoadingPosters/>}
   {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/>}
-</>:page==="Rádio"&&!kids?null:page==="Shorts"?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts kidsHeader={kids?<><button data-focusable className="vs-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(!open)}><Menu size={20}/></button>
+</>:page==="Rádio"&&!kids?null:page==="Shorts"?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts menuOpen={open} kidsHeader={kids?<><button data-focusable className="vs-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(!open)}><Menu size={20}/></button>
       <h1>Shorts Kids</h1>
       <button data-focusable className="vs-immersive" aria-label={immersive?"Sair do modo imersivo":"Modo imersivo"} aria-pressed={immersive} onClick={toggleImmersive}>{immersive?<Minimize size={18}/>:<Fullscreen size={18}/>}</button>
       <button data-focusable className="vs-exit" aria-label="Sair do Kids" onClick={()=>navigate("Sair do Kids")}>Sair</button></>:undefined} profile={profile} catalog={kids?undefined:sharedCatalog?.items} savedOnly={savedShorts} upload={()=>{navigate("Comunidade");setSendShort(true)}}/></Suspense>:page==="Música"&&!kids?<MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>{page==="Favoritos"&&!kids&&<button data-focusable className="secondary" onClick={()=>{setSavedShorts(true);setPage("Shorts")}}>Shorts salvos</button>}

@@ -42,10 +42,11 @@ for folder in res.glob("drawable*"):
 # Native Media3 player and Capacitor bridge.
 java=Path("android/app/src/main/java/com/velyon/play")
 java.mkdir(parents=True,exist_ok=True)
-for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java","VelyonUpdatesPlugin.java","VelyonApiPlugin.java"]:
+for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java","VelyonUpdatesPlugin.java","VelyonApiPlugin.java","ShortsSwipe.java"]:
     shutil.copy(Path("assets/android")/name,java/name)
 (java/"MainActivity.java").write_text("""package com.velyon.play;
 import android.os.Bundle;
+import android.os.Build;
 import android.content.pm.ActivityInfo;
 import android.view.View;
 import android.view.WindowManager;
@@ -53,10 +54,96 @@ import android.webkit.CookieManager;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.ServerPath;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.WebView;
 import java.io.File;
 public class MainActivity extends BridgeActivity {
  private boolean liveRemoteMode = false;
  private boolean videoDisplayMode = false;
+ private boolean shortsFullscreen = false, shortsRegionEnabled = false;
+ private float shortsLeft, shortsTop, shortsRight, shortsBottom;
+ private float shortsStartX, shortsStartY;
+ private boolean shortsTracking = false, shortsCaptured = false;
+ public void setShortsGestureRegion(boolean enabled, float left, float top, float right, float bottom) {
+  shortsRegionEnabled = enabled && left < right && top < bottom;
+  shortsLeft = Math.max(0, left); shortsTop = Math.max(0, top);
+  shortsRight = Math.min(1, right); shortsBottom = Math.min(1, bottom);
+ }
+ public void setShortsFullscreen(boolean enabled) {
+  shortsFullscreen = enabled;
+  if (videoDisplayMode) return;
+  View decor = getWindow().getDecorView();
+  if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+   WindowInsetsController controller = getWindow().getInsetsController();
+   if (enabled) {
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    controller.hide(WindowInsets.Type.systemBars());
+   } else {
+    controller.show(WindowInsets.Type.systemBars());
+    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+   }
+   return;
+  }
+  if (enabled) {
+   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+   decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+  } else {
+   decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  }
+ }
+ private void shortsEvent(String name, int step) {
+  if (getBridge() == null || getBridge().getWebView() == null) return;
+  getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new CustomEvent('" + name + "',{detail:" + step + "}))", null);
+ }
+ @Override public boolean dispatchTouchEvent(MotionEvent event) {
+  int action = event.getActionMasked();
+  if (action == MotionEvent.ACTION_DOWN) {
+   shortsTracking = false; shortsCaptured = false;
+   if (shortsRegionEnabled && getBridge() != null && getBridge().getWebView() != null) {
+    WebView web = getBridge().getWebView();
+    int[] loc = new int[2]; web.getLocationOnScreen(loc);
+    float x = (event.getRawX() - loc[0]) / Math.max(1, web.getWidth());
+    float y = (event.getRawY() - loc[1]) / Math.max(1, web.getHeight());
+    shortsTracking = x >= shortsLeft && x <= shortsRight && y >= shortsTop && y <= shortsBottom;
+    shortsStartX = event.getRawX(); shortsStartY = event.getRawY();
+   }
+  }
+  if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL) {
+   shortsTracking = false;
+   if (shortsCaptured) { if (action == MotionEvent.ACTION_CANCEL) shortsCaptured = false; return true; }
+  }
+  if (shortsTracking && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)) {
+   float dx = event.getRawX() - shortsStartX, dy = event.getRawY() - shortsStartY;
+   float threshold = 42 * getResources().getDisplayMetrics().density;
+   if (!shortsCaptured && ShortsSwipe.classify(dx, dy, threshold) == ShortsSwipe.VERTICAL) {
+    shortsCaptured = true;
+    MotionEvent cancel = MotionEvent.obtain(event);
+    cancel.setAction(MotionEvent.ACTION_CANCEL);
+    super.dispatchTouchEvent(cancel); cancel.recycle();
+   } else if (!shortsCaptured && ShortsSwipe.classify(dx, dy, threshold) == ShortsSwipe.HORIZONTAL) {
+    shortsTracking = false;
+   }
+   if (action == MotionEvent.ACTION_UP && shortsCaptured) {
+    int step = ShortsSwipe.direction(dx, dy, threshold);
+    if (shortsTracking && shortsRegionEnabled && step != 0) shortsEvent("velyon-shorts-swipe", step);
+    shortsCaptured = false; shortsTracking = false; return true;
+   }
+  }
+  if (shortsCaptured) {
+   if (action == MotionEvent.ACTION_UP) { shortsCaptured = false; shortsTracking = false; }
+   return true;
+  }
+  if (action == MotionEvent.ACTION_UP) shortsTracking = false;
+  return super.dispatchTouchEvent(event);
+ }
+ @Override public void onBackPressed() {
+  if (shortsFullscreen) { setShortsFullscreen(false); shortsEvent("velyon-shorts-exit", 0); return; }
+  super.onBackPressed();
+ }
  public void setLiveRemoteMode(boolean enabled) { liveRemoteMode = enabled; }
  public void setVideoDisplayMode(boolean enabled) {
   videoDisplayMode = enabled;
@@ -73,6 +160,7 @@ public class MainActivity extends BridgeActivity {
  }
  @Override public void onWindowFocusChanged(boolean hasFocus) {
   super.onWindowFocusChanged(hasFocus);
+  if (hasFocus && shortsFullscreen && !videoDisplayMode) setShortsFullscreen(true);
   if (hasFocus && videoDisplayMode) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
  }
  @Override public boolean dispatchKeyEvent(KeyEvent event) {

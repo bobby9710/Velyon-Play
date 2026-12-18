@@ -50,6 +50,11 @@ jobs:
           test -x "$MANAGER"
           "$MANAGER" --version
           "$MANAGER" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
+      - name: Validate native Shorts gesture classification
+        run: |
+          mkdir -p /tmp/velyon-gesture-tests
+          javac -d /tmp/velyon-gesture-tests assets/android/ShortsSwipe.java scripts/tests/ShortsSwipeTest.java
+          java -cp /tmp/velyon-gesture-tests com.velyon.play.ShortsSwipeTest
       - run: npm ci
       - run: npm run build
       - run: npm run android:init

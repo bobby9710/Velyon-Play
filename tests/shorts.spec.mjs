@@ -1,8 +1,49 @@
 import {test,expect} from "@playwright/test";
+async function nativeShortsFixture(page){
+  await page.addInitScript(()=>{
+    window.nativeShortsCalls=[];
+    window.androidBridge={};
+    window.Capacitor={PluginHeaders:[
+      {name:"VelyonPlayer",methods:[{name:"setShortsGestureRegion",rtype:"promise"},{name:"setShortsFullscreen",rtype:"promise"}]},
+      {name:"App",methods:[{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}
+    ],nativePromise:(plugin,method,options)=>{window.nativeShortsCalls.push({plugin,method,options});return Promise.resolve({})},nativeCallback:()=>Promise.resolve("1")};
+  });
+}
+async function nativeSwipe(page,step){
+  await page.evaluate(step=>window.dispatchEvent(new CustomEvent("velyon-shorts-swipe",{detail:step})),step);
+}
+async function checkFullscreen(page,feed,native){
+  const btn=name=>feed.getByRole("button",{name,exact:true});
+  const initial=await feed.locator(".vs-media").boundingBox();
+  const playerCount=await page.evaluate(()=>window.playerCreations);
+  await btn("Tela cheia").click();
+  await expect(feed).toHaveClass(/vs-fullscreen/);
+  await expect(feed.locator(".vs-head")).toBeHidden();
+  const expanded=await feed.locator(".vs-media").boundingBox();
+  expect(expanded.height).toBeGreaterThan(initial.height);
+  await expect(btn("Sair da tela cheia")).toBeVisible();
+  await expect(feed.locator("iframe")).toHaveCSS("pointer-events","auto");
+  expect(await page.evaluate(()=>window.playerCreations)).toBe(playerCount);
+  const original=await page.evaluate(()=>window.testPlayer.videoId);
+  await expect(btn("Próximo")).toBeInViewport({ratio:1});
+  if(native){
+    await nativeSwipe(page,1);
+    await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).not.toBe(original);
+    await nativeSwipe(page,-1);
+    await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).toBe(original);
+    await expect(feed).toHaveClass(/vs-fullscreen/);
+    await expect.poll(()=>page.evaluate(()=>window.nativeShortsCalls.some(c=>c.method==="setShortsFullscreen"&&c.options.enabled))).toBe(true);
+    await expect.poll(()=>page.evaluate(()=>window.nativeShortsCalls.filter(c=>c.method==="setShortsGestureRegion").at(-1)?.options.enabled)).toBe(true);
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent("velyon-shorts-exit")));
+  }else await btn("Sair da tela cheia").click();
+  await expect(feed).not.toHaveClass(/vs-fullscreen/);
+  await expect(btn("Tela cheia")).toBeVisible();
+}
 for(const width of [1280,390])test.describe(String(width),()=>{
  test.use({hasTouch:width===390});
  test("Shorts "+width,async({page,context})=>{
   await page.setViewportSize({width,height:820});
+  if(width===390)await nativeShortsFixture(page);
   await context.grantPermissions(["clipboard-read","clipboard-write"]);
   const clips=["abcdefghijk","12345678901"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo "+i,author:"Canal teste",image:""}));
   let saved=false,liked=false,comments=[];
@@ -28,6 +69,11 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   const btn=name=>feed.getByRole("button",{name,exact:true});
   await expect(feed.locator("iframe")).toHaveCount(1);
   await expect(btn("Pausar")).toBeVisible();
+  await checkFullscreen(page,feed,width===390);
+  if(width===390){
+    await nativeSwipe(page,1);await expect(feed.getByText("Vídeo 1")).toBeVisible();
+    await nativeSwipe(page,-1);await expect(feed.getByText("Vídeo 0")).toBeVisible();
+  }
   const media=await feed.locator(".vs-media").boundingBox();
   expect(media.width/media.height).toBeCloseTo(9/16,2);
   await expect(feed.locator(".vs-media button")).toHaveCount(0);
@@ -83,6 +129,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
  test.use({hasTouch:width===390});
  test("Kids Shorts separados, sem interações públicas "+width,async({page})=>{
   await page.setViewportSize({width,height:820});
+  if(width===390)await nativeShortsFixture(page);
   const kidId="12345678-1234-1234-1234-123456789abc";
   await page.addInitScript(id=>{
     localStorage.setItem("velyon-profiles",JSON.stringify([{id,name:"Kids",kids:true}]));
@@ -115,6 +162,13 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   await btn("Pausar").click();
   await btn("Reproduzir").click();
   await expect(btn("Pausar")).toBeVisible();
+  await checkFullscreen(page,feed,width===390);
+  if(width===390){
+    await nativeSwipe(page,1);
+    await expect(feed.getByText("Adivinhe a música",{exact:true})).toBeVisible();
+    await nativeSwipe(page,-1);
+    await expect(feed.getByText("Brincadeira com Maria Clara e JP",{exact:true})).toBeVisible();
+  }
   const stage=await feed.locator(".vs-media").boundingBox();
   const bar=await feed.locator(".vs-actions").boundingBox();
   const head=await feed.locator(".vs-head").boundingBox();
