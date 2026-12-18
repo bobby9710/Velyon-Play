@@ -1,7 +1,7 @@
 import { apiFetch } from "./apiBase";
 import { currentAccount } from "./account";
 import { readAvatar } from "./profileIdentity";
-import { accountStateKey, equalAccountValues, mergeAccountValues, validateAccountValues, type AccountState, type AccountValues } from "./accountStateData";
+import { gamesAccountAccept, accountStateKey, equalAccountValues, mergeAccountValues, validateAccountValues, type AccountState, type AccountValues } from "./accountStateData";
 
 const prefix=(account:string)=>"velyon-account:"+account+":";
 const baseline=(account:string)=>prefix(account)+"account-state-baseline-v1";
@@ -50,7 +50,7 @@ function parseState(data:unknown):AccountState{
 }
 async function request(state?:AccountState){
   const response=await apiFetch("/api/account?action=state",{method:state?"POST":"GET",cache:"no-store",signal:AbortSignal.timeout(12000),
-    ...(state&&{headers:{"Content-Type":"application/json"},body:JSON.stringify(state)})});
+    headers:{"Accept":gamesAccountAccept,...(state&&{"Content-Type":"application/json"})},...(state&&{body:JSON.stringify(state)})});
   if(!response.ok&&response.status!==409)throw new Error("Não foi possível sincronizar a conta. Tente novamente.");
   return {state:parseState(await response.json()), conflict:response.status===409};
 }

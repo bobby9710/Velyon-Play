@@ -1,3 +1,4 @@
+import {gamesAccountAccept} from "./accountStateData";
 import { apiFetch, nativeAccountAvailable } from "./apiBase";
 import { readProfileIdentity, type ProfileIdentity } from "./profileIdentity";
 
@@ -9,7 +10,7 @@ export const currentAccountEmail = () => accountEmail;
 export const currentAccount = () => account;
 
 export async function restoreAccount() {
-  const response = await apiFetch("/api/account", {cache:"no-store", signal:AbortSignal.timeout(12000)});
+  const response = await apiFetch("/api/account", {headers:{Accept:gamesAccountAccept},cache:"no-store", signal:AbortSignal.timeout(12000)});
   if (!response.ok) throw new Error("Conta indisponível nesta prévia.");
   const status = await response.json();
   if (typeof status.available !== "boolean") throw new Error("Conta indisponível nesta prévia.");

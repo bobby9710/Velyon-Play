@@ -43,8 +43,7 @@ export function activeProfile(): Profile {
   } catch { return base; }
 }
 
-export function profileKey(key: string) {
-  const id = activeProfile().id;
+export function profileKey(key: string, id = activeProfile().id) {
   return accountKey(id === base.id ? key : "velyon-profile:" + id + ":" + key);
 }
 

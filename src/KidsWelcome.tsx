@@ -1,4 +1,4 @@
-import { Heart, Music, Play } from "lucide-react";
+import { Gamepad2, Heart, Music, Play } from "lucide-react";
 import type { Item } from "./catalog";
 import "./kidsWelcome.css";
 
@@ -6,10 +6,11 @@ type Props = {
   resume?: Item;
   play: (item: Item) => void;
   favorites: () => void;
+  games?: () => void;
   music?: () => void;
 };
 
-export default function KidsWelcome({resume, play, favorites, music}: Props) {
+export default function KidsWelcome({resume, play, favorites, music, games}: Props) {
   return <header className="kids-sky">
     <svg viewBox="0 0 440 220" aria-hidden="true" focusable="false">
       <defs>
@@ -38,6 +39,7 @@ export default function KidsWelcome({resume, play, favorites, music}: Props) {
     <p>{resume ? "Você parou em " + resume.title : "O que vamos assistir hoje?"}</p>
     <div>
       {resume && <button data-focusable className="primary" onClick={() => play(resume)}><Play size={18}/>Continuar</button>}
+      {games && <button data-focusable onClick={games}><Gamepad2 size={18}/>Jogos</button>}
       {music && <button data-focusable onClick={music}><Music size={18}/>Musicais</button>}
       <button data-focusable onClick={favorites}><Heart size={18}/>Meus favoritos</button>
     </div>

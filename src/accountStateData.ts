@@ -1,4 +1,7 @@
+import { gameProgressKey, validateGameProgress, mergeGameProgress } from "./kidsGamesData.ts";
 import { readAvatar } from "./profileIdentity.ts";
+export const gamesAccountAccept="application/json; velyon-kids-games=1";
+export const isGameProgressKey=(key:string)=>key.endsWith(":"+gameProgressKey);
 export type AccountValues = Record<string,string>;
 export type AccountState = {revision:number; values:AccountValues};
 const uuid = "[a-f0-9-]{36}";
@@ -10,7 +13,7 @@ export function accountStateKey(key:string) {
   const match = profilePrefix.exec(key);
   const setting = match ? key.slice(match[0].length) : key;
   // The Principal's watch data already lives in preview_profile_sync. Preserve that collection.
-  if (match && (listKeys.has(setting) || /^velyon-progress-[\w:.-]{1,300}$/.test(setting))) return true;
+  if (match && (setting===gameProgressKey || listKeys.has(setting) || /^velyon-progress-[\w:.-]{1,300}$/.test(setting))) return true;
   return ["velyon-auto-advance","velyon-track-audio","velyon-track-subtitle","velyon-spotlight","velyon-kids-shorts-auto","velyon-shorts-auto"].includes(setting);
 }
 type Entry = {id:string;name:string;kids?:true;avatar?:ReturnType<typeof readAvatar>};
@@ -40,6 +43,7 @@ export function validateAccountValues(input:unknown):AccountValues {
     else if(key.startsWith("kids-shorts-age:")){if(!/^[0-3]$/.test(value))throw new Error("Idade inválida.");}
     else if(["velyon-kids-youtube","velyon-auto-advance"].includes(setting)){if(!/^(on|off)$/.test(value))throw new Error("Preferência inválida.");}
     else if(setting.endsWith("shorts-auto")){if(!/^[01]$/.test(value))throw new Error("Preferência inválida.");}
+    else if(setting===gameProgressKey){validateGameProgress(JSON.parse(value));}
     else if(setting.startsWith("velyon-progress-")){if(!value.trim()||!Number.isFinite(Number(value))||Number(value)<0)throw new Error("Progresso inválido.");}
     else if(listKeys.has(setting)){const list=JSON.parse(value);if(!Array.isArray(list)||!list.every(x=>typeof x==="string"&&x.length<=400))throw new Error("Lista inválida.");}
     else {
@@ -68,6 +72,8 @@ export function mergeAccountValues(base:AccountValues|null,local:AccountValues,r
         }else if(shared.length<8 && !shared.some(p=>p.name.toLowerCase()===entry.name.toLowerCase() || (p.kids&&entry.kids))) shared.push(entry);
       }
       result[key]=JSON.stringify(shared);
+    }else if(key.endsWith(":"+gameProgressKey)&&local[key]!==undefined){
+      result[key]=JSON.stringify(mergeGameProgress(validateGameProgress(JSON.parse(remote[key]??"{}")),validateGameProgress(JSON.parse(local[key]))));
     }else if(!base && remote[key]!==undefined)continue;
     else if(local[key]===undefined)delete result[key];
     else result[key]=local[key];

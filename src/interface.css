@@ -576,3 +576,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .avatar-attribution { color:var(--muted); font-size:12px; margin:6px 0; }
 .avatar-attribution a,.avatar-selection a { color:#c9adff; text-decoration:underline; font-size:12px; }
+
+.mobile-bottom .mobile-games{color:#dfc5ff}.mobile-bottom .mobile-games svg{background:linear-gradient(135deg,#794aca,#aa70fa);border-radius:10px;box-shadow:0 3px 12px #925cfb55;width:36px;height:27px;padding:3px;color:white}.kids-game-summary{display:grid;grid-template-columns:1fr auto;gap:6px 12px}.kids-game-summary span{color:#cfb9f8}
