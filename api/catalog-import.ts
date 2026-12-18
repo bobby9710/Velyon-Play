@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
 import { cleanSynopsis } from "../src/catalogSynopsis.ts";
-import { alignImportGroups, draftFromSource, importLimit, inferPlaylistEpisodes, sourceKey, youtubePlaylistId,
+import { alignImportGroups, draftFromSource, importLimit, inferPlaylistEpisodes, sourceKey, youtubePlaylistId, youtubeChannelInput,
   type ImportDraft, type ImportResult } from "../src/catalogImport.ts";
 import { httpsUrl } from "../src/catalogValidation.ts";
 import { videoSource } from "../src/sharedCatalog.ts";
@@ -206,17 +206,30 @@ export function createImportHandler(fetcher = fetch) {
     const result: ImportResult = { drafts: [], messages: [] };
     let playlistContext: Awaited<ReturnType<typeof youtubePlaylist>> | undefined;
     const playlist = links.length === 1 ? youtubePlaylistId(links[0]) : undefined;
+    const channel = links.length === 1 ? youtubeChannelInput(links[0]) : undefined;
     const page = body.playlistPage;
-    if (page !== undefined && (!playlist || typeof page !== "string" || !/^[\w=\-+/]{1,512}$/.test(page))) {
+    if (page !== undefined && (!playlist && !channel || typeof page !== "string" || !/^[\w=\-+/]{1,512}$/.test(page))) {
       return res.status(400).json({ error: "Página de playlist inválida. Analise o link da playlist novamente." });
     }
-    if (playlist) {
+    if (playlist || channel) {
       const youtubeKey = process.env.VELYON_YOUTUBE_API_KEY?.trim();
       if (!youtubeKey) return res.status(503).json({
-        error: "Para importar playlists, configure VELYON_YOUTUBE_API_KEY na Vercel e faça um redeploy.",
+        error: "Para importar playlists ou canais, configure VELYON_YOUTUBE_API_KEY na Vercel e faça um redeploy.",
       });
       try {
-        const expanded = await youtubePlaylist(playlist, page, fetcher, youtubeKey);
+        let playlistId = playlist, channelTitle = "";
+        if(channel){
+          const url=new URL("https://www.googleapis.com/youtube/v3/channels");
+          url.search=new URLSearchParams({part:"snippet,contentDetails",fields:"items(id,snippet(title),contentDetails(relatedPlaylists(uploads)))",...channel,key:youtubeKey}).toString();
+          const response=await fetcher(url,{signal:AbortSignal.timeout(4000),redirect:"error"});
+          if(!response.ok)throw new Error("Não foi possível consultar o canal do YouTube. Confira a chave e a cota.");
+          const entry=(await response.json()).items?.[0];
+          playlistId=entry?.contentDetails?.relatedPlaylists?.uploads;
+          if(typeof playlistId!=="string"||!/^[-\w]{8,100}$/.test(playlistId))throw new Error("Canal não encontrado ou sem vídeos públicos.");
+          channelTitle=typeof entry?.snippet?.title==="string"?entry.snippet.title.slice(0,250):"Canal do YouTube";
+        }
+        const expanded = await youtubePlaylist(playlistId!, page as string|undefined, fetcher, youtubeKey);
+        if(channel){expanded.title=channelTitle;result.messages.push("Vídeos de "+channelTitle+". Revise individualmente antes de publicar.");}
         playlistContext = expanded;
         links = expanded.links;
         result.nextPlaylistPage = expanded.next;
@@ -233,7 +246,7 @@ export function createImportHandler(fetcher = fetch) {
     const sources = new Map<string | undefined, ReturnType<typeof videoSource>>();
     links.forEach((link, index) => {
       try {
-        if (youtubePlaylistId(link)) throw new Error("Cole o link desta playlist sozinho para analisar suas páginas.");
+        if (youtubePlaylistId(link)||youtubeChannelInput(link)) throw new Error("Cole o link da playlist ou do canal sozinho para analisar suas páginas.");
         const source = videoSource(link);
         if (!source.youtubeId && !/\.(?:mp4|webm|m3u8)$/i.test(new URL(source.stream!).pathname)) {
           throw new Error("Use um vídeo do YouTube ou um link direto MP4, WebM ou HLS.");
@@ -260,7 +273,7 @@ export function createImportHandler(fetcher = fetch) {
     }
 
     const inferred = new Set<string>();
-    if (playlistContext) {
+    if (playlistContext && !channel) {
       const before = result.drafts;
       result.drafts = inferPlaylistEpisodes(before, playlistContext.positions, playlistContext.title);
       result.drafts.forEach((draft, index) => {

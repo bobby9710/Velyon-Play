@@ -37,6 +37,25 @@ export function youtubePlaylistId(link: string) {
   if (id && /^[A-Za-z0-9_-]{8,100}$/.test(id)) return id;
 }
 
+/** Only official YouTube channel URLs/IDs, never arbitrary URLs. */
+export function youtubeChannelInput(input:string):Record<string,string>|undefined {
+  const value=input.trim();
+  if(/^UC[\w-]{22}$/.test(value))return {id:value};
+  if(/^@[^\s/?#@]{1,100}$/u.test(value))return {forHandle:value};
+  const link=httpsUrl(value);
+  if(!link)return;
+  try {
+    const u=new URL(link);
+    if(!["youtube.com","www.youtube.com","m.youtube.com"].includes(u.hostname)||u.username||u.password)return;
+    const [first,second,third,...rest]=u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    if(rest.length)return;
+    const section=(part?:string)=>!part||["videos","featured","playlists","shorts","streams"].includes(part);
+    if(first==="channel"&&/^UC[\w-]{22}$/.test(second||"")&&section(third))return {id:second};
+    if(first==="user"&&/^[\w.-]{1,100}$/.test(second||"")&&section(third))return {forUsername:second};
+    if(/^@[^\s/?#@]{1,100}$/u.test(first||"")&&!third&&section(second))return {forHandle:first};
+  } catch {}
+}
+
 export function sourceKey(item: Pick<Item, "youtubeId" | "stream">) {
   return item.youtubeId ? "youtube:" + item.youtubeId : item.stream;
 }

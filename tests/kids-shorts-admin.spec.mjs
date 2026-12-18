@@ -23,6 +23,7 @@ test("Admin gerencia canais e vídeos infantis com revisão e confirmação",asy
   await page.locator("#app-sidebar").getByText("Admin",{exact:true}).click();
   await page.getByLabel("Chave de administração").fill("x".repeat(32));
   await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab",{name:"Kids",exact:true}).click();
   await page.getByRole("tab",{name:"Shorts Kids"}).click();
   const panel=page.locator(".vks-admin"),card=panel.locator(".vks-video").filter({hasText:"Aprender as cores"});
   await expect(card.getByText("Permitido",{exact:true})).toBeVisible();

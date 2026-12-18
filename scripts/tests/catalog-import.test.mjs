@@ -241,3 +241,42 @@ test("reclassifies Resgate movies with a trailing series tag using the existing 
   assert.equal(updates[1].license, films[1].license);
   assert.throws(() => importedEntries(inferred, [...existing, { ...existing[0], episode: 9 }], "", () => "new"), /já tem um episódio/);
 });
+
+test("channel import uses official upload playlist and requires admin review",async t=>{
+  const key="import-fixture-admin-key-32-characters";
+  process.env.VELYON_CATALOG_ADMIN_KEY=key;process.env.VELYON_YOUTUBE_API_KEY="fixture";delete process.env.VELYON_GEMINI_API_KEY;
+  t.after(()=>delete process.env.VELYON_YOUTUBE_API_KEY);
+  const channel="UC"+"a".repeat(22),uploads="UU"+"a".repeat(22);
+  const called=[];
+  const handler=createImportHandler(async input=>{
+    const url=new URL(input);called.push(url.pathname);
+    assert.equal(url.hostname,"www.googleapis.com");
+    if(url.pathname.endsWith("/channels")){
+      assert.equal(url.searchParams.get("forHandle"),"@infantil");
+      return Response.json({items:[{id:channel,snippet:{title:"Canal educativo"},contentDetails:{relatedPlaylists:{uploads}}}]});
+    }
+    if(url.pathname.endsWith("/playlists"))return Response.json({items:[{snippet:{title:"Uploads"}}]});
+    if(url.pathname.endsWith("/playlistItems")){
+      assert.equal(url.searchParams.get("playlistId"),uploads);
+      return Response.json({items:[{contentDetails:{videoId:"aaaaaaaaaaa"},snippet:{position:0}},{contentDetails:{videoId:"bbbbbbbbbbb"},snippet:{position:1}}],nextPageToken:"NEXT"});
+    }
+    if(url.pathname.endsWith("/videos"))return Response.json({items:[{id:"aaaaaaaaaaa",snippet:{title:"Aprenda as cores"},contentDetails:{duration:"PT4M"},status:{embeddable:true}},{id:"bbbbbbbbbbb",snippet:{title:"Vídeo indisponível"},status:{embeddable:false}}]});
+    throw Error("Unexpected provider");
+  });
+  async function request(authorization,link="https://www.youtube.com/@infantil/videos"){
+    let status=200,data;await handler({method:"POST",body:{links:[link]},headers:{authorization}},{setHeader(){},status(n){status=n;return this},json(x){data=x}});
+    return {status,data};
+  }
+  assert.equal((await request("Bearer wrong")).status,401);
+  assert.equal(called.length,0);
+  const {data}=await request("Bearer "+key);
+  assert.equal(data.nextPlaylistPage,"NEXT");
+  assert.equal(data.drafts[0].title,"Aprenda as cores");
+  assert.equal(data.drafts[0].kind,"Filme");
+  assert.equal(data.drafts[1].blocked,true);
+  assert.match(data.messages.join(" "),/Canal educativo/);
+  const before=called.length;
+  const invalid=await request("Bearer "+key,"https://evil.example/@infantil");
+  assert.equal(invalid.data.drafts.length,0);
+  assert.equal(called.length,before);
+});

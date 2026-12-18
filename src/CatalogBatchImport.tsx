@@ -1,15 +1,16 @@
 import {sameMetadataTitle,type MetadataMatch} from "./metadataSources";
 import { useState } from "react";
 import type { Item } from "./catalog";
-import { canReclassifyImport, catalogImportUrl, importedEntries, importLimit, sourceKey, youtubePlaylistId,
+import { canReclassifyImport, catalogImportUrl, importedEntries, importLimit, sourceKey, youtubePlaylistId, youtubeChannelInput,
   type ImportDraft, type ImportResult } from "./catalogImport";
 import { seriesName, videoSource } from "./sharedCatalog";
 import { apiFetch } from "./apiBase";
 
-export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
+export default function CatalogBatchImport({ adminKey, items, busy, publish, kidsMode=false }: {
   adminKey: string;
   items: Item[];
   busy: boolean;
+  kidsMode?:boolean;
   publish: (next: Item[]) => Promise<boolean>;
 }) {
   const [input, setInput] = useState("");
@@ -27,7 +28,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   const selected = drafts.filter(draft => draft.selected);
   const pageCount = Math.ceil(drafts.length / importLimit);
   const firstVisible = reviewPage * importLimit;
-  const playlistInput = !!youtubePlaylistId(input.trim());
+  const channelInput = !!youtubeChannelInput(input.trim());
+  const playlistInput = !!youtubePlaylistId(input.trim()) || channelInput;
   const published = new Map(items.map(item => [sourceKey(item), item]));
   const needsLicense = selected.some(draft => !published.has(sourceKey(videoSource(draft.url))));
   const groups = new Set(selected.filter(draft => draft.kind !== "Filme" && draft.seriesTitle.trim())
@@ -161,8 +163,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
         const musicalRefresh = !!current && draft.genre === "Musical" && current.kind === "Série" &&
           !!current.seriesId && seriesName(current.seriesTitle || "") === seriesName(draft.seriesTitle) &&
           (current.genre !== "Musical" || current.kidsApproved !== true);
-        return { ...draft, selected: !draft.blocked && (!current || reclassify || musicalRefresh),
-          notice: [draft.notice, reclassify ? "Publicado como filme. Ao salvar, será movido para a série."
+        return { ...draft, selected: !draft.blocked && (!current || (kidsMode ? !current.kidsApproved : reclassify || musicalRefresh)),
+          notice: [draft.notice, kidsMode && current && !current.kidsApproved ? "Já publicado: apenas aprovação Kids, sem alterar os dados existentes." : reclassify ? "Publicado como filme. Ao salvar, será movido para a série."
             : musicalRefresh ? "Atualizar gênero musical e aprovação Kids."
             : current ? "Este vídeo já está publicado." : ""].filter(Boolean).join(" ") };
       });
@@ -178,15 +180,22 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   async function save() {
     setMessages([]);
     try {
-      const { entries, updates, duplicates } = importedEntries(selected, items, authorization, () => crypto.randomUUID());
-      if (!entries.length && !updates.length) throw new Error("Nenhum item novo ou correção selecionado para publicar.");
-      const mark = (item: Item) => approveKids ? { ...item, kidsApproved: true } : item;
+      const approving = new Set<string>();
+      const toImport=selected.filter(draft=>{
+        const current=published.get(sourceKey(videoSource(draft.url)));
+        if(kidsMode&&current){if(!draft.blocked&&!current.kidsApproved)approving.add(current.id);return false}
+        return true;
+      });
+      const { entries, updates, duplicates } = importedEntries(toImport, items, authorization, () => crypto.randomUUID());
+      if (!entries.length && !updates.length && !approving.size) throw new Error("Nenhum item novo ou correção selecionado para publicar.");
+      const mark = (item: Item) => (kidsMode || approveKids) ? { ...item, kidsApproved: true } : item;
       const updatedById = new Map(updates.map(item => [item.id, mark(item)]));
-      if (await publish([...items.map(item => updatedById.get(item.id) ?? item), ...entries.map(mark)])) {
+      if (await publish([...items.map(item => updatedById.get(item.id) ?? (approving.has(item.id)?mark(item):item)), ...entries.map(mark)])) {
         setApproveKids(false);
         setMessages([
           entries.length ? entries.length + (entries.length === 1 ? " item publicado." : " itens publicados.") : "",
           updates.length ? updates.length + (updates.length === 1 ? " item reclassificado." : " itens reclassificados.") : "",
+          approving.size ? approving.size+" vídeo(s) aprovado(s) no Kids." : "",
           duplicates ? "Duplicados ignorados: " + duplicates + "." : "",
         ].filter(Boolean));
         setDrafts([]);
@@ -196,9 +205,9 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
   }
 
   return <details className="catalog-import" open>
-    <summary data-focusable>Importar links em lote</summary>
+    <summary data-focusable>{kidsMode?"Adicionar vídeos ao Kids":"Importar links em lote"}</summary>
     <label>Links dos vídeos<textarea data-focusable rows={4} value={input} disabled={disabled}
-      placeholder={"Cole uma playlist ou até " + importLimit + " links individuais"} onChange={event => {
+      placeholder={kidsMode?"Cole um @canal, link de canal, playlist ou até "+importLimit+" links": "Cole uma playlist ou até " + importLimit + " links individuais"} onChange={event => {
         setInput(event.target.value);
         setNext(undefined);
       }}/></label>
@@ -206,12 +215,12 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       {working ? "Analisando…" : "Analisar links"}
     </button>
     {playlistInput && <button data-focusable type="button" disabled={disabled} onClick={() => void analyze(undefined, true)}>
-      Analisar playlist inteira
+      {channelInput?"Analisar vídeos do canal":"Analisar playlist inteira"}
     </button>}
     {working && pagesLoaded > 0 && <p role="status">Páginas analisadas · {pagesLoaded}</p>}
     {drafts.length > 0 && <>
-      <label><input data-focusable type="checkbox" checked={approveKids} disabled={disabled}
-        onChange={event => setApproveKids(event.target.checked)}/> Aprovar para o Kids os vídeos publicados neste lote</label>
+      {kidsMode?<p className="kids-import-notice">Revise os vídeos selecionados e confirme a autorização. Ao publicar, serão aprovados para o Kids.</p>:<label><input data-focusable type="checkbox" checked={approveKids} disabled={disabled}
+        onChange={event => setApproveKids(event.target.checked)}/> Aprovar para o Kids os vídeos publicados neste lote</label>}
       <p>Itens selecionados · {selected.length} de {drafts.length} | Obras agrupadas · {groups.size}</p>
       {playlistInput && <fieldset disabled={disabled}>
         <legend>Classificação do lote</legend>
@@ -283,12 +292,12 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish }: {
       {needsLicense && <label>Licença ou autorização do lote<input data-focusable value={authorization} disabled={disabled}
         onChange={event => authorize(event.target.value)}/></label>}
       <button data-focusable type="button" disabled={disabled || !selected.length || needsLicense && !authorization.trim()} onClick={() => void save()}>
-        Publicar selecionados
+        {kidsMode?"Publicar selecionados no Kids":"Publicar selecionados"}
       </button>
     </>}
     {next && <div>
       {drafts.length > 0 && <p>A playlist tem mais vídeos. Publique os selecionados desta página antes de avançar.</p>}
-      <button data-focusable type="button" disabled={disabled} onClick={() => void analyze(next)}>Analisar próxima página da playlist</button>
+      <button data-focusable type="button" disabled={disabled} onClick={() => void analyze(next)}>{channelInput?"Analisar próximos vídeos do canal":"Analisar próxima página da playlist"}</button>
     </div>}
     {!!messages.length && <ul role="status">{messages.map((message, index) => <li key={index}>{message}</li>)}</ul>}
   </details>;
