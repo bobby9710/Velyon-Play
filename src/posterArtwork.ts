@@ -47,3 +47,21 @@ export function posterSources(key: string, original: string, fallback: string) {
   const poster = portrait ? "https://m.media-amazon.com/images/M/" + portrait + "._V1_QL82_UX480_.jpg" : wide;
   return [...new Set([poster, wide, original, fallback])];
 }
+
+// On Android a failed large cover must not hide an otherwise playable title.
+// Only use variants of the same artwork or the item's own video thumbnail.
+export function catalogArtworkSources(item:{image:string;youtubeId?:string},fallback:string) {
+  const sources=[item.image];
+  try{
+    const url=new URL(item.image);
+    if(url.hostname==="image.tmdb.org"&&url.pathname.startsWith("/t/p/original/"))
+      sources.push(item.image.replace("/t/p/original/","/t/p/w500/"));
+    if(url.hostname==="localhost"&&/^\/covers\/[a-z0-9-]+\.(jpg|png|webp)$/.test(url.pathname))
+      sources.push("https://velyon-play.vercel.app"+url.pathname);
+  }catch{}
+  if(item.youtubeId&&/^[\w-]{11}$/.test(item.youtubeId)){
+    sources.push("https://i.ytimg.com/vi/"+item.youtubeId+"/hqdefault.jpg",
+      "https://i.ytimg.com/vi/"+item.youtubeId+"/mqdefault.jpg");
+  }
+  return [...new Set([...sources.filter(Boolean),fallback])];
+}

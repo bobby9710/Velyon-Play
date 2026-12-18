@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Item } from "./catalog";
 import { catalogTitle } from "./vodCatalog";
 import type { buildHome } from "./homeShelves";
-import { posterSources } from "./posterArtwork";
+import { posterSources, catalogArtworkSources } from "./posterArtwork";
 import BrowseShelf from "./BrowseShelf";
 
 const fallback = import.meta.env.BASE_URL + "favicon.svg";
@@ -32,7 +32,7 @@ function DeferredRow({ children, live }: { children: ReactNode; live: boolean })
 }
 
 function PosterArt({item}: {item: Item}) {
-  const sources = posterSources(item.seriesId || item.youtubeId || "", item.image, fallback);
+  const sources = [...new Set([...posterSources(item.seriesId || item.youtubeId || "", item.image, fallback).filter(src=>src!==fallback), ...catalogArtworkSources(item,fallback)])];
   const [index, setIndex] = useState(0);
   const [ratio, setRatio] = useState(0);
   const src = sources[index] || fallback;
@@ -89,7 +89,7 @@ function Posters({title, items, open, browse}: {
         onClick={() => step(-1)}><ChevronLeft size={30}/></button>
       <div className="poster-track" ref={rail}>
         {items.map(item => <button data-focusable className="home-poster" key={item.id} title={catalogTitle(item)} onClick={() => open(item)}>
-          <PosterArt key={item.image} item={item}/>
+          <PosterArt key={item.image+":"+item.youtubeId} item={item}/>
           <span className="media-title">{catalogTitle(item)}</span>
         </button>)}
       </div>

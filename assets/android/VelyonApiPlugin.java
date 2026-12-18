@@ -2,6 +2,7 @@ package com.velyon.play;
 
 import android.util.Base64;
 import android.webkit.CookieManager;
+import androidx.webkit.WebViewFeature;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -33,6 +34,11 @@ public class VelyonApiPlugin extends Plugin {
 
     @PluginMethod
     public void request(PluginCall call) {
+        // The old JavascriptInterface bridge is visible to third-party video frames.
+        // Never use it for authenticated requests.
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            call.reject("Atualize o Android System WebView para entrar com segurança."); return;
+        }
         String path = call.getString("path", "");
         String method = call.getString("method", "GET");
         HttpUrl url = HttpUrl.parse(ORIGIN + path);

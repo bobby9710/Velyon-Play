@@ -1,5 +1,5 @@
 # Android / Android TV / Fire TV
-Pacote experimental Capacitor com interface compartilhada com a web e player Media3 nativo. A partir da 0.2.11, login obrigatório e chamadas autenticadas à API de produção pela ponte nativa HTTPS, inclusive perfis Kids. Cookies de sessão HttpOnly permanecem no armazenamento nativo; não são enviados ao JavaScript.
+Pacote experimental Capacitor com interface compartilhada com a web e player Media3 nativo. A partir da 0.2.11, login obrigatório e chamadas autenticadas à API de produção pela ponte nativa HTTPS, inclusive perfis Kids. Cookies de sessão HttpOnly permanecem no armazenamento nativo; não são enviados ao JavaScript. O WebView deve suportar a ponte protegida por origem e frame principal (WEB_MESSAGE_LISTENER).
 No GitHub Actions, execute **Android debug APK → Run workflow**. O fluxo entrega um artefato e tenta publicar o APK de teste em Releases. Em produção, alterações em assets Android ou no workflow também disparam a compilação.
 Instalação local: adb install -r app-debug.apk.
 Testar controle direcional, voltar, reprodução MP4/HLS, memória, suspensão e retomada em cada aparelho. Fire OS baseado em Android é alvo experimental; dispositivos com outros sistemas não são suportados por este APK.

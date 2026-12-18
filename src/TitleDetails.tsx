@@ -1,14 +1,10 @@
-import { useState, type SyntheticEvent } from "react";
+import CatalogArtwork from "./CatalogArtwork";
+import { useState } from "react";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import type { Item } from "./catalog";
 import { remoteKey, tvPlatform } from "./tvPlatform";
 import { catalogTitle } from "./vodCatalog";
 import "./titleDetails.css";
-
-function fallback(event: SyntheticEvent<HTMLImageElement>) {
-  const image = event.currentTarget;
-  if (!image.src.endsWith("/favicon.svg")) image.src = import.meta.env.BASE_URL + "favicon.svg";
-}
 
 function clock(seconds: number) {
   return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
@@ -18,7 +14,7 @@ export function TitleArt({ item, progress, duration }: { item: Item; progress: n
   const facts = [item.year, item.rating, duration, item.season && item.episode && "T" + item.season + " · E" + item.episode,
     item.audioLanguages?.includes("pt-BR") && "Áudio PT-BR", item.subtitleLanguages?.includes("pt-BR") && "Legenda PT-BR"];
   return <header className="title-art">
-    <img src={item.image} alt="" onError={fallback}/>
+    <CatalogArtwork item={item} alt=""/>
     <div>
       <span className="eyebrow">{item.kind} · {item.genre}</span>
       {item.seriesTitle && item.seriesTitle !== item.title && <strong>{item.seriesTitle}</strong>}
@@ -74,7 +70,7 @@ export function EpisodeGuide({ item, episodes, choose, progressOf }: {
         return <button key={ep.id} data-focusable className="episode-row" onClick={() => choose(ep)}
           aria-current={ep.id === item.id ? "true" : undefined}>
           <div className="episode-cover">
-            <img src={ep.image} alt="" loading="lazy" onError={fallback}/>
+            <CatalogArtwork item={ep} alt="" loading="lazy"/>
             {elapsed > 0 && seconds > 0 && <i style={{width: Math.min(100, elapsed / seconds * 100) + "%"}}/>}
           </div>
           <span><strong>E{ep.episode || 1} — {ep.title}</strong>
@@ -90,7 +86,7 @@ export function RelatedTitles({ items, genre, choose }: { items: Item[]; genre: 
   return <section className="detail-info title-suggestions">
     <h3>Mais em {genre}</h3>
     <div>{items.map(item => <button key={item.id} data-focusable onClick={() => choose(item)}>
-      <img src={item.image} alt="" loading="lazy" onError={fallback}/>
+      <CatalogArtwork item={item} alt="" loading="lazy"/>
       <strong>{catalogTitle(item)}</strong>
     </button>)}</div>
   </section>;

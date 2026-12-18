@@ -1,3 +1,4 @@
+import {catalogArtworkSources} from "./posterArtwork";
 import type { Item } from "./catalog";
 
 type Artwork = { src: string; width: number; height: number };
@@ -48,7 +49,7 @@ export function spotlightArtwork(item: Item, mobile: boolean, screenPixels: numb
     candidates.push(art.desktop);
   }
   if (video) candidates.push(image("https://i.ytimg.com/vi/" + video + "/maxresdefault.jpg", 960, 540));
-  candidates.push(image(item.image, 0, 0));
+  for(const src of catalogArtworkSources(item,"").filter(Boolean))candidates.push(image(src,0,0));
   return {
     candidates: candidates.filter((candidate, index) => candidate.src &&
       candidates.findIndex(entry => entry.src === candidate.src) === index),

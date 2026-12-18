@@ -1,3 +1,4 @@
+import CatalogArtwork from "./CatalogArtwork";
 import { RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import BrowseShelf from "./BrowseShelf";
@@ -65,9 +66,7 @@ export default function ResumeShelf({ items, progressOf, play, refresh, fallback
           return <article className="resume-entry" key={item.id}>
             <button data-focusable className="media-card resume-card" aria-label={"Continuar assistindo " + item.title}
               aria-description={position} onClick={() => play(item)}>
-              <img src={item.image} alt="" loading={index < 5 ? "eager" : "lazy"} onError={e => {
-                if (e.currentTarget.getAttribute("src") !== fallback) e.currentTarget.src = fallback;
-              }}/>
+              <CatalogArtwork item={item} alt="" loading={index < 5 ? "eager" : "lazy"} fallback={fallback}/>
               <span className="card-copy">
                 <strong className="media-title">{item.title}</strong>
                 <small className="media-kind">{position}</small>

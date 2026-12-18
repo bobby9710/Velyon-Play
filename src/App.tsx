@@ -1,3 +1,4 @@
+import CatalogArtwork from "./CatalogArtwork";
 import {metadataLinks} from "./metadataSources";
 import {Users,GalleryVerticalEnd as ShortsIcon} from "lucide-react";
 import {drivePreview} from "./communitySource";
@@ -525,9 +526,7 @@ const cards=(data:Item[])=><div className="media-grid">{data.map(item=>{
   const card = <button data-focusable key={item.id} className={channel ? "media-card channel-card" : "media-card"}
     onClick={() => channel ? void play(item) : openDetail(item)}>
     <span className="card-art">
-      <img src={item.image} alt="" loading="lazy" decoding="async" onError={event => {
-        if (event.currentTarget.getAttribute("src") !== iconUrl) event.currentTarget.src = iconUrl;
-      }}/>
+      <CatalogArtwork item={item} alt="" loading="lazy" decoding="async" fallback={iconUrl}/>
       {!channel && <span className="card-play" aria-hidden="true"><Play size={17} fill="currentColor"/></span>}
     </span>
     <span className="card-copy">
@@ -606,7 +605,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
   {items.length ? <>{cards(kidsFeatured.slice(0, contentLimit))}
     {kidsFeatured.length > contentLimit &&
       <button data-focusable className="secondary" onClick={() => setContentLimit(limit => limit + 48)}>Carregar mais títulos</button>}
-  </> : <p className="empty">Os vídeos aprovados pelo responsável aparecem aqui.</p>}
+  </> : <p className="empty" role="status">{loadingShared ? "Carregando os vídeos aprovados…" : !kidsYoutube ? "Os vídeos do YouTube estão desativados. Peça ao responsável para permitir nas configurações do Kids." : "Os vídeos aprovados pelo responsável aparecem aqui."}</p>}
 </section>:kids&&page==="Musicais"?<section className="kids-home kids-musicals listing"><div className="kids-welcome"><span className="kids-symbol" aria-hidden="true"><Music size={38}/></span><div><h1>Musicais</h1><p>Canções e clipes aprovados para o Kids.</p></div></div>{kidsMusicMixQueue.length>0?<><div className="kids-mix-panel"><span className="kids-mix-art" aria-hidden="true"><Music size={42}/></span><div><span className="eyebrow">MIX ALEATÓRIO</span><h2>Mix musical</h2><p>{kidsMusicMixQueue.length} vídeos · {kidsMusicCollections.length} playlists</p><button data-focusable className="primary" disabled={browserYouTubeMix && !!kidsMixPlaybackQueue[0]?.youtubeId && kidsMixReadyId !== kidsMixPlaybackQueue[0].id} onClick={()=>startMusicMix(kidsMixPlaybackQueue)}><Shuffle size={18}/> {!browserYouTubeMix || kidsMixReadyId === kidsMixPlaybackQueue[0]?.id || !kidsMixPlaybackQueue[0]?.youtubeId ? "Embaralhar e reproduzir" : "Preparando o Mix..."}</button></div></div><h2>Playlists musicais</h2>{cards(kidsMusicCollections)}</>:<p className="empty">As playlists musicais aprovadas para o Kids aparecerão aqui. No painel de importação, classifique os vídeos como musicais e marque a aprovação para o Kids.</p>}</section>:page==="Início"?<>
   <HomeSpotlight favorites={favorites} onFavorite={toggle} items={highlights} settings={spotlightSettings}
     onRotation={enabled => updateSpotlight({ ...spotlightSettings, mode: enabled ? "on" : "off" })} suspended={!!(detail || playing || open)} onPlay={item => void play(item)} onDetails={openDetail}/>
