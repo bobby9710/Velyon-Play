@@ -64,12 +64,17 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adult
     // Retain a single visible iframe across YouTube clips; do not cover its UI.
     let disposed=false,apiReady=false,fallback=false,started=false,mutedRetry=false;
     let active=advance.current.clip;
-    let kidsFocusReleased=false;
+    let kidsFocusStarted=false,kidsFocusFrame=0,kidsFocusTimer=0;
     const captionPolicy=kids?kidsShortsCaptionsOff:shortsCaptionsOff;
     let captionsOff=captionPolicy(),playbackCaptionChecked=false;
     let captionTimers:number[]=[],kidsAutoplayTimer=0;
     const clearKidsAutoplay=()=>{if(kidsAutoplayTimer)window.clearTimeout(kidsAutoplayTimer);kidsAutoplayTimer=0};
     const clearCaptions=()=>{captionTimers.forEach(t=>window.clearTimeout(t));captionTimers=[]};
+    const clearKidsFocus=()=>{
+      if(kidsFocusFrame)cancelAnimationFrame(kidsFocusFrame);
+      if(kidsFocusTimer)window.clearTimeout(kidsFocusTimer);
+      kidsFocusFrame=kidsFocusTimer=0;
+    };
     const checkCaptions=(p:YTPlayer)=>{
       clearCaptions();
       captionsOff(p);
@@ -86,12 +91,38 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adult
     const embed=(id:string,controls=0)=>(kids?"https://www.youtube-nocookie.com/embed/":"https://www.youtube.com/embed/")+id+"?autoplay=1&mute="+(advance.current.muted?1:0)+"&playsinline=1&controls="+controls+(controls===0?"&disablekb=1&fs=0":"")+"&enablejsapi=1&rel=0&origin="+encodeURIComponent(location.origin);
     frame.src=embed(active.youtubeId!);
     host.replaceChildren(frame);
+    const beginKidsFocusRelease=(p:YTPlayer)=>{
+      if(kidsFocusStarted)return;
+      kidsFocusStarted=true;
+      const clipId=active.id;
+      const release=()=>{
+        if(disposed||active.id!==clipId||advance.current.clip.id!==clipId||p.getPlayerState?.()!==1)return true;
+        if(document.activeElement!==frame)return false;
+        frame.blur();
+        host.closest<HTMLElement>(".vs-kids")?.focus({preventScroll:true});
+        return true;
+      };
+      // Android WebView may give the iframe focus after the PLAYING callback.
+      // Keep the original immediate release and, only if it could not happen,
+      // retry in a very short bounded startup window. A successful release
+      // never schedules another attempt, so later manual focus is preserved.
+      if(release())return;
+      kidsFocusFrame=requestAnimationFrame(()=>{
+        kidsFocusFrame=0;
+        if(!release())kidsFocusTimer=window.setTimeout(()=>{kidsFocusTimer=0;release()},120);
+      });
+    };
+    const cancelFocusOnInteraction=()=>clearKidsFocus();
+    if(kids){
+      document.addEventListener("pointerdown",cancelFocusOnInteraction,true);
+      document.addEventListener("keydown",cancelFocusOnInteraction,true);
+    }
     setReady(false);setNativeControls(false);setPlaying(false);
     const sync=()=>{
       const desired=advance.current.clip;
       if(disposed||!desired.youtubeId||active.id===desired.id||!apiReady&&!fallback)return;
-      active=desired;frame.title=desired.title;started=false;mutedRetry=false;kidsFocusReleased=false;
-      clearCaptions();clearKidsAutoplay();captionsOff=captionPolicy();playbackCaptionChecked=false;
+      active=desired;frame.title=desired.title;started=false;mutedRetry=false;kidsFocusStarted=false;
+      clearCaptions();clearKidsAutoplay();clearKidsFocus();captionsOff=captionPolicy();playbackCaptionChecked=false;
       if(fallback){frame.src=embed(desired.youtubeId,1);return}
       const p=player.current;
       if(!p)return;
@@ -151,17 +182,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adult
           if(e.data===1){
             if(kids){
               clearKidsAutoplay();
-              if(!kidsFocusReleased){
-                kidsFocusReleased=true;
-                // Trial: release iframe focus once per clip, without dispatching
-                // synthetic touches or sending play/pause commands. Never steal
-                // focus from the feed controls or from a later manual interaction.
-                if(document.activeElement===frame){
-                  frame.blur();
-                  const feed=host.closest<HTMLElement>(".vs-kids");
-                  feed?.focus({preventScroll:true});
-                }
-              }
+              beginKidsFocusRelease(e.target);
             }
             started=true;
             if(!playbackCaptionChecked){
@@ -171,7 +192,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adult
             }else captionsOff(e.target);
             setPlaying(true);
           }
-          if(e.data===2||e.data===0)setPlaying(false);
+          if(e.data===2||e.data===0){if(kids)clearKidsFocus();setPlaying(false)}
           if(e.data===0&&started){
             started=false;
             if(advance.current.auto)advance.current.next();else if(kids)setEndedId(active.id);else{e.target.seekTo(0,true);e.target.playVideo()}
@@ -184,7 +205,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adult
         else{fallback=true;active=advance.current.clip;setNativeControls(true);frame.title=active.title;frame.src=embed(active.youtubeId!,1)}
       }
     });
-    return ()=>{disposed=true;clearCaptions();clearKidsAutoplay();switchClip.current=null;try{player.current?.destroy()}catch{}player.current=null;host.replaceChildren()};
+    return ()=>{disposed=true;clearCaptions();clearKidsAutoplay();clearKidsFocus();if(kids){document.removeEventListener("pointerdown",cancelFocusOnInteraction,true);document.removeEventListener("keydown",cancelFocusOnInteraction,true)}switchClip.current=null;try{player.current?.destroy()}catch{}player.current=null;host.replaceChildren()};
   },[youtube,canPlay,ended,error,kids]);
   useEffect(()=>{setFailedId(null);setEndedId(null);switchClip.current?.()},[clip.id,yt]);
   function toggle(){
