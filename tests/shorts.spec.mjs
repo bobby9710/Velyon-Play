@@ -48,7 +48,7 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   const clips=["abcdefghijk","12345678901"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo "+i,author:"Canal teste",image:""}));
   let saved=false,liked=false,comments=[];
   await page.route("https://www.youtube.com/**",r=>{
-    if(r.request().url().endsWith("/iframe_api"))return r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();this.volume=75;this.muted=new URL(frame.src).searchParams.get("mute")==="1";this.state=-1;this.playCalls=0;setTimeout(()=>{this.events.onReady({target:this});this.state=1;this.events.onStateChange({data:1,target:this})},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.state=1;this.events.onStateChange({data:1,target:this});setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} unMute(){this.muted=false} mute(){this.muted=true} isMuted(){return this.muted} getVolume(){return this.volume} getPlayerState(){return this.state} setVolume(v){this.volume=v} playVideo(){this.playCalls++;this.state=1;this.events.onStateChange({data:1,target:this})} pauseVideo(){this.state=2;this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`});
+    if(r.request().url().endsWith("/iframe_api"))return r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();this.volume=75;this.muted=new URL(frame.src).searchParams.get("mute")==="1";this.state=-1;this.playCalls=0;this.clipGeneration=0;setTimeout(()=>{this.events.onReady({target:this});this.state=1;this.events.onStateChange({data:1,target:this})},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;this.clipGeneration++;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.state=1;this.events.onStateChange({data:1,target:this});setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} unMute(){this.muted=false} mute(){this.muted=true} isMuted(){return this.muted} getVolume(){return this.volume} getPlayerState(){return this.state} setVolume(v){this.volume=v} playVideo(){this.playCalls++;this.state=1;this.events.onStateChange({data:1,target:this})} pauseVideo(){this.state=2;this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`});
     return r.fulfill({contentType:"text/html",body:"player"});
   });
   await page.route("**/api/community?shorts=1**",r=>{
@@ -66,6 +66,10 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   await page.goto("/",{waitUntil:"domcontentloaded"});
   await page.locator(width>600?"#app-sidebar":".mobile-bottom").getByText("Shorts",{exact:true}).click();
   const feed=page.locator(".vs-feed");
+  if(width===390){
+    await expect(page.locator(".mobile-bottom .mobile-shorts-emblem")).toBeVisible();
+    await expect(page.locator(".mobile-bottom .mobile-shorts")).toHaveAttribute("aria-current","page");
+  }
   const btn=name=>feed.getByRole("button",{name,exact:true});
   await expect(feed.locator("iframe")).toHaveCount(1);
   await expect(btn("Pausar")).toBeVisible();
@@ -148,7 +152,7 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
     return r.fulfill({json:{clips,more:false,savedIds:[],extra:[]}});
   });
   await page.route("https://www.youtube-nocookie.com/**",r=>r.fulfill({contentType:"text/html",body:"player"}));
-  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();this.volume=75;this.muted=new URL(frame.src).searchParams.get("mute")==="1";this.state=-1;this.playCalls=0;setTimeout(()=>{this.events.onReady({target:this});this.state=1;this.events.onStateChange({data:1,target:this})},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.state=1;this.events.onStateChange({data:1,target:this});setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} unloadModule(m){window.attemptedCaptionModules=(window.attemptedCaptionModules||[]).concat(m);if(m!=="${width===390?"cc":"captions"}")throw Error("Unsupported module");if(this.captionsAvailable){window.captionsOff=m;window.captionCalls=(window.captionCalls||0)+1;this.captionsAvailable=false;this.events.onApiChange({target:this})}} unMute(){this.muted=false} mute(){this.muted=true} isMuted(){return this.muted} getVolume(){return this.volume} getPlayerState(){return this.state} setVolume(v){this.volume=v} playVideo(){this.playCalls++;this.state=1;this.events.onStateChange({data:1,target:this})} pauseVideo(){this.state=2;this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`}));
+  await page.route("https://www.youtube.com/**",r=>r.fulfill({contentType:"application/javascript",body:`window.YT={Player:class{constructor(frame,opts){this.frame=frame;this.events=opts.events;window.testPlayer=this;window.playerCreations=(window.playerCreations||0)+1;this.videoId=new URL(frame.src).pathname.split("/").pop();this.volume=75;this.muted=new URL(frame.src).searchParams.get("mute")==="1";this.state=-1;this.playCalls=0;this.clipGeneration=0;setTimeout(()=>{this.events.onReady({target:this});this.state=1;this.events.onStateChange({data:1,target:this})},0);setTimeout(()=>{this.captionsAvailable=true},650)} loadVideoById(id){this.videoId=id;this.clipGeneration++;window.loadedShorts=(window.loadedShorts||[]).concat(id);this.state=1;this.events.onStateChange({data:1,target:this});setTimeout(()=>{this.captionsAvailable=true},650)} destroy(){this.frame.remove()} getOptions(){return this.captionsAvailable?["${width===390?"cc":"captions"}"]:[]} unloadModule(m){window.captionEvents=(window.captionEvents||[]).concat({generation:this.clipGeneration,videoId:this.videoId,module:m});window.attemptedCaptionModules=(window.attemptedCaptionModules||[]).concat(m);if(m!=="${width===390?"cc":"captions"}")throw Error("Unsupported module");if(this.captionsAvailable){window.captionsOff=m;window.captionCalls=(window.captionCalls||0)+1;this.captionsAvailable=false;this.events.onApiChange({target:this})}} unMute(){this.muted=false} mute(){this.muted=true} isMuted(){return this.muted} getVolume(){return this.volume} getPlayerState(){return this.state} setVolume(v){this.volume=v} playVideo(){this.playCalls++;this.state=1;this.events.onStateChange({data:1,target:this})} pauseVideo(){this.state=2;this.events.onStateChange({data:2,target:this})} seekTo(){}},PlayerState:{PLAYING:1,PAUSED:2,ENDED:0}};window.onYouTubeIframeAPIReady();`}));
   await page.goto("/");
   const nav=page.locator(width>600?"#app-sidebar":".mobile-bottom");
   await nav.getByText("Shorts",{exact:true}).click();
@@ -189,12 +193,21 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   await expect(feed.locator("iframe")).not.toHaveAttribute("src",/cc_lang_pref/);
   await expect(feed.locator("iframe")).toHaveAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
   await expect.poll(()=>page.evaluate(()=>window.captionsOff)).toBe(width===390?"cc":"captions");
-  expect(await page.evaluate(()=>window.attemptedCaptionModules)).toEqual(expect.arrayContaining(["captions","cc"]));
+  expect((await page.evaluate(()=>window.attemptedCaptionModules)).every(m=>m===(width===390?"cc":"captions"))).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>window.captionEvents?.filter(e=>e.generation===window.testPlayer.clipGeneration).length||0)).toBe(1);
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(()=>window.captionEvents.filter(e=>e.generation===window.testPlayer.clipGeneration).length)).toBe(1);
   await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(75);
   const media=await feed.locator(".vs-media").boundingBox();
   expect(media.width/media.height).toBeCloseTo(9/16,2);
   await expect(feed.locator(".vs-media button")).toHaveCount(0);
   expect(await page.evaluate(()=>window.testPlayer.playCalls)).toBe(1);
+  // An obsolete blocked event must not mute or restart a clip that begins playing normally.
+  const beforeBlocked=await page.evaluate(()=>window.testPlayer.playCalls);
+  await page.evaluate(()=>{const p=window.testPlayer;p.state=3;p.events.onAutoplayBlocked({target:p});p.state=1;p.events.onStateChange({data:1,target:p})});
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(()=>window.testPlayer.playCalls)).toBe(beforeBlocked);
+  await expect(btn("Silenciar")).toBeVisible();
   // Simulate browser blocking audible autoplay, then recover using the real sound control.
   await page.evaluate(()=>{window.testPlayer.state=-1;window.testPlayer.events.onAutoplayBlocked({target:window.testPlayer})});
   await expect(btn("Ativar som")).toBeVisible();

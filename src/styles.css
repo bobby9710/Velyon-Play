@@ -588,3 +588,11 @@
 .app[data-immersive=true] .sidebar.open {position:fixed;inset:0 auto 0 0;z-index:15}
 .app[data-immersive=true] .sidebar-scrim {display:block;position:fixed;inset:0;z-index:14;background:#0008}
 @media(max-width:410px){.topbar .small-brand {font-size:0;gap:0}.topbar .small-brand b{display:none}}
+
+/* The central Shorts destination keeps a dedicated Velyon mark in the mobile navigation. */
+.app .mobile-bottom .mobile-shorts{color:#d0baff;font-weight:750;position:relative}
+.mobile-shorts-emblem{position:relative;display:grid;place-items:center;width:41px;height:26px;border-radius:10px;color:#fff;background:linear-gradient(145deg,#a17bff,#7b48e8 53%,#6233ba);box-shadow:0 2px 12px #945bff56,inset 0 1px 0 #ffffff40;transform:rotate(-5deg)}
+.mobile-shorts-emblem svg{transform:rotate(5deg);margin-left:2px}
+.mobile-shorts-emblem .mobile-shorts-spark{position:absolute;right:-5px;top:-6px;transform:rotate(5deg);font-size:15px;line-height:1;color:#ffe6a3;text-shadow:0 0 7px #ffcd6a99}
+.app .mobile-bottom .mobile-shorts.active{color:#e3d5ff}
+.app .mobile-bottom .mobile-shorts.active .mobile-shorts-emblem{background:linear-gradient(145deg,#c7adff,#9b6cfa 55%,#7243d8);box-shadow:0 0 0 2px #bc93ff66,0 3px 15px #9f6bff66}

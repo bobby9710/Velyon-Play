@@ -236,3 +236,30 @@ body:has(.vs-fullscreen){overflow:hidden}
     .vs-fullscreen.vs-kids .vs-column{width:min(100%,calc(56.25cqh - 57px))}
   }
 }
+
+/* Adult Shorts adopts the rounded controls and lilac palette of the Kids
+   viewing room. Playback, feed navigation and social actions are unchanged. */
+.vs-feed:not(.vs-kids){color:#f6f1ff}
+.vs-feed:not(.vs-kids):not(.vs-fullscreen):before{background:radial-gradient(ellipse at 50% 40%,#38275885,transparent 75%),#100e1b}
+.vs-feed:not(.vs-kids) .vs-head>div{background:none;border:0;border-radius:0;padding:3px;gap:7px}
+.vs-feed:not(.vs-kids) .vs-head>div button{color:#cbbaff;background:#29233f;border:1px solid #ffffff0e;border-radius:30px}
+.vs-feed:not(.vs-kids) .vs-head>div button:nth-child(2){color:#a3d8ff;background:#173253}
+.vs-feed:not(.vs-kids) .vs-head>div button:nth-child(3){color:#ffda80;background:#432e0f}
+.vs-feed:not(.vs-kids) .vs-head>div button[aria-pressed=true]{color:#211638;background:#c1abff;font-weight:750;border-color:transparent}
+.vs-feed:not(.vs-kids) .vs-head .vs-add{background:#33284d;color:#d9c6ff;border-radius:50%;width:42px;height:42px;padding:0}
+@media(min-width:961px){.vs-feed:not(.vs-kids) .vs-head .vs-add{width:auto;border-radius:30px;padding:0 15px}}
+.vs-feed:not(.vs-kids):not(.vs-fullscreen) .vs-media{border-radius:21px;box-shadow:0 0 0 1px #b3a1e014,0 8px 35px #0005;background-color:#272346}
+.vs-feed:not(.vs-kids) .vs-player-controls{gap:5px}
+.vs-feed:not(.vs-kids) .vs-player-controls button,.vs-feed:not(.vs-kids) .vs-fullscreen-toggle{border-radius:50%;background:#27243f;color:#eeeaff;width:36px;height:36px}
+.vs-feed:not(.vs-kids) .vs-player-controls button:first-child{background:#ffd179;color:#402701}
+.vs-feed:not(.vs-kids) .vs-actions svg{background:#27243f;color:#eeeaff}
+.vs-feed:not(.vs-kids) .vs-actions button:is([aria-label="Anterior"],[aria-label="Próximo"]) svg{background:#bba4ff;color:#251948}
+.vs-feed:not(.vs-kids) .vs-actions button[aria-pressed=true] svg{background:#523d91;color:#dbceff}
+.vs-feed:not(.vs-kids) .vs-actions button[aria-label="Curtir"][aria-pressed=true] svg{background:#4b2034;color:#ff5986}
+.vs-feed:not(.vs-kids) .vs-gesture{background:#1a172b;color:#bfb1de;border-color:#a599d01c;border-radius:30px}
+@media(max-width:600px){
+  .vs-feed:not(.vs-kids) .vs-head>div{gap:5px;padding-left:0;min-width:0}
+  .vs-feed:not(.vs-kids) .vs-head>div button{padding:9px clamp(7px,2.4vw,13px);font-size:clamp(11px,3.25vw,13px)}
+  .vs-feed:not(.vs-kids) .vs-head .vs-add{flex:none;width:36px;height:36px}
+  .vs-feed:not(.vs-kids) .vs-actions svg{width:36px;height:36px}
+}

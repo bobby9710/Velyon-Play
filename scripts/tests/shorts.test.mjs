@@ -152,3 +152,19 @@ test("Kids prioriza Shorts antes do limite, alterna canais e mantém fallback de
   assert.equal(fallback[0].youtubeId,tagged.id);
   assert.ok(fallback.some(v=>v.youtubeId===normal[0].id));
 });
+
+test("Kids captions wait for the reported module and send one command per clip",async()=>{
+  const {kidsShortsCaptionsOff}=await import("../../src/youtubeCaptions.ts");
+  let time=0,options=[],calls=[];
+  const off=kidsShortsCaptionsOff(()=>time);
+  const player={getOptions:()=>options,unloadModule(module){calls.push(module);off(player)}};
+  off(player);off(player);
+  assert.deepEqual(calls,[]);
+  options=["cc"];time=800;off(player);time=1500;off(player);
+  assert.deepEqual(calls,["cc"]);
+  const next=kidsShortsCaptionsOff(()=>time);
+  options=["captions"];next(player);next(player);
+  assert.deepEqual(calls,["cc","captions"]);
+  const expired=kidsShortsCaptionsOff(()=>time);time+=5001;expired(player);
+  assert.deepEqual(calls,["cc","captions"]);
+});

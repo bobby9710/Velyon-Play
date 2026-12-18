@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import {FlaskConical,Leaf,HeartPulse,Palette,Footprints,Globe,Film,BookText,Star,BookOpen,Trophy,Smile,Music,Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,GripHorizontal,Maximize,Minimize} from "lucide-react";
 import type {Item} from "./catalog";
 import {kidsAge,kidsYoutubeAllowed,profileKey,type Profile} from "./profiles";
-import {shortsCaptionsOff} from "./youtubeCaptions";
+import {shortsCaptionsOff,kidsShortsCaptionsOff} from "./youtubeCaptions";
 import {apiFetch} from "./apiBase";
 import {drivePreview} from "./communitySource";
 import {loadYouTubeApi} from "./EmbeddedPlayer";
@@ -58,8 +58,10 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fulls
     // Retain a single visible iframe across YouTube clips; do not cover its UI.
     let disposed=false,apiReady=false,fallback=false,started=false,mutedRetry=false;
     let active=advance.current.clip;
-    let captionsOff=shortsCaptionsOff(),playbackCaptionChecked=false;
-    let captionTimers:number[]=[];
+    const captionPolicy=kids?kidsShortsCaptionsOff:shortsCaptionsOff;
+    let captionsOff=captionPolicy(),playbackCaptionChecked=false;
+    let captionTimers:number[]=[],kidsAutoplayTimer=0;
+    const clearKidsAutoplay=()=>{if(kidsAutoplayTimer)window.clearTimeout(kidsAutoplayTimer);kidsAutoplayTimer=0};
     const clearCaptions=()=>{captionTimers.forEach(t=>window.clearTimeout(t));captionTimers=[]};
     const checkCaptions=(p:YTPlayer)=>{
       clearCaptions();
@@ -82,14 +84,14 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fulls
       const desired=advance.current.clip;
       if(disposed||!desired.youtubeId||active.id===desired.id||!apiReady&&!fallback)return;
       active=desired;frame.title=desired.title;started=false;mutedRetry=false;
-      clearCaptions();captionsOff=shortsCaptionsOff();playbackCaptionChecked=false;
+      clearCaptions();clearKidsAutoplay();captionsOff=captionPolicy();playbackCaptionChecked=false;
       if(fallback){frame.src=embed(desired.youtubeId,1);return}
       const p=player.current;
       if(!p)return;
       try{
         // Loading within the same player keeps its existing playback preferences.
         p.loadVideoById(desired.youtubeId);
-        checkCaptions(p);
+        if(!kids)checkCaptions(p);
       }catch{
         // Do not keep a stale video playing when the SDK cannot switch clips.
         setFailedId(desired.id);
@@ -110,27 +112,41 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fulls
             if(e.target.isMuted?.()===true)e.target.unMute();
             if(e.target.getVolume?.()===0)e.target.setVolume(75);
           }
-          if(active.id!==advance.current.clip.id)sync();else checkCaptions(e.target);
+          if(active.id!==advance.current.clip.id)sync();else if(!kids)checkCaptions(e.target);
         },
-        onApiChange:e=>{if(!disposed&&active.id===advance.current.clip.id)captionsOff(e.target)},
+        onApiChange:e=>{if(!disposed&&active.id===advance.current.clip.id&&(!kids||playbackCaptionChecked))captionsOff(e.target)},
         onError:()=>{if(!disposed&&active.id===advance.current.clip.id)setFailedId(active.id)},
         onAutoplayBlocked:e=>{
           if(disposed||e.target.getPlayerState?.()===1)return;
-          if(!advance.current.muted&&!mutedRetry){
-            // Browser policy can require silent autoplay; keep the real sound button available.
-            mutedRetry=true;
-            advance.current.sound(true);
-            e.target.mute?.();e.target.setVolume(0);e.target.playVideo();
-          }else setPlaying(false);
+          const retry=()=>{
+            if(disposed||e.target.getPlayerState?.()===1)return;
+            if(!advance.current.muted&&!mutedRetry){
+              // Browser policy can require silent autoplay; keep the real sound button available.
+              mutedRetry=true;
+              advance.current.sound(true);
+              e.target.mute?.();e.target.setVolume(0);e.target.playVideo();
+            }else setPlaying(false);
+          };
+          if(!kids){retry();return}
+          // The privacy-enhanced player may emit a blocked event while its next
+          // clip is already starting. Wait briefly and cancel on PLAYING or navigation.
+          clearKidsAutoplay();
+          const clipId=active.id;
+          kidsAutoplayTimer=window.setTimeout(()=>{
+            kidsAutoplayTimer=0;
+            if(active.id!==clipId||advance.current.clip.id!==clipId||e.target.getPlayerState?.()===3)return;
+            retry();
+          },300);
         },
         onStateChange:e=>{
           if(disposed||active.id!==advance.current.clip.id)return;
           if(e.data===1){
+            if(kids)clearKidsAutoplay();
             started=true;
             if(!playbackCaptionChecked){
               // A video may buffer before PLAYING; begin a fresh bounded
               // startup window here, not only when the iframe is ready.
-              playbackCaptionChecked=true;captionsOff=shortsCaptionsOff();checkCaptions(e.target);
+              playbackCaptionChecked=true;captionsOff=captionPolicy();checkCaptions(e.target);
             }else captionsOff(e.target);
             setPlaying(true);
           }
@@ -147,7 +163,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fulls
         else{fallback=true;active=advance.current.clip;setNativeControls(true);frame.title=active.title;frame.src=embed(active.youtubeId!,1)}
       }
     });
-    return ()=>{disposed=true;clearCaptions();switchClip.current=null;try{player.current?.destroy()}catch{}player.current=null;host.replaceChildren()};
+    return ()=>{disposed=true;clearCaptions();clearKidsAutoplay();switchClip.current=null;try{player.current?.destroy()}catch{}player.current=null;host.replaceChildren()};
   },[youtube,canPlay,ended,error,kids]);
   useEffect(()=>{setFailedId(null);setEndedId(null);switchClip.current?.()},[clip.id,yt]);
   function toggle(){

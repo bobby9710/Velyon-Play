@@ -35,3 +35,23 @@ export function shortsCaptionsOff(now=Date.now){
     }finally{running=false}
   };
 }
+
+// Kids uses the privacy-enhanced embed. Unlike the standard Shorts player,
+// avoid speculative/repeated unload commands during its video transitions.
+// Only act when the player reports that a caption module is actually loaded.
+export function kidsShortsCaptionsOff(now=Date.now){
+  let applied=false,running=false;
+  const start=now();
+  return (player:CaptionPlayer)=>{
+    if(applied||running||now()-start>5000||!player.unloadModule)return;
+    running=true;
+    try{
+      const options=player.getOptions?.()??[];
+      for(const module of ["captions","cc"]){
+        if(!options.includes(module))continue;
+        try{player.unloadModule(module);applied=true;break}catch{/* Try the other reported module. */}
+      }
+    }catch{/* The YouTube player remains responsible for its captions. */}
+    finally{running=false}
+  };
+}
