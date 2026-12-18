@@ -160,7 +160,7 @@ if(hls && (n===-1 || hls.subtitleTracks[n])) {
   {live&&<><button className="secondary" data-focusable onClick={()=>onChannel?.(-1)}><ArrowLeft/> Canal anterior</button><button className="secondary" data-focusable onClick={()=>onChannel?.(1)}>Próximo canal <ChevronRight/></button></>}
   <OfficialChannelLink item={item}/></div>}
 </section></div>}</div>}
-function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; preloadOnly?: boolean; onYoutubeReady?: (id: string) => void }) {
+function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; musicMode?: boolean; preloadOnly?: boolean; onYoutubeReady?: (id: string) => void }) {
   const preview=drivePreview(props.item.stream);
   if(preview)return <div className="player-overlay" style={{display:"flex",flexDirection:"column",background:"black"}}>
     <div style={{padding:10}}><button data-focusable className="secondary" onClick={props.onClose}><ArrowLeft/> Voltar</button> {props.item.title}
@@ -689,7 +689,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
     previous={playbackPrevious ? () => void play(playbackPrevious) : undefined}
     next={playbackNext ? () => void play(playbackNext) : undefined}/>
 </aside>}
-<Playback kids={kids} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
+<Playback kids={kids} musicMode={page==="Música"||page==="Musicais"||!!playing&&(isMusic(playing)||kidsMusical.some(item=>item.id===playing.id))} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
   episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&
     <button data-focusable onClick={minimizeMusic}>Minimizar música</button>}
   {playing?.seriesId && episodeList.length > 1 ? <select data-focusable aria-label="Escolher episódio"

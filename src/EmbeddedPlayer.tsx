@@ -6,6 +6,8 @@ import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
 import { setLiveRemoteMode, setVideoDisplayMode } from "./nativePlayer";
+import { isMusic } from "./homeShelves";
+import { isKidsMusical } from "./kidsCatalog";
 import { catalogTitle } from "./vodCatalog";
 import { profileKey } from "./profiles";
 import { useTouchSwipe } from "./useTouchSwipe";
@@ -93,7 +95,7 @@ export function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 
-export default function EmbeddedPlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, onChannel, kids, autoAdvance = false, preloadOnly = false, onYoutubeReady }: {
+export default function EmbeddedPlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, onChannel, kids, musicMode=false, autoAdvance = false, preloadOnly = false, onYoutubeReady }: {
   item: Item;
   episodePicker?: ReactNode;
   onClose: () => void;
@@ -103,6 +105,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   autoAdvance?: boolean;
   onChannel?: (delta: number) => void;
   kids?: boolean;
+  musicMode?: boolean;
   preloadOnly?: boolean;
   onYoutubeReady?: (id: string) => void;
 }) {
@@ -151,10 +154,12 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     return () => { void setLiveRemoteMode(false); };
   }, [live, item.id]);
   useEffect(() => {
-    if (preloadOnly) return;
+    // Music does not need to force landscape. Avoid calling the old native
+    // orientation bridge on installed APKs; the embedded player stays in-app.
+    if (preloadOnly || isMusic(item) || (kids && isKidsMusical(item)) || musicMode) return;
     void setVideoDisplayMode(true);
     return () => { void setVideoDisplayMode(false); };
-  }, [item.id, preloadOnly]);
+  }, [item.id, preloadOnly, kids, musicMode]);
   useEffect(() => {
     if (live || !item.youtubeId) return;
     let active = true;

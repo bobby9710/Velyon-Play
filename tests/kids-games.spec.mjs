@@ -111,3 +111,21 @@ test("TV simulator uses directional focus and remote selection",async({page})=>{
   await page.keyboard.press("Enter");
   await expect(page.locator(".kg-play h1")).toHaveText("Aventura dos Números");
 });
+
+test("bundled Portuguese narration takes precedence over device voice",async({page})=>{
+  await page.route("**/assets/kids-voice/manifest.json",r=>r.fulfill({json:Object.fromEntries(Array.from("AEIOU",letter=>["Encontre a letra "+letter,"0"]))}));
+  await page.route("**/assets/kids-voice/0.json",r=>r.fulfill({json:Object.fromEntries(Array.from("AEIOU",letter=>["Encontre a letra "+letter,"SUQz"]))}));
+  await page.addInitScript(()=>{
+    window.embeddedNarration=[];
+    window.Audio=class {constructor(src){this.src=src} pause(){} play(){window.embeddedNarration.push(this.src);return Promise.resolve()}};
+  });
+  await setup(page,390);await openGames(page,390);
+  await page.getByRole("button",{name:/Mundo das Letras/}).click();
+  await page.getByRole("button",{name:"Ouvir pergunta"}).click();
+  await expect.poll(()=>page.evaluate(()=>window.embeddedNarration.length)).toBeGreaterThan(0);
+  expect(await page.evaluate(()=>window.spoken)).toEqual([]);
+  await page.getByRole("button",{name:"Desativar som"}).click();
+  const count=await page.evaluate(()=>window.embeddedNarration.length);
+  await page.getByRole("button",{name:"Ouvir pergunta"}).click();
+  expect(await page.evaluate(()=>window.embeddedNarration.length)).toBe(count);
+});

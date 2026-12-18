@@ -36,7 +36,7 @@ function question(prompt:string,correct:Choice,pool:Choice[],count:number,random
   return {prompt,art,answer:correct.label,choices:shuffle([correct,...shuffle(pool.filter(c=>c.label!==correct.label),random).slice(0,count-1)],random)};
 }
 const fromTable=(row:readonly string[],random:()=>number)=>question(row[0],choice(row[1]),row.slice(2).map(s=>choice(s)),4,random);
-export function makeRounds(game:Game,age:number,random=Math.random):Round[]{
+export function makeRounds(game:Game,age:number,random=Math.random,all=false):Round[]{
   const count=age===0?3:4;
   let out:Round[]=[];
   if(game==="letters"){
@@ -63,11 +63,11 @@ export function makeRounds(game:Game,age:number,random=Math.random):Round[]{
   }else if(game==="words"){
     out=age>=2?vocabulary.map(r=>fromTable(r,random)):words.map(([label,art])=>age===0?question("Encontre "+label.toLowerCase(),choice(label,art),words.map(r=>choice(r[0],r[1])),count,random):question("Qual é o nome desta figura?",choice(label),words.map(r=>choice(r[0])),count,random,art));
   }
-  return shuffle(out,random).slice(0,roundsFor(age));
+  return all?out:shuffle(out,random).slice(0,roundsFor(age));
 }
-export function speechWords(age:number,random=Math.random):Choice[]{
+export function speechWords(age:number,random=Math.random,all=false):Choice[]{
   const pool=age<=1?words.map(([label,art])=>choice(label,art)):["O gato dormiu no sofá.","A menina leu um livro.","O avião voou muito alto.","Eu gosto de aprender coisas novas.","O pássaro cantou pela manhã.","Minha família mora perto da escola.","Vamos cuidar da natureza.","O sol ilumina nosso planeta.","Posso ajudar um amigo.","Hoje descobri uma palavra nova."].map(label=>choice(label,"💬"));
-  return shuffle(pool,random).slice(0,roundsFor(age));
+  return all?pool:shuffle(pool,random).slice(0,roundsFor(age));
 }
 export const memoryArt=["🦊","🐼","🐰","🐶","🦁","🐸","🦋","🐙"];
 export function makeMemory(age:number,random=Math.random){return shuffle(memoryArt.slice(0,pairsFor(age)).flatMap((art,i)=>[{id:i*2,art},{id:i*2+1,art}]),random)}

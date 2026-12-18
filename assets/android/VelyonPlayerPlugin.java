@@ -19,8 +19,16 @@ public class VelyonPlayerPlugin extends Plugin {
     @PluginMethod
     public void setVideoDisplayMode(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
-        if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setVideoDisplayMode(enabled);
-        call.resolve();
+        // Capacitor plugin methods may run on its bridge worker. Window/decor and
+        // orientation calls must execute on Android's main UI thread.
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setVideoDisplayMode(enabled);
+                call.resolve();
+            } catch (RuntimeException failure) {
+                call.reject("Não foi possível alterar a orientação do player.", failure);
+            }
+        });
     }
 
     @PluginMethod
