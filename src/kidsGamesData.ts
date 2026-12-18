@@ -36,7 +36,7 @@ function question(prompt:string,correct:Choice,pool:Choice[],count:number,random
   return {prompt,art,answer:correct.label,choices:shuffle([correct,...shuffle(pool.filter(c=>c.label!==correct.label),random).slice(0,count-1)],random)};
 }
 const fromTable=(row:readonly string[],random:()=>number)=>question(row[0],choice(row[1]),row.slice(2).map(s=>choice(s)),4,random);
-export function makeRounds(game:Game,age:number,random=Math.random):Round[]{
+export function makeRounds(game:Game,age:number,random=Math.random,all=false):Round[]{
   const count=age===0?3:4;
   let out:Round[]=[];
   if(game==="letters"){
@@ -52,9 +52,9 @@ export function makeRounds(game:Game,age:number,random=Math.random):Round[]{
       return question(prompt,choice(String(ans)),options,count,random,prompt.startsWith("Quantas")?"🍎 ".repeat(a).trim():undefined);
     });
   }else if(game==="animals"){
-    out=animals.map(([name,art,sound,group])=>age>=2?question(`A qual grupo pertence ${name.toLowerCase()}?`,choice(group),["mamífero","ave","inseto","réptil","anfíbio","peixe"].map(g=>choice(g)),count,random,art):age===1?question("Qual animal faz "+sound+"?",choice(name,art),animals.map(r=>choice(r[0],r[1])),count,random):question("Onde está o "+name.toLowerCase()+"?",choice(name,art),animals.map(r=>choice(r[0],r[1])),count,random));
+    out=animals.map(([name,art,sound,group])=>age>=2?question(`A qual grupo pertence ${name.toLowerCase()}?`,choice(group),["mamífero","ave","inseto","réptil","anfíbio","peixe"].map(g=>choice(g)),count,random,art):age===1?question("Qual animal faz "+sound+"?",choice(name,art),animals.map(r=>choice(r[0],r[1])),count,random):question("Onde está "+(["Vaca","Abelha","Galinha","Cobra","Coruja","Borboleta"].includes(name)?"a ":"o ")+name.toLowerCase()+"?",choice(name,art),animals.map(r=>choice(r[0],r[1])),count,random));
   }else if(game==="shapes"){
-    out=[...colors.map(([label,color])=>question("Qual é a cor "+label.toLowerCase()+"?",{label,color,shape:"circle"},colors.map(([label,color])=>({label,color,shape:"circle"})),count,random)),...shapes.map(([label,shape])=>question("Onde está o "+label.toLowerCase()+"?",{label,shape,color:"#b69aff"},shapes.map(([label,shape])=>({label,shape,color:"#b69aff"})),count,random))];
+    out=[...colors.map(([label,color])=>question("Encontre a cor "+({Vermelho:"vermelha",Azul:"azul",Amarelo:"amarela",Verde:"verde",Roxo:"roxa",Laranja:"laranja"}[label])+".",{label,color,shape:"circle"},colors.map(([label,color])=>({label,color,shape:"circle"})),count,random)),...shapes.map(([label,shape])=>question("Encontre: "+label.toLowerCase()+".",{label,shape,color:"#b69aff"},shapes.map(([label,shape])=>({label,shape,color:"#b69aff"})),count,random))];
     if(age>=2)out=shapes.map(([label,shape],i)=>question("Qual forma combina com a figura?",choice(label),shapes.map(r=>choice(r[0])),count,random,["⚪","◼️","🔺","⭐","▰","🔶"][i]));
     if(age>=2)out=[...out,...[["Quantos lados tem um triângulo?","3","4","5","6"],["Quantos lados tem um quadrado?","4","3","5","6"],["Quantos lados tem um pentágono?","5","3","4","6"],["Quantos lados tem um hexágono?","6","3","4","5"]].map(r=>fromTable(r,random))];
   }else if(game==="emotions"){
@@ -63,11 +63,11 @@ export function makeRounds(game:Game,age:number,random=Math.random):Round[]{
   }else if(game==="words"){
     out=age>=2?vocabulary.map(r=>fromTable(r,random)):words.map(([label,art])=>age===0?question("Encontre "+label.toLowerCase(),choice(label,art),words.map(r=>choice(r[0],r[1])),count,random):question("Qual é o nome desta figura?",choice(label),words.map(r=>choice(r[0])),count,random,art));
   }
-  return shuffle(out,random).slice(0,roundsFor(age));
+  return all?out:shuffle(out,random).slice(0,roundsFor(age));
 }
-export function speechWords(age:number,random=Math.random):Choice[]{
+export function speechWords(age:number,random=Math.random,all=false):Choice[]{
   const pool=age<=1?words.map(([label,art])=>choice(label,art)):["O gato dormiu no sofá.","A menina leu um livro.","O avião voou muito alto.","Eu gosto de aprender coisas novas.","O pássaro cantou pela manhã.","Minha família mora perto da escola.","Vamos cuidar da natureza.","O sol ilumina nosso planeta.","Posso ajudar um amigo.","Hoje descobri uma palavra nova."].map(label=>choice(label,"💬"));
-  return shuffle(pool,random).slice(0,roundsFor(age));
+  return all?pool:shuffle(pool,random).slice(0,roundsFor(age));
 }
 export const memoryArt=["🦊","🐼","🐰","🐶","🦁","🐸","🦋","🐙"];
 export function makeMemory(age:number,random=Math.random){return shuffle(memoryArt.slice(0,pairsFor(age)).flatMap((art,i)=>[{id:i*2,art},{id:i*2+1,art}]),random)}

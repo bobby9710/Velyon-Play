@@ -16,7 +16,7 @@ test("busca música, minimiza e transfere o clipe para PiP",async({page})=>{
   await panel.getByRole("searchbox").fill("Cantor");
   await panel.getByRole("button",{name:"Tocar Cantor",exact:true}).click();
   expect(queries).toEqual(expect.arrayContaining(["","Rock músicas Brasil","Cantor","Pagode músicas Brasil","Gospel músicas Brasil","Funk músicas Brasil","Sertanejo músicas Brasil"]));
-  await page.getByText("Minimizar música").click();
+  await page.getByRole("button",{name:"Minimizar música"}).click();
   await page.locator("#app-sidebar").getByRole("button",{name:"Início",exact:true}).click();
   await expect(page.locator(".music-dock iframe")).toBeVisible();
   const request=page.context().waitForEvent("request",r=>r.url().includes("youtube-nocookie.com/embed/abcdefghijk") && new URL(r.url()).searchParams.has("origin"));
@@ -176,7 +176,7 @@ test("Continuar ouvindo restaura o segundo salvo e retira a faixa concluída",as
   const shelf=page.getByRole("region",{name:"Continuar ouvindo"});
   await shelf.getByRole("button",{name:"Continuar Meu som em 1:23"}).click();
   await expect.poll(()=>page.evaluate(()=>window.resumed)).toBe(83.5);
-  await page.getByText("Minimizar música").click();
+  await page.getByRole("button",{name:"Minimizar música"}).click();
   await expect(shelf).toHaveCount(0);
   await page.evaluate(()=>window.finishMusic());
   await page.getByLabel("Fechar miniplayer de música").click();
@@ -219,4 +219,32 @@ test("prateleiras mostram capas e favoritos inteiros até a última página",asy
     await shelf.getByLabel("Anterior").click();
     await expect.poll(layout).toEqual([true,n,"Uma música com nome comprido "+(12-n)]);
   }
+});
+
+test("player musical mostra recarregar somente após erro de reprodução",async({page})=>{
+  await page.route(/^https:/,r=>r.abort());
+  await page.route("**/api/music?*",r=>r.fulfill({json:{tracks:[{id:"abcdefghijk",title:"Teste de erro",artist:"Banda"}]}}));
+  await page.addInitScript(()=>{
+    window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class {
+      constructor(frame,{events}){
+        this.getVolume=()=>80;this.isMuted=()=>false;this.getDuration=()=>100;
+        this.getCurrentTime=()=>0;this.getPlayerState=()=>1;this.unMute=this.destroy=()=>{};
+        this.playVideo=()=>events.onStateChange({data:1,target:this});
+        window.failMusic=()=>events.onError({data:5,target:this});
+        queueMicrotask(()=>events.onReady({target:this}));
+      }
+    }};
+  });
+  await page.goto("/");
+  await page.locator("#app-sidebar").getByRole("button",{name:"Música",exact:true}).click();
+  await page.getByRole("button",{name:"Tocar Teste de erro",exact:true}).first().click();
+  const toolbar=page.locator(".music-player-controls");
+  await expect(toolbar.getByRole("button",{name:"Tela cheia",exact:true})).toHaveCount(0);
+  const retry=toolbar.getByRole("button",{name:"Recarregar vídeo"});
+  await expect(retry).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>typeof window.failMusic)).toBe("function");
+  await page.evaluate(()=>window.failMusic());
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(retry).toHaveCount(0);
 });

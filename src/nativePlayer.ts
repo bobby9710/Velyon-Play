@@ -8,6 +8,7 @@ const player = registerPlugin<{
     position: number; failed: boolean; completed?: boolean; channelDelta?: number; episodeDelta?: number; workedUrl?: string;
   }>;
   setLiveRemoteMode(options: { enabled: boolean }): Promise<void>;
+  setExperienceMode(options: { mode: "music"|"games"|"none" }): Promise<void>;
   setVideoDisplayMode(options: { enabled: boolean }): Promise<void>;
   setShortsGestureRegion(options: { enabled: boolean; left?:number; top?:number; right?:number; bottom?:number }): Promise<void>;
   setShortsVolumeSync(options: { enabled: boolean }): Promise<void>;
@@ -68,4 +69,10 @@ export async function setShortsFullscreen(enabled:boolean,kidsEdgeToEdge=false) 
 export async function setShortsVolumeSync(enabled:boolean) {
   if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return false;
   try { await player.setShortsVolumeSync({enabled}); return true; } catch { return false; }
+}
+
+/** Dedicated safe bridge for music sensor rotation and immersive games. */
+export async function setExperienceMode(mode:"music"|"games"|"none") {
+  if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return false;
+  try { await player.setExperienceMode({mode}); return true; } catch { return false; }
 }

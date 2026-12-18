@@ -1,7 +1,7 @@
 import AccountLogoutButton from "./AccountLogoutButton";
 import CatalogArtwork from "./CatalogArtwork";
 import {metadataLinks} from "./metadataSources";
-import {Users,GalleryVerticalEnd as ShortsIcon} from "lucide-react";
+import {ListMusic,Minimize2,Users,GalleryVerticalEnd as ShortsIcon} from "lucide-react";
 import {drivePreview} from "./communitySource";
 import {Fullscreen,Minimize} from "lucide-react";
 import {updateMusic} from "./music/library";
@@ -160,7 +160,7 @@ if(hls && (n===-1 || hls.subtitleTracks[n])) {
   {live&&<><button className="secondary" data-focusable onClick={()=>onChannel?.(-1)}><ArrowLeft/> Canal anterior</button><button className="secondary" data-focusable onClick={()=>onChannel?.(1)}>Próximo canal <ChevronRight/></button></>}
   <OfficialChannelLink item={item}/></div>}
 </section></div>}</div>}
-function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; preloadOnly?: boolean; onYoutubeReady?: (id: string) => void }) {
+function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; musicMode?: boolean; musicMinimized?: boolean; preloadOnly?: boolean; onYoutubeReady?: (id: string) => void }) {
   const preview=drivePreview(props.item.stream);
   if(preview)return <div className="player-overlay" style={{display:"flex",flexDirection:"column",background:"black"}}>
     <div style={{padding:10}}><button data-focusable className="secondary" onClick={props.onClose}><ArrowLeft/> Voltar</button> {props.item.title}
@@ -343,7 +343,7 @@ function minimizeMusic() {
   requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".music-dock-expand")?.focus());
 }
 const [scheduleView, setScheduleView] = useState(() => !!tvPlatform());
-const [channelScope,setChannelScope]=useState<ChannelScope>("tested");const [channelGenre,setChannelGenre]=useState("Todos");const [channelLimit,setChannelLimit]=useState(()=>tvPlatform()?24:48);useEffect(()=>setChannelLimit(tvPlatform()?24:48),[channelScope,channelGenre,query,page]);const [genreFilter,setGenreFilter]=useState("Todos");const [yearFilter,setYearFilter]=useState("Todos");const [sortOrder,setSortOrder]=useState("default");const [contentLimit,setContentLimit]=useState(()=>tvPlatform()?24:48);useEffect(()=>{setGenreFilter("Todos");setYearFilter("Todos");setSortOrder("default")},[page]);useEffect(()=>setContentLimit(tvPlatform()?24:48),[page,query,genreFilter,yearFilter,sortOrder]);const [animeFilter,setAnimeFilter]=useState("Todos");const [infoOpen,setInfoOpen]=useState(false);useEffect(()=>setInfoOpen(false),[detail?.id]);const routeStack=useRef<string[]>([]);function setPage(next:string){if(kids&&!nav.some(item=>item.id===next))return;if(next!==page){routeStack.current.push(page);setPageState(next);window.scrollTo(0,0)}}function goBack(){if(playing&&!miniPlayer){stopPlayback()}else if(detail&&infoOpen)setInfoOpen(false);else if(detail)setDetail(null);else if(open)setOpen(false);else if(page!=="Início"){setPageState(routeStack.current.pop()||"Início");setQuery("");window.scrollTo(0,0)}else if(routeStack.current.length){routeStack.current=[]}}useEffect(()=>{if(!Capacitor.isNativePlatform())return;let disposed=false;const handle=NativeApp.addListener("backButton",()=>goBack());handle.then(h=>{if(disposed)void h.remove()});return()=>{disposed=true;void handle.then(h=>h.remove())}},[page,playing,detail,open,infoOpen,miniPlayer]);useEffect(() => {
+const [channelScope,setChannelScope]=useState<ChannelScope>("tested");const [channelGenre,setChannelGenre]=useState("Todos");const [channelLimit,setChannelLimit]=useState(()=>tvPlatform()?24:48);useEffect(()=>setChannelLimit(tvPlatform()?24:48),[channelScope,channelGenre,query,page]);const [genreFilter,setGenreFilter]=useState("Todos");const [yearFilter,setYearFilter]=useState("Todos");const [sortOrder,setSortOrder]=useState("default");const [contentLimit,setContentLimit]=useState(()=>tvPlatform()?24:48);useEffect(()=>{setGenreFilter("Todos");setYearFilter("Todos");setSortOrder("default")},[page]);useEffect(()=>setContentLimit(tvPlatform()?24:48),[page,query,genreFilter,yearFilter,sortOrder]);const [animeFilter,setAnimeFilter]=useState("Todos");const [infoOpen,setInfoOpen]=useState(false);useEffect(()=>setInfoOpen(false),[detail?.id]);const routeStack=useRef<string[]>([]);function setPage(next:string){if(kids&&!nav.some(item=>item.id===next))return;if(next!==page){routeStack.current.push(page);setPageState(next);window.scrollTo(0,0)}}function goBack(){if(page==="Jogos"&&document.querySelector(".kg-play")){window.dispatchEvent(new CustomEvent("velyon-games-back"));return}if(playing&&!miniPlayer){stopPlayback()}else if(detail&&infoOpen)setInfoOpen(false);else if(detail)setDetail(null);else if(open)setOpen(false);else if(page!=="Início"){setPageState(routeStack.current.pop()||"Início");setQuery("");window.scrollTo(0,0)}else if(routeStack.current.length){routeStack.current=[]}}useEffect(()=>{if(!Capacitor.isNativePlatform())return;let disposed=false;const handle=NativeApp.addListener("backButton",()=>goBack());handle.then(h=>{if(disposed)void h.remove()});return()=>{disposed=true;void handle.then(h=>h.remove())}},[page,playing,detail,open,infoOpen,miniPlayer]);useEffect(() => {
   if (!tvPlatform()) return;
   const active = document.querySelector<HTMLElement>(".sidebar .nav-item.active");
   if (document.activeElement === document.body || document.activeElement?.closest(".sidebar")) active?.focus();
@@ -389,7 +389,7 @@ useEffect(() => {
     }
     const selector = playing && !miniPlayer
       ? ".player-overlay button,.player-overlay a[data-focusable],.player-overlay select,.player-overlay input,.samsung-player button,.samsung-player select"
-      : detail ? ".detail [data-focusable]" : open ? ".sidebar [data-focusable]" : "[data-focusable]";
+      : page==="Jogos"&&document.querySelector(".kg-immersive") ? ".kg-immersive [data-focusable]" : detail ? ".detail [data-focusable]" : open ? ".sidebar [data-focusable]" : "[data-focusable]";
     if(target?.matches(".vm-grab") && direction.startsWith("Arrow")) return;
     moveDirectionalFocus(event, selector);
   };
@@ -689,14 +689,14 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
     previous={playbackPrevious ? () => void play(playbackPrevious) : undefined}
     next={playbackNext ? () => void play(playbackNext) : undefined}/>
 </aside>}
-<Playback kids={kids} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
+<Playback kids={kids} musicMinimized={miniPlayer} musicMode={page==="Música"||page==="Musicais"||!!playing&&(isMusic(playing)||kidsMusical.some(item=>item.id===playing.id))} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
   episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&
-    <button data-focusable onClick={minimizeMusic}>Minimizar música</button>}
-  {playing?.seriesId && episodeList.length > 1 ? <select data-focusable aria-label="Escolher episódio"
+    <button data-focusable aria-label="Minimizar música" title="Minimizar música" onClick={minimizeMusic}><Minimize2/><span className="music-control-text">Minimizar música</span></button>}
+  {playing?.seriesId && episodeList.length > 1 ? <span className="music-episode-container"><ListMusic className="music-episode-icon" aria-hidden="true"/><select data-focusable aria-label="Escolher episódio"
     className="player-episode-picker" value={playing.id} onChange={event => {
       const next = episodeList.find(entry => entry.id === event.target.value);
       if (next) void play(next);
-    }}>{episodeList.map(entry => <option key={entry.id} value={entry.id}>{episodeCode(entry)} · {entry.title}</option>)}</select> : undefined}</>}
+    }}>{episodeList.map(entry => <option key={entry.id} value={entry.id}>{episodeCode(entry)} · {entry.title}</option>)}</select></span> : undefined}</>}
   onChannel={switchChannel}
   autoAdvance={autoAdvance || !!playbackQueue} nextTitle={playbackNext?.title}
   onPrevious={playbackPrevious?()=>{void play(playbackPrevious)}:undefined}
