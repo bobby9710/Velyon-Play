@@ -92,6 +92,9 @@ test("Android receives Shorts, music and approved Kids videos from the account A
     const source=await player.locator("iframe").getAttribute("src");
     await adult.evaluate(()=>window.dispatchEvent(new Event("velyon-music-touch")));
     await expect(toolbar).toBeVisible();
+    await expect(toolbar.getByRole("button",{name:"Minimizar música"})).toBeVisible();
+    await expect(toolbar.getByRole("button",{name:"Tela cheia",exact:true})).toHaveCount(0);
+    await expect(toolbar.getByRole("button",{name:"Recarregar vídeo"})).toHaveCount(0);
     expect(await toolbar.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>innerHeight/2})).toBe(true);
     await expect(toolbar).toBeHidden({timeout:5000});
     await adult.evaluate(()=>window.dispatchEvent(new Event("velyon-music-touch")));
@@ -115,7 +118,10 @@ test("Android receives Shorts, music and approved Kids videos from the account A
     await child.getByRole("button",{name:"Embaralhar e reproduzir"}).click();
     await expect(child.locator(".embedded-player iframe")).toBeVisible();
     expect(await child.evaluate(()=>window.videoDisplayCalls.filter(c=>c.method==="setVideoDisplayMode"))).toEqual([]);
-    await expect(child.locator(".embedded-music .music-player-controls")).toBeVisible();
+    const childToolbar=child.locator(".embedded-music .music-player-controls");
+    await expect(childToolbar).toBeVisible();
+    await expect(childToolbar.getByRole("button",{name:"Tela cheia",exact:true})).toHaveCount(0);
+    await expect(childToolbar.getByRole("button",{name:"Recarregar vídeo"})).toHaveCount(0);
     await expect.poll(()=>child.evaluate(()=>window.videoDisplayCalls.some(c=>c.method==="setExperienceMode"&&c.options.mode==="music"))).toBe(true);
   }finally{await child.close()}
 });

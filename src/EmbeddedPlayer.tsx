@@ -3,7 +3,7 @@ import {countMusic} from "./musicHistory";
 import PlaybackLoader from "./PlaybackLoader";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, SkipBack, SkipForward, Maximize, Minimize, RotateCw, Volume2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, SkipBack, SkipForward, RotateCw, Volume2 } from "lucide-react";
 import type { Item } from "./catalog";
 import { setLiveRemoteMode, setVideoDisplayMode, setExperienceMode } from "./nativePlayer";
 import { isMusic } from "./homeShelves";
@@ -122,6 +122,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   const preview = useRef(preloadOnly);
   preview.current = preloadOnly;
   const [needsSound, setNeedsSound] = useState(false);
+  const [musicError, setMusicError] = useState(false);
   const startPrepared = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (!preloadOnly) startPrepared.current?.();
@@ -185,6 +186,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     let finished = false;
     let startupTimer: number | undefined;
     setNeedsSound(false);
+    setMusicError(false);
     const blocked = () => {
       if (!active || preview.current || started) return;
       setNeedsSound(true);
@@ -225,6 +227,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
       player = new api.Player(iframe.current, {
         events: {
           onAutoplayBlocked: blocked,
+          onError: () => { if (active && music) { setMusicError(true); if (!preview.current) reveal(); } },
           onApiChange: event=>{if(active)captionsOff(event.target)},
           onReady: event => {
             if (!active) return;
@@ -246,6 +249,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
             if (event.data === api.PlayerState.PLAYING) {
               if(!started)captionsOff(event.target);
               finished = false;
+              setMusicError(false);
               if (!started && !kids) countMusic(item);
               if (!started) setNeedsSound(event.target.isMuted());
               started = true;
@@ -299,8 +303,8 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
 {onPrevious && <button data-focusable aria-label="Episódio anterior" title="Episódio anterior" onClick={onPrevious}>{music?<SkipBack/>:"Episódio anterior"}</button>}
       {onNext && <button data-focusable aria-label="Próximo episódio" title="Próximo episódio" onClick={onNext}>{music?<SkipForward/>:"Próximo episódio"}</button>}
       {episodePicker}
-      <button data-focusable aria-label={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} title={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} onClick={toggleFullscreen}>{music?(document.fullscreenElement||fallbackFullscreen?<Minimize/>:<Maximize/>):(document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia")}</button>
-      <button data-focusable aria-label="Recarregar vídeo" title="Recarregar vídeo" onClick={() => setAttempt(value => value + 1)}>{music?<RotateCw/>:"Recarregar vídeo"}</button>
+      {!music && <button data-focusable aria-label={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} title={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} onClick={toggleFullscreen}>{document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"}</button>}
+      {(!music || musicError) && <button data-focusable aria-label="Recarregar vídeo" title="Recarregar vídeo" onClick={() => {setMusicError(false); setAttempt(value => value + 1)}}>{music?<RotateCw/>:"Recarregar vídeo"}</button>}
     </header></>}
     {!preloadOnly && loadedFrame !== item.id + ":" + attempt && <PlaybackLoader/>}
     <iframe onLoad={() => setLoadedFrame(item.id + ":" + attempt)} tabIndex={preloadOnly ? -1 : undefined} aria-hidden={preloadOnly} key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}
