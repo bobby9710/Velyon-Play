@@ -64,6 +64,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adult
     // Retain a single visible iframe across YouTube clips; do not cover its UI.
     let disposed=false,apiReady=false,fallback=false,started=false,mutedRetry=false;
     let active=advance.current.clip;
+    let kidsFocusReleased=false;
     const captionPolicy=kids?kidsShortsCaptionsOff:shortsCaptionsOff;
     let captionsOff=captionPolicy(),playbackCaptionChecked=false;
     let captionTimers:number[]=[],kidsAutoplayTimer=0;
@@ -89,7 +90,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adult
     const sync=()=>{
       const desired=advance.current.clip;
       if(disposed||!desired.youtubeId||active.id===desired.id||!apiReady&&!fallback)return;
-      active=desired;frame.title=desired.title;started=false;mutedRetry=false;
+      active=desired;frame.title=desired.title;started=false;mutedRetry=false;kidsFocusReleased=false;
       clearCaptions();clearKidsAutoplay();captionsOff=captionPolicy();playbackCaptionChecked=false;
       if(fallback){frame.src=embed(desired.youtubeId,1);return}
       const p=player.current;
@@ -148,7 +149,20 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adult
         onStateChange:e=>{
           if(disposed||active.id!==advance.current.clip.id)return;
           if(e.data===1){
-            if(kids)clearKidsAutoplay();
+            if(kids){
+              clearKidsAutoplay();
+              if(!kidsFocusReleased){
+                kidsFocusReleased=true;
+                // Trial: release iframe focus once per clip, without dispatching
+                // synthetic touches or sending play/pause commands. Never steal
+                // focus from the feed controls or from a later manual interaction.
+                if(document.activeElement===frame){
+                  frame.blur();
+                  const feed=host.closest<HTMLElement>(".vs-kids");
+                  feed?.focus({preventScroll:true});
+                }
+              }
+            }
             started=true;
             if(!playbackCaptionChecked){
               // A video may buffer before PLAYING; begin a fresh bounded
