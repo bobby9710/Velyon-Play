@@ -35,6 +35,15 @@ public class VelyonPlayerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setShortsVolumeSync(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        getActivity().runOnUiThread(() -> {
+            if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setShortsVolumeSync(enabled);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void setShortsFullscreen(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         getActivity().runOnUiThread(() -> {

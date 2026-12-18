@@ -1,6 +1,6 @@
 import {topics,topicName,preference,ageLabels} from "./kidsTopics";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {FlaskConical,Leaf,HeartPulse,Palette,Footprints,Globe,Film,BookText,Star,BookOpen,Trophy,Smile,Music,Heart,Bookmark,MessageCircle,Share2,ChevronUp,ChevronDown,Send,X,Trash2,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,GripHorizontal,Maximize,Minimize} from "lucide-react";
+import {FlaskConical,Leaf,HeartPulse,Palette,Footprints,Globe,Film,BookText,Star,BookOpen,Trophy,Smile,Music,Heart,Bookmark,ChevronUp,ChevronDown,Plus,Clapperboard,Volume2,VolumeX,Play,Pause,Repeat,Maximize,Minimize} from "lucide-react";
 import type {Item} from "./catalog";
 import {kidsAge,kidsYoutubeAllowed,profileKey,type Profile} from "./profiles";
 import {shortsCaptionsOff,kidsShortsCaptionsOff} from "./youtubeCaptions";
@@ -8,7 +8,7 @@ import {apiFetch} from "./apiBase";
 import {drivePreview} from "./communitySource";
 import {loadYouTubeApi} from "./EmbeddedPlayer";
 import {remoteKey,tvPlatform} from "./tvPlatform";
-import {setShortsGestureRegion,setShortsFullscreen} from "./nativePlayer";
+import {setShortsGestureRegion,setShortsFullscreen,setShortsVolumeSync} from "./nativePlayer";
 import {Capacitor} from "@capacitor/core";
 import "./shorts.css";
 
@@ -32,7 +32,7 @@ function kidsList(remote:Clip[],tab:number,saved:string[],entry:number){
   return filtered.length>1&&filtered[0]?.id===home[0]?.id?rotate(filtered,1):filtered;
 }
 type YTPlayer=InstanceType<Awaited<ReturnType<typeof loadYouTubeApi>>["Player"]>;
-function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fullscreenControl}:{fullscreenControl:React.ReactNode;kidsControls?:(play:React.ReactNode,sound:React.ReactNode)=>React.ReactNode;clip:Clip;next:()=>void;auto:boolean;muted:boolean;sound:(muted:boolean)=>void;visible:boolean;kids?:boolean}){
+function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,adultControls,deviceVolume,fullscreenControl}:{deviceVolume:number|null;adultControls?:(play:React.ReactNode,sound:React.ReactNode)=>React.ReactNode;fullscreenControl:React.ReactNode;kidsControls?:(play:React.ReactNode,sound:React.ReactNode)=>React.ReactNode;clip:Clip;next:()=>void;auto:boolean;muted:boolean;sound:(muted:boolean)=>void;visible:boolean;kids?:boolean}){
   const mount=useRef<HTMLDivElement>(null);
   const video=useRef<HTMLVideoElement>(null);
   const mediaBox=useRef<HTMLDivElement>(null);
@@ -52,6 +52,12 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fulls
   const error=failedId===clip.id,ended=endedId===clip.id;
   const [playing,setPlaying]=useState(false),[ready,setReady]=useState(false),[nativeControls,setNativeControls]=useState(false);
   const youtube=!!yt;
+  const deviceVolumeRef=useRef(deviceVolume);deviceVolumeRef.current=deviceVolume;
+  useEffect(()=>{
+    if(kids||deviceVolume===null)return;
+    if(ready&&player.current)try{player.current.setVolume(deviceVolume)}catch{}
+    if(video.current)video.current.volume=deviceVolume/100;
+  },[deviceVolume,kids,canPlay]);
   useEffect(()=>{
     const host=mount.current;
     if(!youtube||!host||!canPlay||ended||error)return;
@@ -110,8 +116,9 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fulls
             if(e.target.isMuted?.()===false)e.target.mute?.();
           }else{
             if(e.target.isMuted?.()===true)e.target.unMute();
-            if(e.target.getVolume?.()===0)e.target.setVolume(75);
+            if(e.target.getVolume?.()===0&&(kids||deviceVolumeRef.current===null))e.target.setVolume(75);
           }
+          if(!kids&&deviceVolumeRef.current!==null)e.target.setVolume(deviceVolumeRef.current);
           if(active.id!==advance.current.clip.id)sync();else if(!kids)checkCaptions(e.target);
         },
         onApiChange:e=>{if(!disposed&&active.id===advance.current.clip.id&&(!kids||playbackCaptionChecked))captionsOff(e.target)},
@@ -194,7 +201,7 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fulls
     return ()=>{cancelled=true};
   },[canPlay,clip.id,error,ended]);
   const replay=<button data-focusable className="vs-replay" aria-label={error?"Vídeo indisponível · Próximo":"Assistir novamente"} title={error?"Vídeo indisponível · Próximo":"Assistir novamente"} onClick={()=>{if(error){setFailedId(null);next()}else{setEndedId(null);setPlaying(false)}}}>{error?<ChevronDown size={18}/>:<Play size={18}/>}<span>{error?"Próximo":"Repetir"}</span></button>;
-  const play=<button data-focusable disabled={!canPlay||!!yt&&!ready} aria-label={playing?"Pausar":"Reproduzir"} title={playing?"Pausar":"Reproduzir"} onClick={toggle}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>;
+  const play=<button className="vs-play-button" data-focusable disabled={!canPlay||!!yt&&!ready} aria-label={playing?"Pausar":"Reproduzir"} title={playing?"Pausar":"Reproduzir"} onClick={toggle}>{playing?<Pause size={19}/>:<Play size={19}/>}</button>;
   const volume=<button data-focusable disabled={!canPlay||error||ended||!!yt&&!ready} aria-label={muted?"Ativar som":"Silenciar"} title={muted?"Ativar som":"Silenciar"} onClick={toggleSound}>{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>;
   return <>
     <div ref={mediaBox} className="vs-media" style={{backgroundImage:'url('+JSON.stringify(clip.image)+')'}}>
@@ -203,10 +210,10 @@ function Media({clip,next,auto,muted,sound,visible,kids=false,kidsControls,fulls
     </div>
     <div className="vs-meta" title={kids?"Arraste para trocar de vídeo":undefined}>
       <div className="vs-description"><strong title={clip.title}>{clip.title}</strong><span>{clip.author}{yt&&!kids?" · YouTube":""}</span></div>
-      {!kids&&(canPlay&&(error||ended)?replay:!drive&&!nativeControls&&canPlay&&<div className="vs-player-controls">{play}{volume}</div>)}
       {fullscreenControl}
     </div>
     {kidsControls?.(error||ended?replay:play,volume)}
+    {adultControls?.(canPlay&&(error||ended)?replay:!drive&&!nativeControls?play:null,!yt&&!drive?volume:null)}
   </>;
 }
 
@@ -223,9 +230,9 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
   const [offline,setOffline]=useState(false);
   const [tab,setTab]=useState(savedOnly?2:0),[remote,setRemote]=useState<Clip[]>([]),[extra,setExtra]=useState<Clip[]>([]);
   const [saved,setSaved]=useState<string[]>(()=>{if(kids)try{const value=JSON.parse(localStorage.getItem(profileKey("velyon-kids-shorts-saved"))||"[]");return Array.isArray(value)?value.filter((id:unknown)=>typeof id==="string").slice(0,200):[]}catch{}return []}),[index,setIndex]=useState(0),[page,setPage]=useState(0);
-  const [compact,setCompact]=useState(()=>matchMedia("(max-width:960px)").matches);
   const [ready,setReady]=useState(false),[more,setMore]=useState(false),[retry,reload]=useState(0);
-  const [social,setSocial]=useState<Social>(),[panel,show]=useState(false),[message,setMessage]=useState("");
+  const [social,setSocial]=useState<Social>();
+  const [deviceVolume,setDeviceVolume]=useState<number|null>(null);
   const [busy,setBusy]=useState(false),[notice,tell]=useState(""),[muted,mute]=useState(false);
   const [direction,dir]=useState(1),[visible,setVisible]=useState(!document.hidden);
   const [fullscreen,setFullscreen]=useState(false);
@@ -265,6 +272,17 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
     return unique;
   },[local,remote,extra,saved,tab,kids,allowed,savedTab,options,entry]);
   const current=clips[Math.min(index,clips.length-1)],id=current?.id;
+  const volumeActive=!kids&&!!id&&visible&&!menuOpen;
+  useEffect(()=>{
+    if(!volumeActive)return;
+    const sync=(e:Event)=>{
+      const value=(e as CustomEvent).detail;
+      if(typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=100)setDeviceVolume(value);
+    };
+    window.addEventListener("velyon-shorts-volume",sync);
+    void setShortsVolumeSync(true);
+    return()=>{window.removeEventListener("velyon-shorts-volume",sync);void setShortsVolumeSync(false)};
+  },[volumeActive]);
   const selection=useRef({id,tab,saved,index});
   selection.current={id,tab,saved,index};
   const endpoint=url+"&clip="+encodeURIComponent(id||"");
@@ -272,7 +290,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
   // a vertical swipe which begins inside it, without an overlay over YouTube.
   const iframeClip=!!current?.youtubeId||!!drivePreview(current?.stream);
   useEffect(()=>{
-    if(!iframeClip||!id||panel||menuOpen||!visible)return;
+    if(!iframeClip||!id||menuOpen||!visible)return;
     const stage=root.current?.querySelector<HTMLElement>(".vs-media");
     if(!stage)return;
     let frame=0;
@@ -285,7 +303,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
     window.addEventListener("resize",update);window.addEventListener("scroll",update,true);stage.parentElement?.addEventListener("animationend",update);
     update();
     return()=>{cancelAnimationFrame(frame);resize.disconnect();mutation.disconnect();window.removeEventListener("resize",update);window.removeEventListener("scroll",update,true);stage.parentElement?.removeEventListener("animationend",update);void setShortsGestureRegion()};
-  },[iframeClip,id,panel,menuOpen,visible,fullscreen]);
+  },[iframeClip,id,menuOpen,visible,fullscreen]);
   function exitFullscreen(){
     setFullscreen(false);
     void setShortsFullscreen(false);
@@ -294,7 +312,6 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
   }
   function toggleFullscreen(){
     if(fullscreen){exitFullscreen();return}
-    if(panel)show(false);
     setFullscreen(true);
     if(Capacitor.getPlatform()==="android")void setShortsFullscreen(true);
     else if(!document.fullscreenElement&&document.documentElement.requestFullscreen){
@@ -346,19 +363,16 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
   },[kids,allowed]);
   useEffect(()=>{
     root.current?.focus({preventScroll:true});
-    const media=matchMedia("(max-width:960px)");
-    const resize=()=>setCompact(media.matches);
-    media.addEventListener("change",resize);
     const changed=()=>setVisible(!document.hidden);
     document.addEventListener("visibilitychange",changed);
-    return ()=>{document.removeEventListener("visibilitychange",changed);media.removeEventListener("change",resize)};
+    return ()=>document.removeEventListener("visibilitychange",changed);
   },[]);
   useEffect(()=>{
     if(!tab&&more&&clips.length-index<5){setMore(false);setPage(n=>n+1)}
   },[tab,more,index,clips.length]);
   useEffect(()=>{
     const seq=++generation.current;
-    setSocial(undefined);setBusy(false);setMessage("");show(false);
+    setSocial(undefined);setBusy(false);
     if(!id||kids)return;
     const controller=new AbortController();
     apiFetch(endpoint,{signal:controller.signal}).then(async r=>{
@@ -371,7 +385,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
     return ()=>controller.abort();
   },[endpoint,kids,id]);
   useEffect(()=>{if(notice){const t=setTimeout(()=>tell(""),3200);return ()=>clearTimeout(t)}},[notice]);
-  async function act(action:string,value?:boolean,commentId?:string){
+  async function act(action:"liked"|"saved",value:boolean){
     if(kids){
       if(action==="saved"&&id){
         setSaved(old=>value?[id,...old.filter(v=>v!==id)].slice(0,200):old.filter(v=>v!==id));
@@ -385,7 +399,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
     setBusy(true);
     if(action==="liked")setSocial({...social,liked:!!value,likes:social.likes+(value?1:-1)});
     try{
-      const response=await apiFetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,value,id:commentId,text:message,name:profile.name})});
+      const response=await apiFetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,value,name:profile.name})});
       const data=await response.json();
       if(!response.ok)throw Error(data.error||"Tente novamente.");
       if(action==="saved"){
@@ -393,12 +407,12 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
         setSaved(old=>value?[id,...old.filter(v=>v!==id)]:old.filter(v=>v!==id));
         tell(value?"Salvo nos favoritos":"Removido dos favoritos");
       }
-      if(seq===generation.current){setSocial(data);if(action==="comment")setMessage("")}
+      if(seq===generation.current)setSocial(data)
     }catch(e){if(seq===generation.current){setSocial(social);tell((e as Error).message||"Tente novamente.")}}
     finally{if(seq===generation.current)setBusy(false)}
   }
   function move(step:number){
-    if(clips.length<2||panel)return;
+    if(clips.length<2)return;
     dir(step);setIndex(n=>(Math.min(n,clips.length-1)+step+clips.length)%clips.length);
     requestAnimationFrame(()=>{if(document.activeElement===document.body||document.activeElement instanceof HTMLIFrameElement)root.current?.focus({preventScroll:true})});
   }
@@ -409,28 +423,20 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
     window.addEventListener("velyon-shorts-swipe",swipe);
     return()=>window.removeEventListener("velyon-shorts-swipe",swipe);
   },[]);
-  async function share(){
-    const link=current.youtubeId?"https://www.youtube.com/watch?v="+current.youtubeId:"https://velyon-play.vercel.app/?short="+encodeURIComponent(id);
-    try{
-      if(navigator.share)await navigator.share({title:current.title,url:link});
-      else{await navigator.clipboard.writeText(link);tell("Link copiado")}
-    }catch(e){if((e as Error).name!=="AbortError")window.prompt("Copie o link",link)}
-  }
   return <section className={"vs-feed"+(kids?" vs-kids":"")+(fullscreen?" vs-fullscreen":"")} aria-label={kids?"Shorts Kids":"Shorts"} ref={root} tabIndex={-1}
     onKeyDown={e=>{
       const key=remoteKey(e.nativeEvent);
-      if(key==="Escape"&&panel){show(false);root.current?.focus();return}
       if((key==="Escape"||key==="GoBack")&&fullscreen){e.preventDefault();e.stopPropagation();exitFullscreen();return}
-      if(panel||e.target instanceof HTMLInputElement)return;
+      if(e.target instanceof HTMLInputElement)return;
       if(tvPlatform()&&e.target instanceof HTMLButtonElement&&["ArrowDown","ArrowUp"].includes(key))return;
       if(e.target===root.current&&key==="ArrowRight"){e.preventDefault();root.current?.querySelector<HTMLButtonElement>(".vs-actions button:not(:disabled)")?.focus();return}
       if(["ArrowDown","ArrowUp","PageUp","PageDown","ChannelUp","ChannelDown"].includes(key)){
         e.preventDefault();e.stopPropagation();move(["ArrowDown","PageDown","ChannelDown"].includes(key)?1:-1);
       }
     }}
-    onWheel={e=>{if(panel||Math.abs(e.deltaY)<12||Date.now()<locked.current)return;locked.current=Date.now()+450;move(Math.sign(e.deltaY))}}
+    onWheel={e=>{if(Math.abs(e.deltaY)<12||Date.now()<locked.current)return;locked.current=Date.now()+450;move(Math.sign(e.deltaY))}}
     onPointerDown={e=>{
-      if(panel||e.button!==0||!e.isPrimary||!(e.target instanceof Element)||e.target.closest("button,input,a,select,textarea,.vs-comments,.vs-head,iframe"))return;
+      if(e.button!==0||!e.isPrimary||!(e.target instanceof Element)||e.target.closest("button,input,a,select,textarea,.vs-comments,.vs-head,iframe"))return;
       gesture.current={id:e.pointerId,x:e.clientX,y:e.clientY};
       try{e.target.setPointerCapture?.(e.pointerId)}catch{}
     }}
@@ -448,7 +454,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
       {kids?<section className="vs-heading">{kidsHeader}<small>{ageLabels[age]} anos</small></section>:<h1><Clapperboard/> Shorts</h1>}
       <div className={kids?"vs-topics":undefined} onWheel={e=>{if(kids){e.stopPropagation();if(Math.abs(e.deltaY)>Math.abs(e.deltaX))e.currentTarget.scrollLeft+=e.deltaY}}}>{options.map((t,i)=>{
         const Icon=kidsIcons[i];
-        return <button data-focusable key={t} onFocus={e=>{if(kids)e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}} aria-pressed={tab===i} onClick={()=>{setTab(i);setIndex(0);show(false)}}>{kids&&<Icon size={17} fill={i===0?"currentColor":"none"}/>}{t}</button>
+        return <button data-focusable key={t} onFocus={e=>{if(kids)e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}} aria-pressed={tab===i} onClick={()=>{setTab(i);setIndex(0)}}>{kids&&<Icon size={17} fill={i===0?"currentColor":"none"}/>}{t}</button>
       })}</div>
       {!kids&&<button data-focusable className="vs-add" onClick={upload} aria-label="Enviar um Short"><Plus size={18}/><span>Enviar</span></button>}
     </header>
@@ -457,7 +463,7 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
       <button data-focusable onClick={()=>{if(tab){setTab(0);setIndex(0)}else{setReady(false);setPage(0);reload(n=>n+1)}}}>{tab?"Explorar Shorts":"Tentar novamente"}</button></>}</div>:
     <div className="vs-layout">
       <div className="vs-column" style={{"--step":direction} as React.CSSProperties}>
-        <Media key={current.youtubeId?"youtube":current.id} clip={current} next={()=>move(1)} auto={auto&&clips.length>1} muted={muted} sound={mute} visible={visible&&!(compact&&panel)} kids={kids}
+        <Media key={current.youtubeId?"youtube":current.id} clip={current} next={()=>move(1)} auto={auto&&clips.length>1} muted={muted} sound={mute} visible={visible} kids={kids} deviceVolume={deviceVolume}
           fullscreenControl={<button data-focusable className="vs-fullscreen-toggle" type="button" aria-label={fullscreen?"Sair da tela cheia":"Tela cheia"} title={fullscreen?"Sair da tela cheia":"Tela cheia"} aria-pressed={fullscreen} onClick={toggleFullscreen}>{fullscreen?<Minimize size={19}/>:<Maximize size={19}/>}</button>}
           kidsControls={kids?(play,volume)=><>
             <div className="vs-actions" role="group" aria-label="Controles do Short">
@@ -468,28 +474,17 @@ export default function Shorts({profile,catalog,savedOnly,upload,kidsHeader,menu
               {volume}
             </div>
             <button data-focusable className="vs-kids-auto" aria-label="Rolagem automática" aria-pressed={auto} title={auto?"Desativar avanço automático":"Ativar avanço automático"} onClick={()=>setAuto(v=>!v)}><Repeat size={17}/></button>
-          </>:undefined}/>
-        {!kids&&<div className="vs-gesture" title="Arraste para cima ou para baixo para trocar de Short"><GripHorizontal size={18}/><span>Arraste para trocar</span></div>}
+          </>:undefined}
+          adultControls={!kids?(play,volume)=><div className="vs-actions vs-adult-actions" role="group" aria-label="Controles do Short">
+            <button data-focusable disabled={busy||!social} aria-label="Curtir" title="Curtir" aria-pressed={!!social?.liked} onClick={()=>act("liked",!social?.liked)}><Heart fill={social?.liked?"currentColor":"none"}/></button>
+            <button data-focusable disabled={busy||!social} aria-label="Salvar nos favoritos" title={social?.saved?"Remover dos salvos":"Salvar nos favoritos"} aria-pressed={!!social?.saved} onClick={()=>act("saved",!social?.saved)}><Bookmark fill={social?.saved?"currentColor":"none"}/></button>
+            <button data-focusable aria-label="Anterior" title="Short anterior" disabled={clips.length<2} onClick={()=>move(-1)}><ChevronUp/></button>
+            {play}
+            <button data-focusable aria-label="Próximo" title="Próximo Short" disabled={clips.length<2} onClick={()=>move(1)}><ChevronDown/></button>
+            <button data-focusable className="vs-auto" aria-label="Rolagem automática" aria-pressed={auto} title={auto?"Desativar avanço automático":"Ativar avanço automático"} onClick={()=>setAuto(v=>!v)}><Repeat/></button>
+            {volume}
+          </div>:undefined}/>
       </div>
-      {!kids&&<div className="vs-actions">
-        {!kids&&<><button data-focusable disabled={busy||!social} aria-label="Curtir" aria-pressed={!!social?.liked} onClick={()=>act("liked",!social?.liked)}><Heart fill={social?.liked?"currentColor":"none"}/>{social?.likes??"–"}</button>
-        <button data-focusable aria-label="Comentários" onClick={()=>show(!panel)}><MessageCircle/>{social?.count??"–"}</button></>}
-        <button data-focusable disabled={!kids&&(busy||!social)} aria-label="Salvar nos favoritos" aria-pressed={kids?saved.includes(id!):!!social?.saved} onClick={()=>act("saved",kids?!saved.includes(id!):!social?.saved)}><Bookmark fill={(kids?saved.includes(id!):social?.saved)?"currentColor":"none"}/>{(kids?saved.includes(id!):social?.saved)?"Salvo":"Salvar"}</button>
-        {!kids&&<button data-focusable onClick={share} aria-label="Compartilhar"><Share2/>Compartilhar</button>}
-        <button data-focusable aria-label="Anterior" title="Short anterior" disabled={clips.length<2} onClick={()=>move(-1)}><ChevronUp/><span>Anterior</span></button>
-        <button data-focusable aria-label="Próximo" title="Próximo Short" disabled={clips.length<2} onClick={()=>move(1)}><ChevronDown/><span>Próximo</span></button>
-        <button data-focusable className="vs-auto" aria-label="Rolagem automática" aria-pressed={auto} title={auto?"Desativar avanço automático":"Ativar avanço automático"} onClick={()=>setAuto(v=>!v)}><Repeat/><span>{auto?"Auto ligado":"Auto desligado"}</span></button>
-      </div>}
-      {panel&&<aside className="vs-comments" aria-label="Comentários do Velyon">
-        <header><strong>Comentários · {social?.count??0}</strong><button autoFocus aria-label="Fechar comentários" onClick={()=>{show(false);root.current?.focus()}}><X/></button></header>
-        <div>{social?.comments.length===0&&<p>Seja o primeiro a comentar.</p>}
-        {social?.comments.map(c=><article key={c.id}><b>{c.name}</b> <small>{new Date(c.created).toLocaleDateString("pt-BR")}</small>
-          {c.mine&&<button aria-label="Excluir meu comentário" disabled={busy} onClick={()=>act("delete",undefined,c.id)}><Trash2 size={16}/></button>}<p>{c.text}</p></article>)}</div>
-        <form onSubmit={e=>{e.preventDefault();if(message.trim())void act("comment")}}>
-          <input aria-label="Comentário" maxLength={400} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Escreva um comentário…"/>
-          <button disabled={!message.trim()||busy||!social} aria-label="Publicar comentário"><Send size={20}/></button>
-        </form>
-      </aside>}
     </div>}
     {notice&&<div role="status" className="vs-notice">{notice}</div>}
   </section>

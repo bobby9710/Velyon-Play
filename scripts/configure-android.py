@@ -47,6 +47,9 @@ for name in ["VelyonPlayerActivity.java","VelyonPlayerPlugin.java","VelyonUpdate
 (java/"MainActivity.java").write_text("""package com.velyon.play;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.media.AudioManager;
 import android.content.pm.ActivityInfo;
 import android.view.View;
 import android.view.WindowManager;
@@ -66,6 +69,51 @@ public class MainActivity extends BridgeActivity {
  private float shortsLeft, shortsTop, shortsRight, shortsBottom;
  private float shortsStartX, shortsStartY;
  private boolean shortsTracking = false, shortsCaptured = false;
+ private boolean shortsVolumeSync = false, shortsVolumeForeground = false;
+ private int previousVolumeStream, lastShortsVolume = -1;
+ private final Handler shortsVolumeHandler = new Handler(Looper.getMainLooper());
+ private final Runnable updateShortsVolume = new Runnable() {
+  @Override public void run() {
+   if (!shortsVolumeSync || !shortsVolumeForeground) return;
+   AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+   if (audio != null) {
+    int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+    if (max > 0) {
+     int percent = Math.max(0, Math.min(100, Math.round(100f * audio.getStreamVolume(AudioManager.STREAM_MUSIC) / max)));
+     if (lastShortsVolume >= 0 && lastShortsVolume != percent) shortsEvent("velyon-shorts-volume", percent);
+     lastShortsVolume = percent;
+    }
+   }
+   shortsVolumeHandler.postDelayed(this, 250);
+  }
+ };
+ public void setShortsVolumeSync(boolean enabled) {
+  if (shortsVolumeSync == enabled) return;
+  shortsVolumeSync = enabled;
+  shortsVolumeHandler.removeCallbacks(updateShortsVolume);
+  lastShortsVolume = -1;
+  if (enabled) {
+   previousVolumeStream = getVolumeControlStream();
+   setVolumeControlStream(AudioManager.STREAM_MUSIC);
+   if (shortsVolumeForeground) updateShortsVolume.run();
+  } else setVolumeControlStream(previousVolumeStream);
+ }
+ @Override public void onResume() {
+  super.onResume();
+  shortsVolumeForeground = true;
+  shortsVolumeHandler.removeCallbacks(updateShortsVolume);
+  if (shortsVolumeSync) updateShortsVolume.run();
+ }
+ @Override public void onPause() {
+  shortsVolumeForeground = false;
+  shortsVolumeHandler.removeCallbacks(updateShortsVolume);
+  super.onPause();
+ }
+ @Override public void onDestroy() {
+  setShortsVolumeSync(false);
+  shortsVolumeHandler.removeCallbacks(updateShortsVolume);
+  super.onDestroy();
+ }
  public void setShortsGestureRegion(boolean enabled, float left, float top, float right, float bottom) {
   shortsRegionEnabled = enabled && left < right && top < bottom;
   shortsLeft = Math.max(0, left); shortsTop = Math.max(0, top);

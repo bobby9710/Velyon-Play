@@ -263,3 +263,28 @@ body:has(.vs-fullscreen){overflow:hidden}
   .vs-feed:not(.vs-kids) .vs-head .vs-add{flex:none;width:36px;height:36px}
   .vs-feed:not(.vs-kids) .vs-actions svg{width:36px;height:36px}
 }
+
+/* Adult feed: a single compact control group, no duplicate YouTube actions. */
+.vs-feed:not(.vs-kids) .vs-column{position:relative}
+.vs-feed:not(.vs-kids) .vs-meta{cursor:grab;touch-action:none}
+.vs-feed:not(.vs-kids) .vs-adult-actions{position:absolute;left:100%;margin-left:12px;top:50%;transform:translateY(-50%);align-items:center;gap:5px}
+.vs-feed:not(.vs-kids) .vs-adult-actions button{min-width:44px;min-height:44px;padding:0;flex:none}
+.vs-feed:not(.vs-kids) .vs-adult-actions .vs-play-button svg{background:#ffd179;color:#402701;fill:currentColor;width:48px;height:48px}
+@media(max-width:600px){
+  .vs-feed:not(.vs-kids) .vs-adult-actions{position:static;transform:none;margin:4px 0 0;justify-content:center;gap:clamp(1px,1vw,5px);padding:0;flex:none}
+  .vs-feed:not(.vs-kids) .vs-adult-actions button{min-width:0;min-height:42px;flex:1;max-width:52px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions svg{width:38px;height:38px;padding:9px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions .vs-play-button svg{width:44px;height:44px;padding:11px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions .vs-replay span{display:none}
+  .vs-feed:not(.vs-kids) .vs-column{width:min(100%,max(160px,calc(56.25dvh - 130px)))}
+  .vs-feed:not(.vs-kids).vs-fullscreen .vs-column{width:min(100%,calc(56.25dvh - 59px))}
+  @supports(height:1cqh){
+    .vs-feed:not(.vs-kids) .vs-column{width:min(100%,max(160px,calc(56.25cqh - 53px)))}
+    .vs-feed:not(.vs-kids).vs-fullscreen .vs-column{width:min(100%,calc(56.25cqh - 53px))}
+  }
+}
+@media(max-height:520px) and (min-width:601px){
+  .vs-feed:not(.vs-kids) .vs-adult-actions{gap:1px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions button{min-height:32px;min-width:32px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions svg,.vs-feed:not(.vs-kids) .vs-adult-actions .vs-play-button svg{width:32px;height:32px;padding:7px}
+}

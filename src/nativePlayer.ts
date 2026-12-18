@@ -10,6 +10,7 @@ const player = registerPlugin<{
   setLiveRemoteMode(options: { enabled: boolean }): Promise<void>;
   setVideoDisplayMode(options: { enabled: boolean }): Promise<void>;
   setShortsGestureRegion(options: { enabled: boolean; left?:number; top?:number; right?:number; bottom?:number }): Promise<void>;
+  setShortsVolumeSync(options: { enabled: boolean }): Promise<void>;
   setShortsFullscreen(options: { enabled: boolean }): Promise<void>;
 }>("VelyonPlayer");
 
@@ -61,4 +62,10 @@ export async function setShortsGestureRegion(rect?:DOMRect) {
 export async function setShortsFullscreen(enabled:boolean) {
   if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return false;
   try { await player.setShortsFullscreen({enabled}); return true; } catch { return false; }
+}
+
+/** Observe Android media-volume changes only while the adult Shorts feed is active. */
+export async function setShortsVolumeSync(enabled:boolean) {
+  if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return false;
+  try { await player.setShortsVolumeSync({enabled}); return true; } catch { return false; }
 }

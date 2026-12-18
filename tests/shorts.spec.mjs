@@ -4,7 +4,7 @@ async function nativeShortsFixture(page){
     window.nativeShortsCalls=[];
     window.androidBridge={};
     window.Capacitor={PluginHeaders:[
-      {name:"VelyonPlayer",methods:[{name:"setShortsGestureRegion",rtype:"promise"},{name:"setShortsFullscreen",rtype:"promise"}]},
+      {name:"VelyonPlayer",methods:[{name:"setShortsGestureRegion",rtype:"promise"},{name:"setShortsFullscreen",rtype:"promise"},{name:"setShortsVolumeSync",rtype:"promise"}]},
       {name:"App",methods:[{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}
     ],nativePromise:(plugin,method,options)=>{window.nativeShortsCalls.push({plugin,method,options});return Promise.resolve({})},nativeCallback:()=>Promise.resolve("1")};
   });
@@ -41,10 +41,9 @@ async function checkFullscreen(page,feed,native){
 }
 for(const width of [1280,390])test.describe(String(width),()=>{
  test.use({hasTouch:width===390});
- test("Shorts "+width,async({page,context})=>{
+ test("Shorts "+width,async({page})=>{
   await page.setViewportSize({width,height:820});
   if(width===390)await nativeShortsFixture(page);
-  await context.grantPermissions(["clipboard-read","clipboard-write"]);
   const clips=["abcdefghijk","12345678901"].map((youtubeId,i)=>({id:"yt-"+youtubeId,youtubeId,title:"Vídeo "+i,author:"Canal teste",image:""}));
   let saved=false,liked=false,comments=[];
   await page.route("https://www.youtube.com/**",r=>{
@@ -85,25 +84,32 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   await expect(btn("Curtir")).toHaveAttribute("aria-pressed","true");
   await btn("Salvar nos favoritos").click();
   await expect(btn("Salvar nos favoritos")).toHaveAttribute("aria-pressed","true");
-  await btn("Comentários").click();
-  await feed.getByLabel("Comentário",{exact:true}).fill("Muito legal!");
-  await btn("Publicar comentário").click();
-  await expect(feed.getByText("Muito legal!")).toBeVisible();
-  await btn("Excluir meu comentário").click();
-  await expect(feed.getByText("Muito legal!")).toHaveCount(0);
-  await btn("Fechar comentários").click();
-  await btn("Compartilhar").click();
-  await expect(feed.getByText("Link copiado")).toBeVisible();
+  await expect(btn("Comentários")).toHaveCount(0);
+  await expect(btn("Compartilhar")).toHaveCount(0);
+  await expect(btn("Silenciar")).toHaveCount(0);
+  await expect(feed.locator(".vs-gesture")).toHaveCount(0);
+  await expect(feed.locator(".vs-actions button")).toHaveCount(6);
+  if(width===390){
+    await expect.poll(()=>page.evaluate(()=>window.nativeShortsCalls.filter(c=>c.method==="setShortsVolumeSync").at(-1)?.options.enabled)).toBe(true);
+    const bar=await feed.locator(".vs-adult-actions").boundingBox();
+    const bottom=await page.locator(".mobile-bottom").boundingBox();
+    expect(bar.y+bar.height).toBeLessThanOrEqual(bottom.y+1);
+    for(const value of [40,0,80]){
+      await page.evaluate(value=>window.dispatchEvent(new CustomEvent("velyon-shorts-volume",{detail:value})),value);
+      await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(value);
+    }
+  }
   const initialPlayer=await page.evaluate(()=>window.playerCreations);
   await btn("Próximo").click();
   await expect(feed.locator("iframe")).toHaveCount(1);
   await expect.poll(()=>page.evaluate(()=>window.testPlayer.videoId)).toBe("12345678901");
   expect(await page.evaluate(()=>window.playerCreations)).toBe(initialPlayer);
+  if(width===390)expect(await page.evaluate(()=>window.testPlayer.volume)).toBe(80);
   await expect(feed.getByText("Vídeo 1")).toBeVisible();
   await btn("Salvos").click();
   await expect(feed.getByText("Vídeo 0")).toBeVisible();
   await btn("Para você").click();
-  const handle=feed.locator(".vs-gesture");
+  const handle=feed.locator(".vs-meta");
   await handle.dispatchEvent("pointerdown",{pointerId:1,isPrimary:true,button:0,clientX:90,clientY:510,pointerType:"touch"});
   await handle.dispatchEvent("pointerup",{pointerId:1,isPrimary:true,button:0,clientX:90,clientY:320,pointerType:"touch"});
   await expect(feed.getByText("Vídeo 1")).toBeVisible();
@@ -124,6 +130,7 @@ for(const width of [1280,390])test.describe(String(width),()=>{
   await btn("Enviar um Short").click();
   await expect(page.getByRole("heading",{name:"Enviar Short"})).toBeVisible();
   await expect(page.locator(".vs-media")).toHaveCount(0);
+  if(width===390)await expect.poll(()=>page.evaluate(()=>window.nativeShortsCalls.filter(c=>c.method==="setShortsVolumeSync").at(-1)?.options.enabled)).toBe(false);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
@@ -198,6 +205,11 @@ for(const width of [1280,390])test.describe("Kids "+width,()=>{
   await page.waitForTimeout(1000);
   expect(await page.evaluate(()=>window.captionEvents.filter(e=>e.generation===window.testPlayer.clipGeneration).length)).toBe(1);
   await expect.poll(()=>page.evaluate(()=>window.testPlayer.volume)).toBe(75);
+  if(width===390){
+    expect(await page.evaluate(()=>window.nativeShortsCalls.some(c=>c.method==="setShortsVolumeSync"&&c.options.enabled))).toBe(false);
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent("velyon-shorts-volume",{detail:40})));
+    expect(await page.evaluate(()=>window.testPlayer.volume)).toBe(75);
+  }
   const media=await feed.locator(".vs-media").boundingBox();
   expect(media.width/media.height).toBeCloseTo(9/16,2);
   await expect(feed.locator(".vs-media button")).toHaveCount(0);
