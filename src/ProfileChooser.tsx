@@ -1,3 +1,4 @@
+import AccountLogoutButton from "./AccountLogoutButton";
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { ArrowLeft, Pencil, Plus } from "lucide-react";
@@ -122,6 +123,7 @@ export default function ProfileChooser({ setup, onSetupComplete, onResume, onSel
           <button data-focusable type="button" className={managing ? "primary" : "secondary"} onClick={() => setManaging(!managing)}>
             {managing ? "Concluir" : "Gerenciar perfis"}
           </button>
+          {!managing && <AccountLogoutButton/>}
           {onResume && <button data-focusable type="button" className="profile-back" onClick={onResume}><ArrowLeft size={17}/> Voltar ao Velyon</button>}
         </div>
       </>}

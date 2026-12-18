@@ -1,3 +1,4 @@
+import AccountLogoutButton from "./AccountLogoutButton";
 import CatalogArtwork from "./CatalogArtwork";
 import {metadataLinks} from "./metadataSources";
 import {Users,GalleryVerticalEnd as ShortsIcon} from "lucide-react";
@@ -575,7 +576,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
       </button>
     )}{kidsProfile && <button data-focusable className="nav-item nav-kids" onClick={() => switchProfile(kidsProfile.id)}>
       <Sparkles size={20}/><span>Kids</span>
-    </button>}</nav>
+    </button>}{!kids && <AccountLogoutButton menu className="nav-item nav-logout"/>}</nav>
   </aside>
   <main className="main">
     <header className="topbar">

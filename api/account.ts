@@ -15,6 +15,29 @@ let client: MongoClient | undefined;
 let attemptsIndex: Promise<string> | undefined;
 const accountDatabase = (uri: string) => (client ??= new MongoClient(uri, {serverSelectionTimeoutMS:5000,maxPoolSize:3})).db("velyon_play");
 
+async function allowAttempts(db:ReturnType<typeof accountDatabase>,res:any,limits:[string,number][],waitForIndex=false){
+  const attempts=db.collection<{_id:string;count:number;expiresAt:Date}>("preview_login_attempts");
+  attemptsIndex??=attempts.createIndex({expiresAt:1},{expireAfterSeconds:0}).catch(error=>{attemptsIndex=undefined;throw error});
+  if(waitForIndex)await attemptsIndex;else void attemptsIndex.catch(()=>{});
+  const window=Math.floor(Date.now()/attemptWindow);
+  const expiresAt=new Date((window+1)*attemptWindow);
+  for(const [scope,limit] of limits){
+    const _id=hash(window+":"+scope).digest("hex");
+    const attempt=await attempts.findOneAndUpdate({_id},{$inc:{count:1},$setOnInsert:{expiresAt}},{upsert:true,returnDocument:"after"});
+    if(!attempt||attempt.count>limit){
+      res.setHeader("Retry-After",Math.max(1,Math.ceil((expiresAt.getTime()-Date.now())/1000)));
+      res.status(429).json({error:"Muitas tentativas. Aguarde alguns minutos e tente novamente."});
+      return false;
+    }
+  }
+  return true;
+}
+
+function issueSession(res:any,account:string,signing:string){
+  const ttl=7*24*60*60;
+  res.setHeader("Set-Cookie",secureCookie(cookieName,signSession(account,Date.now()+ttl*1000,signing),ttl));
+}
+
 async function loadAccountState(uri:string,account:string) {
   const states=accountDatabase(uri).collection<AccountState & {_id:string}>("account_profile_state_v1");
   let stored=await states.findOne({_id:account});
@@ -40,8 +63,8 @@ export default async function handler(req: any, res: any) {
     if (!account) return res.json({available, account:null, profile:null});
     try {
       const user = await accountDatabase(uri!).collection<Credentials>("preview_accounts")
-        .findOne({accountId:account}, {projection:{profile:1}});
-      return res.json({available, account:user ? account : null, profile:readProfileIdentity(user?.profile), ...(user&&{state:await loadAccountState(uri!,account)})});
+        .findOne({accountId:account}, {projection:{_id:1,profile:1}});
+      return res.json({available, account:user ? account : null, profile:readProfileIdentity(user?.profile), ...(user&&{email:normalizeEmail(user._id),state:await loadAccountState(uri!,account)})});
     } catch {
       return res.status(503).json({error:"Não foi possível carregar a conta agora."});
     }
@@ -88,6 +111,29 @@ export default async function handler(req: any, res: any) {
       return res.status(503).json({error:"Não foi possível salvar o perfil agora. Tente novamente."});
     }
   }
+  if(action==="password"&&req.method==="POST"){
+    if(!account)return res.status(401).json({error:"Entre na sua conta para alterar a senha."});
+    const {currentPassword,newPassword}=req.body??{};
+    if(typeof currentPassword!=="string"||!currentPassword||currentPassword.length>128||
+      typeof newPassword!=="string"||newPassword.length<15||newPassword.length>128)
+      return res.status(400).json({error:"Informe a senha atual e uma nova senha de 15 a 128 caracteres."});
+    if(currentPassword===newPassword)return res.status(400).json({error:"Escolha uma senha diferente da atual."});
+    try{
+      const db=accountDatabase(uri!);
+      const ip=req.headers["x-forwarded-for"]||"unknown";
+      if(!await allowAttempts(db,res,[["password:ip:"+ip,30],["password:account:"+account,5]]))return;
+      const accounts=db.collection<Credentials>("preview_accounts");
+      const user=await accounts.findOne({accountId:account});
+      if(!await verifyPassword(currentPassword,user)||!user)
+        return res.status(403).json({error:"Senha atual incorreta."});
+      const salt=randomBytes(16).toString("hex");
+      const nextHash=await passwordHash(newPassword,salt);
+      const updated=await accounts.updateOne({accountId:account,salt:user.salt,hash:user.hash},{$set:{salt,hash:nextHash}});
+      if(!updated.matchedCount)return res.status(409).json({error:"A senha foi alterada em outro dispositivo. Entre novamente e tente outra vez."});
+      issueSession(res,account,signing!);
+      return res.status(204).end();
+    }catch{return res.status(503).json({error:"Não foi possível alterar a senha agora. Tente novamente."});}
+  }
   const registering = action === "register";
   if ((action === "login" || registering) && req.method === "POST") {
     const email = normalizeEmail(req.body?.email);
@@ -100,27 +146,9 @@ export default async function handler(req: any, res: any) {
     }
     try {
       const db = accountDatabase(uri!);
-      const attempts = db.collection<{_id: string; count: number; expiresAt: Date}>("preview_login_attempts");
-      attemptsIndex ??= attempts.createIndex({expiresAt:1}, {expireAfterSeconds:0}).catch(error => {
-        attemptsIndex = undefined;
-        throw error;
-      });
-      if (registering) await attemptsIndex;
-      else void attemptsIndex.catch(() => {});
-      const window = Math.floor(Date.now() / attemptWindow);
-      const ip = req.headers["x-forwarded-for"] || "unknown";
-      const expiresAt = new Date((window + 1) * attemptWindow);
-      const limits: [string, number][] = registering ? [["register:ip:" + ip, 5]] :
-        [["ip:" + ip, 30], ["email:" + email, 10]];
-      for (const [scope, limit] of limits) {
-        const _id = hash(window + ":" + scope).digest("hex");
-        const attempt = await attempts.findOneAndUpdate({_id}, {$inc:{count:1}, $setOnInsert:{expiresAt}},
-          {upsert:true, returnDocument:"after"});
-        if (!attempt || attempt.count > limit) {
-          res.setHeader("Retry-After", Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000)));
-          return res.status(429).json({error:"Muitas tentativas. Aguarde alguns minutos e tente novamente."});
-        }
-      }
+      const ip=req.headers["x-forwarded-for"]||"unknown";
+      const limits:[string,number][]=registering?[["register:ip:"+ip,5]]:[["ip:"+ip,30],["email:"+email,10]];
+      if(!await allowAttempts(db,res,limits,registering))return;
 
       const accounts = db.collection<Credentials>("preview_accounts");
       let accountId: string;
@@ -135,8 +163,7 @@ export default async function handler(req: any, res: any) {
         }
         accountId = user.accountId;
       }
-      const ttl = 7 * 24 * 60 * 60;
-      res.setHeader("Set-Cookie", secureCookie(cookieName, signSession(accountId, Date.now() + ttl * 1000, signing!), ttl));
+      issueSession(res,accountId,signing!);
       return res.status(204).end();
     } catch (error) {
       if (registering && error instanceof MongoServerError && error.code === 11000) {

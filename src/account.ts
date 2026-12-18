@@ -4,6 +4,8 @@ import { readProfileIdentity, type ProfileIdentity } from "./profileIdentity";
 export const accountPreview = nativeAccountAvailable() || import.meta.env.VITE_PROFILE_SYNC === "1" ||
   /-git-preview-(?:v2|email-login)-[a-z0-9-]+\.vercel\.app$/i.test(location.hostname);
 let account: string | null = null;
+let accountEmail: string | null = null;
+export const currentAccountEmail = () => accountEmail;
 export const currentAccount = () => account;
 
 export async function restoreAccount() {
@@ -13,7 +15,8 @@ export async function restoreAccount() {
   if (typeof status.available !== "boolean") throw new Error("Conta indisponível nesta prévia.");
   account = status.available && typeof status.account === "string" && /^[a-f0-9]{64}$/.test(status.account)
     ? status.account : null;
-  return {available: status.available, account, profile: readProfileIdentity(status.profile), state: status.state};
+  accountEmail=account && typeof status.email==="string" ? status.email : null;
+  return {available: status.available, account, email:accountEmail, profile: readProfileIdentity(status.profile), state: status.state};
 }
 
 async function postAccount(action: string, details?: object) {
@@ -37,6 +40,10 @@ export async function authenticate(action: "login" | "register", email: string, 
 
 export async function accountAction(action: "logout" | "import", code?: string) {
   await postAccount(action, {code});
+}
+
+export async function changeAccountPassword(currentPassword:string,newPassword:string) {
+  await postAccount("password",{currentPassword,newPassword});
 }
 
 export async function saveAccountProfile(profile: ProfileIdentity, onlyIfMissing = false) {

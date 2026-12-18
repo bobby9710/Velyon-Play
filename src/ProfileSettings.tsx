@@ -1,8 +1,9 @@
-import { accountStateEnabled, flushAccountState } from "./accountState";
-import { accountAction, currentAccount } from "./account";
-import { flushProfileSync, pairProfile, readLink, syncAvailable, unlink } from "./profileSync";
+import { accountStateEnabled } from "./accountState";
+import { accountAction, currentAccount, currentAccountEmail, changeAccountPassword } from "./account";
+import { pairProfile, readLink, syncAvailable, unlink } from "./profileSync";
 import { exportProfile, importProfile } from "./profileTransfer";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import AccountLogoutButton from "./AccountLogoutButton";
 import { activeProfile } from "./profiles";
 
 export default function ProfileSettings() {
@@ -14,20 +15,35 @@ export default function ProfileSettings() {
   const [accountNotice, setAccountNotice] = useState("");
   const account = currentAccount();
   const principal = activeProfile().id === "default";
-  async function runAccountAction(action: "logout" | "import") {
+  const [passwordOpen,setPasswordOpen]=useState(false);
+  const [passwordBusy,setPasswordBusy]=useState(false);
+  const [passwordError,setPasswordError]=useState("");
+  const [passwordNotice,setPasswordNotice]=useState("");
+  async function updatePassword(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    const form=event.currentTarget;
+    const values=new FormData(form);
+    const current=String(values.get("current")??"");
+    const next=String(values.get("next")??"");
+    const confirm=String(values.get("confirm")??"");
+    setPasswordError("");setPasswordNotice("");
+    if(next!==confirm){setPasswordError("As novas senhas não coincidem.");return}
+    if(next===current){setPasswordError("Escolha uma senha diferente da atual.");return}
+    setPasswordBusy(true);
+    try{
+      await changeAccountPassword(current,next);
+      form.reset();setPasswordOpen(false);
+      setPasswordNotice("Senha alterada com sucesso.");
+    }catch(cause){setPasswordError(cause instanceof Error?cause.message:"Não foi possível alterar a senha.");}
+    finally{setPasswordBusy(false)}
+  }
+  async function runAccountAction() {
     setWorking(true);
     setError("");
     try {
-      if(action==="logout"){
-        if(accountStateEnabled()&&principal)await flushProfileSync();
-        await flushAccountState();
-      }
-      await accountAction(action,pairing.trim());
-      if (action === "logout") location.reload();
-      else {
-        setPairing("");
-        setAccountNotice("Dados copiados para a conta. A sincronização aplicará as alterações ao perfil.");
-      }
+      await accountAction("import",pairing.trim());
+      setPairing("");
+      setAccountNotice("Dados copiados para a conta. A sincronização aplicará as alterações ao perfil.");
     } catch (cause) { setError((cause as Error).message); }
     finally { setWorking(false); }
   }
@@ -48,6 +64,33 @@ export default function ProfileSettings() {
   }
 
   return <>
+    {account && <section className="settings-card account-settings">
+      <h3>Conta Velyon</h3>
+      <div className="account-email"><span>E-mail cadastrado</span><strong>{currentAccountEmail()??"E-mail indisponível · entre novamente"}</strong></div>
+      <div className="account-settings-actions">
+        <button data-focusable className="secondary" type="button" aria-expanded={passwordOpen} onClick={()=>{
+          setPasswordOpen(!passwordOpen);setPasswordError("");setPasswordNotice("");
+        }} disabled={passwordBusy}>{passwordOpen?"Cancelar alteração":"Alterar senha"}</button>
+        <AccountLogoutButton/>
+      </div>
+      {passwordOpen&&<form className="account-password-form" onSubmit={updatePassword}>
+        <label>Senha atual<input data-focusable required type="password" name="current" autoComplete="current-password" maxLength={128}/></label>
+        <label>Nova senha<input data-focusable required type="password" name="next" autoComplete="new-password" minLength={15} maxLength={128}/></label>
+        <label>Confirmar nova senha<input data-focusable required type="password" name="confirm" autoComplete="new-password" minLength={15} maxLength={128}/></label>
+        <small>Use de 15 a 128 caracteres.</small>
+        <button data-focusable type="submit" className="primary" disabled={passwordBusy}>{passwordBusy?"Salvando…":"Salvar nova senha"}</button>
+        {passwordError&&<p role="alert">{passwordError}</p>}
+      </form>}
+      {passwordNotice&&<p role="status">{passwordNotice}</p>}
+      {principal && <details className="catalog-editor">
+        <summary data-focusable>Importar dados de perfil pareado</summary>
+        <label>Código do perfil pareado<input data-focusable type="password" autoComplete="off" value={pairing}
+          maxLength={43} onChange={event => setPairing(event.target.value)}/></label>
+        <button data-focusable disabled={working || pairing.trim().length !== 43} onClick={() => void runAccountAction()}>Importar dados pareados</button>
+      </details>}
+      {accountNotice && <p role="status">{accountNotice}</p>}
+    </section>}
+    {account && accountStateEnabled() && <p role="status">Perfis e preferências sincronizados automaticamente com sua conta quando conectado.</p>}
     <details className="catalog-editor">
       <summary data-focusable>Backup do perfil ativo</summary>
       <p>Transfira favoritos, histórico, progresso e preferências para outro dispositivo.</p>
@@ -72,17 +115,6 @@ export default function ProfileSettings() {
         }
       }}/></label>
     </details>
-    {account && <details className="catalog-editor">
-      <summary data-focusable>Conta Velyon</summary>
-      {principal && <>
-        <label>Código do perfil pareado<input data-focusable type="password" autoComplete="off" value={pairing}
-          maxLength={43} onChange={event => setPairing(event.target.value)}/></label>
-        <button data-focusable disabled={working || pairing.trim().length !== 43} onClick={() => void runAccountAction("import")}>Importar dados pareados</button>
-      </>}
-      <button data-focusable disabled={working} onClick={() => void runAccountAction("logout")}>Sair da conta</button>
-      {accountNotice && <p role="status">{accountNotice}</p>}
-    </details>}
-    {account && accountStateEnabled() && <p role="status">Perfis e preferências sincronizados automaticamente com sua conta quando conectado.</p>}
     {syncAvailable && !account && !activeProfile().kids && <details className="catalog-editor">
       <summary data-focusable>Sincronização entre dispositivos</summary>
       <p>Sincroniza favoritos, histórico e progresso do perfil ativo. Guarde o código em privado, pois ele dá acesso aos dados sincronizados.</p>

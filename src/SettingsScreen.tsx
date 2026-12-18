@@ -1,3 +1,4 @@
+import {version} from "../package.json";
 import AndroidUpdateSettings from "./AndroidUpdateSettings";
 import { Database, Play, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
@@ -80,7 +81,7 @@ export default function SettingsScreen({
           {id === "diagnostics" && <>
             <AndroidUpdateSettings/>
             <PlaybackDiagnostics/>
-            <div className="settings-card"><h3>Sobre o Velyon</h3><p>Versão 0.2.10 · Preferências salvas neste dispositivo</p><p><a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">The Movie Database (TMDB)</a></p><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
+            <div className="settings-card"><h3>Sobre o Velyon</h3><p>Versão {version} · Preferências salvas neste dispositivo</p><p><a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">The Movie Database (TMDB)</a></p><p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>
           </>}
         </section>
       )}

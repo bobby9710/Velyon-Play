@@ -233,3 +233,34 @@ test("criação de Kids salva imediatamente o PIN e o perfil na conta",async({br
     await expect(q.getByRole("button",{name:"Usar perfil Robert"})).toBeVisible();
   }finally{await Promise.all(contexts.map(c=>c.close()))}
 });
+
+test("exibe e-mail, confirma nova senha e permite sair pelo menu", async({page})=>{
+  const account="f".repeat(64);
+  let signedIn=true,changes=0;
+  await page.route("**/api/account",r=>r.fulfill({json:{available:true,account:signedIn?account:null,email:signedIn?"robert@example.com":null,profile:{name:"Robert",avatar:"oceano"}}}));
+  await page.route("**/api/account?action=password",r=>{
+    expect(r.request().postDataJSON()).toEqual({currentPassword:"senha-atual-segura",newPassword:"senha-nova-segura"});
+    changes++;
+    return changes===1?r.fulfill({status:403,json:{error:"Senha atual incorreta."}}):r.fulfill({status:204});
+  });
+  await page.route("**/api/account?action=logout",r=>{signedIn=false;return r.fulfill({status:204})});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Usar perfil Robert"}).click();
+  await page.getByRole("button",{name:"Configurações",exact:true}).click();
+  await page.getByRole("button",{name:"Conta e dados",exact:true}).click();
+  await expect(page.getByText("robert@example.com",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Alterar senha"}).click();
+  await page.getByLabel("Senha atual",{exact:true}).fill("senha-atual-segura");
+  await page.getByLabel("Nova senha",{exact:true}).fill("senha-nova-segura");
+  await page.getByLabel("Confirmar nova senha").fill("senha-outra-segura");
+  await page.getByRole("button",{name:"Salvar nova senha"}).click();
+  await expect(page.getByText("As novas senhas não coincidem.")).toBeVisible();
+  expect(changes).toBe(0);
+  await page.getByLabel("Confirmar nova senha").fill("senha-nova-segura");
+  await page.getByRole("button",{name:"Salvar nova senha"}).click();
+  await expect(page.getByText("Senha atual incorreta.")).toBeVisible();
+  await page.getByRole("button",{name:"Salvar nova senha"}).click();
+  await expect(page.getByText(/Senha alterada com sucesso/)).toBeVisible();
+  await page.getByRole("button",{name:"Sair do usuário"}).click();
+  await expect(page.getByRole("heading",{name:"Entrar"})).toBeVisible();
+});
