@@ -116,4 +116,6 @@ if "androidx.media3:media3-exoplayer:" not in g:
     g += "\ndependencies {\n" + "".join("    implementation 'androidx.media3:"+module+":1.6.1'\n" for module in ["media3-exoplayer","media3-exoplayer-hls","media3-exoplayer-dash","media3-ui"]) + "}\n"
 if "com.squareup.okhttp3:okhttp:" not in g:
     g += "\ndependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }\n"
+if "androidx.webkit:webkit:" not in g:
+    g += "\ndependencies { implementation 'androidx.webkit:webkit:1.12.1' }\n"
 gradle.write_text(g)
