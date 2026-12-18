@@ -52,6 +52,11 @@ test("Android receives Shorts, music and approved Kids videos from the account A
   async function device(){
     const page=await browser.newPage({viewport:{width:1280,height:820}});
     await page.route("https://**",route=>route.abort());
+    // A stable embedded document avoids Chromium's network-error interstitial
+    // generating late pointer/focus events during orientation changes.
+    await page.route("https://www.youtube-nocookie.com/embed/**",route=>route.fulfill({
+      contentType:"text/html",body:"<!doctype html><html><body><main data-testid='youtube-fixture'>Player de teste</main></body></html>"
+    }));
     await page.exposeFunction("mockVelyonApi",async ({path})=>{
       calls.push(path);
       let data={};
@@ -90,6 +95,8 @@ test("Android receives Shorts, music and approved Kids videos from the account A
     const player=adult.locator(".embedded-music");
     const toolbar=player.locator(".music-player-controls");
     const source=await player.locator("iframe").getAttribute("src");
+    await player.frameLocator("iframe").getByTestId("youtube-fixture").waitFor();
+    await adult.mouse.move(-10,-10);
     await adult.evaluate(()=>window.dispatchEvent(new Event("velyon-music-touch")));
     await expect(toolbar).toBeVisible();
     await expect(toolbar.getByRole("button",{name:"Minimizar música"})).toBeVisible();
@@ -101,6 +108,7 @@ test("Android receives Shorts, music and approved Kids videos from the account A
     await expect(toolbar).toBeVisible();
     // Wide phone in landscape: the embed fills the viewport, not an oversized crop.
     await adult.setViewportSize({width:884,height:398});
+    await adult.mouse.move(-10,-10);
     await adult.evaluate(()=>{
       document.documentElement.style.setProperty("--velyon-music-cutout-left","34px");
       document.documentElement.style.setProperty("--velyon-music-cutout-bottom","4px");
@@ -138,6 +146,8 @@ test("Android receives Shorts, music and approved Kids videos from the account A
     await expect(childToolbar.getByRole("button",{name:"Recarregar vídeo"})).toHaveCount(0);
     await expect.poll(()=>child.evaluate(()=>window.videoDisplayCalls.some(c=>c.method==="setExperienceMode"&&c.options.mode==="music"))).toBe(true);
     await child.setViewportSize({width:884,height:398});
+    await child.locator(".embedded-music").frameLocator("iframe").getByTestId("youtube-fixture").waitFor();
+    await child.mouse.move(-10,-10);
     await child.evaluate(()=>window.dispatchEvent(new Event("velyon-music-touch")));
     await expect.poll(()=>child.locator(".embedded-music iframe").evaluate(el=>{
       const r=el.getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)];
