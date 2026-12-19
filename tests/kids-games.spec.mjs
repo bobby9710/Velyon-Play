@@ -165,3 +165,35 @@ test("game fills viewport and keeps back and current round while switching immer
   await back.click();
   await expect(page.locator(".kg-card")).toHaveCount(10);
 });
+
+test("immersive number game uses available portrait height and protects cutout controls",async({page})=>{
+  await setup(page,390);await openGames(page,390);
+  await page.getByRole("button",{name:/Aventura dos Números/}).click();
+  const card=page.locator(".kg-play");
+  const feedback=page.locator(".kg-feedback");
+  await expect(feedback).toBeVisible();
+  const dimensions=await card.evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    const end=el.querySelector(".kg-feedback").getBoundingClientRect();
+    const choices=[...el.querySelectorAll(".kg-choice")].map(button=>button.getBoundingClientRect());
+    // The background hill deliberately extends beyond the clipped panel.
+    // Measure the interactive tiles instead of the decorative pseudo-element.
+    const overflow=Math.max(0,...choices.map(choice=>Math.max(rect.left-choice.left,choice.right-rect.right)));
+    return {bottomGap:rect.bottom-end.bottom,feedbackBottom:end.bottom,choiceHeight:choices[0].height,overflow};
+  });
+  expect(dimensions.bottomGap).toBeLessThan(36);
+  expect(dimensions.feedbackBottom).toBeGreaterThan(740);
+  expect(dimensions.choiceHeight).toBeGreaterThan(155);
+  expect(dimensions.overflow).toBeLessThan(2);
+  await page.evaluate(()=>document.documentElement.style.setProperty("--velyon-games-cutout-top","36px"));
+  expect((await page.locator(".kg-header").boundingBox()).y).toBeGreaterThanOrEqual(36);
+  await page.setViewportSize({width:320,height:600});
+  await expect(page.getByRole("button",{name:"Todos os jogos"})).toBeVisible();
+  await page.locator(".kg-choice").first().click();
+  await expect(feedback).not.toHaveText("Escolha uma resposta.");
+  await page.setViewportSize({width:820,height:390});
+  await expect(page.getByRole("button",{name:"Todos os jogos"})).toBeVisible();
+  await expect(page.locator(".kg-immersive")).toBeVisible();
+  await page.getByRole("button",{name:"Todos os jogos"}).click();
+  await expect(page.locator(".kg-card")).toHaveCount(10);
+});

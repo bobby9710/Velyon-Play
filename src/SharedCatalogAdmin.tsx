@@ -1,3 +1,4 @@
+import KidsContentAdmin from "./admin/KidsContentAdmin";
 import KidsShortsAdmin from "./admin/KidsShortsAdmin";
 import MetadataPanel from "./MetadataPanel";
 import {sameMetadataTitle,type MetadataMatch,type MetadataProvider} from "./metadataSources";
@@ -62,6 +63,7 @@ async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<Sha
 
 export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive }: { driveItems: Item[]; refreshDrive: (force: boolean) => Promise<void>; onUpdate: (catalog: SharedCatalog) => void }) {
   const [tab, setTab] = useState("Biblioteca");
+  const [kidsTab,setKidsTab]=useState("Catálogo Kids");
   const [key, setKey] = useState("");
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const [selected, select] = useState("");
@@ -339,6 +341,16 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     setDraft(previous => ({ ...previous, [name]: value }));
   }
 
+  async function changeKidsApproval(ids:string[],approved:boolean){
+    if(!catalog)return false;
+    const selected=new Set(ids);
+    try{
+      const ok=await publish(catalog.items.map(item=>selected.has(item.id)?{...item,kidsApproved:approved||undefined}:item));
+      if(ok)report(approved?"Conteúdo aprovado para o Kids.":"Conteúdo retirado do Kids, mantido no catálogo geral.");
+      return ok;
+    }catch(error){report((error as Error).message);return false}
+  }
+
   function editVideo(id: string) {
     choose(id);
     setTab("Editor");
@@ -359,7 +371,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           if (window.confirm("Atualizar a lista e descartar alterações pendentes?")) void refresh();
         }}>Atualizar lista</button>
         <button data-focusable disabled={busy} onClick={() => {
-          setTab("Biblioteca"); setKey(""); setCatalog(null); setShelfDraft(null); setQuery(""); setFilter("Todos"); setSource("Todas"); choose("");
+          setTab("Biblioteca"); setKidsTab("Catálogo Kids"); setKey(""); setCatalog(null); setShelfDraft(null); setQuery(""); setFilter("Todos"); setSource("Todas"); choose("");
         }}>Sair do painel</button>
       </div>
 
@@ -369,11 +381,21 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           <div key={label} className="adm-stat"><strong>{value}</strong><span>{label}</span></div>)}
       </section>
       <div className="adm-tabs" role="tablist" aria-label="Painel">
-        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento","Metadados","Shorts Kids"].map(name =>
+        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento","Metadados","Kids"].map(name =>
           <button key={name} role="tab" data-focusable aria-selected={tab === name}
             onClick={() => setTab(name)}>{name}</button>)}
       </div>
-      {tab==="Shorts Kids"&&<KidsShortsAdmin adminKey={key.trim()}/>}
+      {tab==="Kids"&&<section className="adm-kids" aria-label="Administração Kids">
+        <div className="adm-tabs adm-kids-tabs" role="tablist" aria-label="Kids">
+          {["Catálogo Kids","Adicionar conteúdo","Shorts Kids"].map(name=><button key={name} role="tab" data-focusable aria-selected={kidsTab===name} onClick={()=>setKidsTab(name)}>{name}</button>)}
+        </div>
+        {kidsTab==="Catálogo Kids"&&<KidsContentAdmin items={catalog.items} busy={busy} onApproval={changeKidsApproval} onImport={()=>setKidsTab("Adicionar conteúdo")}/>}
+        <div hidden={kidsTab!=="Adicionar conteúdo"}>
+          <div className="adm-kids-intro"><div><h3>Adicionar ao catálogo Kids</h3><small>Desenhos, filmes, séries, musicais, vídeos e canais do YouTube. Confira os conteúdos antes de publicar.</small></div><button data-focusable onClick={()=>{editVideo("");setDraft({...empty,kidsApproved:true})}}>Cadastro manual</button></div>
+          <CatalogBatchImport adminKey={key.trim()} items={catalog.items} busy={busy} publish={publish} kidsMode/>
+        </div>
+        {kidsTab==="Shorts Kids"&&<KidsShortsAdmin adminKey={key.trim()}/>}
+      </section>}
       {tab==="Metadados"&&<MetadataPanel adminKey={key.trim()}/>}
       {tab==="Armazenamento"&&<StoragePanel adminKey={key.trim()}/>}
       {tab==="Contribuições"&&<Community adminKey={key.trim()} onPublish={updated=>{
