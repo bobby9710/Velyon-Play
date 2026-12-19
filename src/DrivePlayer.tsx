@@ -9,6 +9,7 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import type { Item } from "./catalog";
 import { apiUrl } from "./apiBase";
 import { useTouchSwipe } from "./useTouchSwipe";
+import { isMusic } from "./homeShelves";
 
 export default function DrivePlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, autoAdvance }: {
   item: Item;
@@ -63,7 +64,7 @@ export default function DrivePlayer({ item, episodePicker, onClose, onPrevious, 
       <strong>{item.title}</strong>
 {episodePicker}      {onPrevious && <button data-focusable onClick={onPrevious}>Episódio anterior</button>}
       {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
-      <VideoTools key={attempt} video={video}/>
+      <VideoTools key={attempt} video={video} persist={!isMusic(item)}/>
       <button data-focusable onClick={() => toggleVideoScreen(root.current)}>{document.fullscreenElement ? "Sair da tela cheia" : "Tela cheia"}</button>
     </header>
     

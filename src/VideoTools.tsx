@@ -1,5 +1,7 @@
 import { PictureInPicture2 } from "lucide-react";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { activeProfile, profileKey } from "./profiles";
+import { playbackRate, playbackRates } from "./experience";
 
 export function toggleVideoScreen(root: HTMLElement | null) {
   if (document.fullscreenElement) {
@@ -9,14 +11,24 @@ export function toggleVideoScreen(root: HTMLElement | null) {
   }
 }
 
-export default function VideoTools({ video }: { video: RefObject<HTMLVideoElement | null> }) {
-  const [rate, setRate] = useState(1);
+export default function VideoTools({ video, persist = true }: { video: RefObject<HTMLVideoElement | null>; persist?: boolean }) {
+  const key = persist && !activeProfile().kids ? profileKey("velyon-experience-rate") : null;
+  const [rate, setRate] = useState(() => {
+    try { return key ? playbackRate(localStorage.getItem(key)) : 1; } catch { return 1; }
+  });
+  const selected = useRef(rate);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     const element = video.current;
     if (!element) return;
     function syncRate() { setRate(element!.playbackRate); }
+    function applyRate() {
+      try { element!.playbackRate = selected.current; }
+      catch { setRate(element!.playbackRate); }
+    }
+    applyRate();
+    element.addEventListener("loadedmetadata", applyRate);
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
           (event.target instanceof HTMLElement && (event.target.isContentEditable ||
@@ -49,6 +61,7 @@ export default function VideoTools({ video }: { video: RefObject<HTMLVideoElemen
     window.addEventListener("keydown", shortcut);
     return () => {
       element.removeEventListener("ratechange", syncRate);
+      element.removeEventListener("loadedmetadata", applyRate);
       window.removeEventListener("keydown", shortcut);
     };
   }, [video]);
@@ -70,9 +83,16 @@ export default function VideoTools({ video }: { video: RefObject<HTMLVideoElemen
 
   return <>
     <select data-focusable aria-label="Velocidade" value={rate} onChange={event => {
-      if (video.current) video.current.playbackRate = Number(event.target.value);
+      if (!video.current) return;
+      const next = playbackRate(event.target.value);
+      try {
+        video.current.playbackRate = next;
+        selected.current = next;
+        setRate(next);
+        if (key) localStorage.setItem(key, String(next));
+      } catch { setMessage("Não foi possível salvar a velocidade."); }
     }}>
-      {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(n => <option key={n} value={n}>{n}×</option>)}
+      {playbackRates.map(n => <option key={n} value={n}>{n}×</option>)}
     </select>
     {document.pictureInPictureEnabled && <button data-focusable aria-label="Janela flutuante"
       title="Janela flutuante" onClick={() => void floating()}><PictureInPicture2 size={20}/></button>}
