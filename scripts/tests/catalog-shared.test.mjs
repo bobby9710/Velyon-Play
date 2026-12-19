@@ -145,3 +145,25 @@ test("explains malformed Atlas credentials without returning the URI", async t =
   }
   assert.doesNotMatch(JSON.stringify(console.warn.mock.calls), /example-credential/);
 });
+
+test("accepts a catalog over 1 MiB and rejects over 3 MiB atomically", async () => {
+  const key = process.env.VELYON_CATALOG_ADMIN_KEY = "fixture-admin-key-with-32-characters";
+  process.env.VELYON_MONGODB_URI = "mongodb://fixture";
+  let stored, writes=0;
+  const handler=createHandler(()=>({findOne:async()=>stored??null,updateOne:async(_,{ $set })=>{writes++;stored=$set;return {matchedCount:1}}}));
+  async function post(body){
+    let status=200,data;
+    await handler({method:"POST",body,headers:{authorization:"Bearer "+key}},{setHeader(){},status(code){status=code;return this},json(value){data=value}});
+    return {status,data};
+  }
+  const item={id:"shared-large",kind:"Filme",title:"Vídeo",genre:"Animação",description:"a".repeat(1600),image:"https://example.test/a.jpg",youtubeId:"aaaaaaaaaaa",sourcePage:"https://www.youtube.com/watch?v=aaaaaaaaaaa",license:"Teste",kidsApproved:true};
+  const items=Array.from({length:650},(_,i)=>({...item,id:"shared-large-"+i}));
+  const draft={version:1,revision:0,items};
+  assert.ok(Buffer.byteLength(JSON.stringify(draft))>1024*1024);
+  assert.equal((await post(draft)).status,200);
+  assert.equal(stored.items.length,650);
+  const tooLarge={...draft,revision:1,items:Array.from({length:2000},(_,i)=>({...item,id:"shared-large-"+i}))};
+  assert.equal((await post(tooLarge)).status,413);
+  assert.equal(writes,1);
+  assert.equal(stored.items.length,650);
+});

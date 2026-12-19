@@ -5,6 +5,8 @@ import { seriesName, videoSource } from "./sharedCatalog.ts";
 
 export const catalogImportUrl = "/api/catalog-import";
 export const importLimit = 20;
+export const importPageSizes = [5, 10, 20] as const;
+export type ImportPageSize = typeof importPageSizes[number];
 export type ImportKind = Exclude<Item["kind"], "Canal">;
 export type ImportDraft = {
   url: string;

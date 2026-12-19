@@ -18,7 +18,7 @@ import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation";
 import { orderedShelves } from "./homeShelves";
 import { ArrowUp, ArrowDown } from "lucide-react";
-import { parseSharedCatalog, seriesName, sharedCatalogUrl, videoSource } from "./sharedCatalog";
+import { parseSharedCatalog, seriesName, sharedCatalogUrl, sharedCatalogMaxBytes, sharedCatalogSizeError, videoSource } from "./sharedCatalog";
 import type { SharedCatalog } from "./sharedCatalog";
 
 type Kind = Exclude<Item["kind"], "Canal">;
@@ -48,10 +48,12 @@ const empty: Draft = {
 };
 
 async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<SharedCatalog> {
+  const body = catalog ? JSON.stringify(catalog) : undefined;
+  if (body && new TextEncoder().encode(body).byteLength > sharedCatalogMaxBytes) throw new Error(sharedCatalogSizeError);
   const response = await apiFetch(sharedCatalogUrl, {
     cache: "no-store",
     headers: { Authorization: "Bearer " + key, ...(catalog && { "Content-Type": "application/json" }) },
-    ...(catalog && { method: "POST", body: JSON.stringify(catalog) }),
+    ...(catalog && { method: "POST", body }),
   }).catch(() => { throw new Error("Não foi possível acessar o painel. Verifique a conexão e se a sessão da Vercel está ativa."); });
   if (response.redirected) throw new Error("A Vercel redirecionou a solicitação. Reabra a prévia com sua sessão ativa.");
   const data = await response.json().catch(() => null);

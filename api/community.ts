@@ -11,7 +11,7 @@ import {readAccount,isAccountOrigin} from "../scripts/account-session.ts";
 import {catalogAdminAuthorized} from "../scripts/catalog-admin-auth.ts";
 import {normalizeLink,drivePreview,type Submission} from "../src/communitySource.ts";
 import {draftFromSource,importedEntries,type ImportDraft} from "../src/catalogImport.ts";
-import {videoSource,parseSharedCatalog,type SharedCatalog} from "../src/sharedCatalog.ts";
+import {videoSource,parseSharedCatalog,sharedCatalogMaxBytes,sharedCatalogSizeError,type SharedCatalog} from "../src/sharedCatalog.ts";
 import {httpsUrl} from "../src/catalogValidation.ts";
 import {youtubeMetadata} from "./catalog-import.ts";
 import {readStoredCatalog} from "./catalog-shared.ts";
@@ -96,7 +96,7 @@ export function publishDraft(catalog:SharedCatalog,draft:ImportDraft){
     const {entries}=importedEntries([draft],catalog.items,"Autorização declarada pelo colaborador",randomUUID);
     if(!entries.length)throw new Invalid("Esta fonte já está publicada.");
     const next=parseSharedCatalog({...catalog,revision:catalog.revision+1,items:[{...entries[0],addedAt:Date.now()},...catalog.items]});
-    if(Buffer.byteLength(JSON.stringify(next))>1048576)throw new Invalid("Catálogo acima do limite de 1 MB.");
+    if(Buffer.byteLength(JSON.stringify(next))>sharedCatalogMaxBytes)throw new Invalid(sharedCatalogSizeError);
     return next;
   }catch(e){throw new Invalid((e as Error).message)}
 }
