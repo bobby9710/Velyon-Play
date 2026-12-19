@@ -1,0 +1,58 @@
+import {test,expect} from "@playwright/test";
+import {applyCatalogDelta} from "../src/catalogProtocol.ts";
+const fixture=(i)=>({id:"shared-admin-pro-"+i,title:"Obra admin "+i,kind:"Filme",genre:"Drama",description:"Sinopse fictícia.",license:"Teste",image:"https://example.invalid/art/"+i+".jpg",sourcePage:"https://example.invalid/v/"+i+".mp4",stream:"https://example.invalid/v/"+i+".mp4",audioLanguages:["en"],kidsApproved:i===1,addedAt:i});
+test("Admin Pro: diagnóstico, lote incremental revisado, conflito e prateleira sem publicação",async({page})=>{
+  let catalog={version:1,revision:7,items:[fixture(1),fixture(2),fixture(3)]};
+  let posts=[],conflict=false;
+  await page.route("https://**",r=>r.abort());
+  await page.route("**/api/catalog-shared**",async route=>{
+    const req=route.request();
+    if(req.method()==="POST"){
+      expect(req.headers().authorization).toBe("Bearer fixture-admin");
+      const delta=req.postDataJSON();posts.push(delta);
+      if(conflict)return route.fulfill({status:409,json:{error:"O catálogo mudou em outra sessão. Atualize a lista."}});
+      catalog={...applyCatalogDelta(catalog,delta),revision:catalog.revision+1};
+      return route.fulfill({json:{format:2,revision:catalog.revision}});
+    }
+    return route.fulfill({json:{format:2,version:1,revision:catalog.revision,items:catalog.items,settings:{},nextCursor:null}});
+  });
+  await page.goto("/");
+  await page.getByRole("button",{name:"Admin",exact:true}).first().click();
+  await expect(page.getByRole("tab",{name:"Visão geral"})).toHaveCount(0);
+  await page.getByLabel("Chave de administração").fill("fixture-admin");
+  await page.getByRole("button",{name:"Abrir painel"}).click();
+  await page.getByRole("tab",{name:"Visão geral"}).click();
+  const panel=page.getByRole("region",{name:"Visão geral administrativa"});
+  await expect(panel.getByRole("button",{name:/Ano não informado/})).toContainText("3");
+  await panel.getByRole("button",{name:"Edição em lote"}).click();
+  await panel.getByLabel("Selecionar Obra admin 1").check();
+  await panel.getByLabel("Selecionar Obra admin 2").check();
+  await panel.getByLabel("Ano",{exact:true}).fill("2025");
+  await panel.getByLabel("Adicionar áudio").selectOption("pt-BR");
+  await panel.getByRole("button",{name:"Revisar alterações"}).click();
+  await expect(panel.getByRole("region",{name:"Revisão do lote"})).toContainText("2 vídeos serão alterados");
+  expect(posts.length).toBe(0);
+  await panel.getByRole("button",{name:"Confirmar publicação do lote"}).click();
+  await expect(panel.getByText("2 vídeos atualizados.")).toBeVisible();
+  expect(posts[0].items.upsert.map(i=>i.id)).toEqual(["shared-admin-pro-1","shared-admin-pro-2"]);
+  expect(posts[0].items.remove).toEqual([]);
+  expect(catalog.items[0].kidsApproved).toBe(true);
+  expect(catalog.items[0].audioLanguages).toEqual(["en","pt-BR"]);
+  expect(catalog.items[2].year).toBeUndefined();
+  conflict=true;
+  await panel.getByLabel("Selecionar Obra admin 3").check();
+  await panel.getByRole("button",{name:"Revisar alterações"}).click();
+  await panel.getByRole("button",{name:"Confirmar publicação do lote"}).click();
+  await expect(panel.getByText(/O catálogo mudou em outra sessão/)).toBeVisible();
+  expect(catalog.revision).toBe(8);
+  expect(catalog.items[2].year).toBeUndefined();
+  await page.getByRole("tab",{name:"Prateleiras",exact:true}).click();
+  await page.getByRole("button",{name:"Visualizar prateleiras"}).click();
+  const preview=page.getByRole("region",{name:"Prévia das prateleiras"});
+  await expect(preview.getByText("Adicionados recentemente",{exact:true})).toBeVisible();
+  await page.getByRole("checkbox",{name:"Adicionados recentemente"}).uncheck();
+  await expect(preview.getByText("Adicionados recentemente",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Descartar alterações das prateleiras"}).click();
+  await expect(preview.getByText("Adicionados recentemente",{exact:true})).toBeVisible();
+  expect(posts.length).toBe(2);
+});
