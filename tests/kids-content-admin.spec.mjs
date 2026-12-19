@@ -35,7 +35,7 @@ test("Kids admin imports a channel, approves existing content and removes only K
   await panel.getByLabel("Vídeos por análise").selectOption("5");
   await expect(panel.getByRole("button",{name:"Analisar vídeos do canal"})).toHaveCount(0);
   await panel.getByRole("button",{name:"Analisar links",exact:true}).click();
-  await expect(panel.getByText("Vídeos do canal")).toBeVisible();
+  await expect(panel.getByText("Vídeos do canal",{exact:true})).toBeVisible();
   expect(importRequests).toBe(1);
   await expect(panel.getByRole("button",{name:"Analisar próximos vídeos do canal"})).toBeDisabled();
   await panel.getByRole("button",{name:"Desmarcar todos"}).click();
