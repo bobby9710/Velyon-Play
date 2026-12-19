@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://**", route => route.abort());
   await page.route("**/api/catalog-shared", route => route.fulfill({ json: { version: 1, revision: 4, items } }));
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  if (process.env.VITE_PROFILE_SYNC !== "1") await page.goto("/");
 });
 
 test("coleções agrupam episódios e preservam a lista do perfil", async ({ page }) => {
@@ -217,40 +217,39 @@ test("admin agrupa falhas por fonte e salva a visibilidade das prateleiras", asy
   await expect(page.getByRole("region",{name:"Adicionados recentemente",exact:true})).toBeVisible();
 });
 
-test("perfil pareado envia favoritos ao segundo aparelho", async ({page, browser}) => {
+test("perfil da conta envia favoritos ao segundo aparelho", async ({page, browser}) => {
   test.skip(process.env.VITE_PROFILE_SYNC !== "1", "Ative a integração simulada no build de teste.");
-  test.setTimeout(65000);
-  const code = "a".repeat(43);
+  test.setTimeout(90000);
+  const account = {available:true, account:"a".repeat(64), profile:{name:"Robert",avatar:"oceano"}};
   let snapshot = {revision:1, values:{"velyon-favorites":"[]","velyon-history":"[]"}};
   async function mock(route) {
     const request = route.request();
-    if (request.method() === "POST") {
-      snapshot.values = request.postDataJSON().values;
-      return route.fulfill({json:{...snapshot,code}});
-    }
+    expect(request.headers().authorization).toBeUndefined();
     if (request.method() === "PUT") {
       const body = request.postDataJSON();
       if (body.revision !== snapshot.revision) return route.fulfill({status:409,json:snapshot});
       snapshot = {revision:snapshot.revision+1,values:body.values};
-    }
+    } else expect(request.method()).toBe("GET");
     return route.fulfill({json:snapshot});
   }
-  await page.route("**/api/profile-sync",mock);
-  const other = await browser.newContext();
+  const other = await browser.newContext({baseURL:"http://127.0.0.1:4173"});
   try {
-    await other.route("**/api/profile-sync",mock);
-    await other.route("**/api/catalog-shared",r=>r.fulfill({json:{version:1,revision:4,items}}));
+    await other.route("https://**",route=>route.abort());
     const receiver = await other.newPage();
-    await receiver.goto("/");
-    await page.evaluate(async ({code}) => {
-      localStorage.setItem("velyon-sync-link",JSON.stringify({code,revision:1,values:{"velyon-favorites":"[]","velyon-history":"[]"}}));
-    },{code});
-    await receiver.evaluate(code => {
-      localStorage.setItem("velyon-sync-link",JSON.stringify({code,revision:1,values:{"velyon-favorites":"[]","velyon-history":"[]"}}));
-    },code);
-    await Promise.all([page.reload(),receiver.reload()]);
+    for (const device of [page,receiver]) {
+      await device.route("**/api/account",r=>r.fulfill({json:account}));
+      await device.route("**/api/profile-sync",mock);
+      await device.route("**/api/catalog-shared",r=>r.fulfill({json:{version:1,revision:4,items}}));
+      await device.emulateMedia({reducedMotion:"reduce"});
+      await device.goto("/");
+      await device.getByRole("button",{name:"Usar perfil Robert"}).click();
+    }
+    await expect(receiver.getByRole("region",{name:"Minha lista",exact:true})).toHaveCount(0);
+    await page.bringToFront();
     const hero = page.getByRole("region",{name:"Destaques",exact:true});
     await hero.getByRole("button",{name:"Adicionar à minha lista"}).click();
+    await expect.poll(()=>JSON.parse(snapshot.values["velyon-favorites"]).length,{timeout:35000}).toBeGreaterThan(0);
+    await receiver.bringToFront();
     await expect(receiver.getByRole("region",{name:"Minha lista",exact:true})).toBeVisible({timeout:35000});
   } finally { await other.close(); }
 });
@@ -272,13 +271,14 @@ test("admin exibe métricas centralizadas por plataforma", async ({page}) => {
 
 test("conta restaura favoritos no Principal sem alterar os do convidado", async ({page}) => {
   test.skip(process.env.VITE_PROFILE_SYNC !== "1", "Ative a integração simulada no build de teste.");
-  await page.route("**/api/account",r => r.fulfill({json:{available:true,account:"a".repeat(64)}}));
+  await page.route("**/api/account",r => r.fulfill({json:{available:true,account:"a".repeat(64),profile:{name:"Robert",avatar:"oceano"}}}));
   await page.route("**/api/profile-sync",r => {
     expect(r.request().headers().authorization).toBeUndefined();
     return r.fulfill({json:{revision:1,values:{"velyon-favorites":JSON.stringify(["shared-film"]),"velyon-history":"[]"}}});
   });
-  await page.evaluate(() => localStorage.setItem("velyon-favorites",'["convidado"]'));
+  await page.addInitScript(() => localStorage.setItem("velyon-favorites",'["convidado"]'));
   await page.goto("/?conta=ok");
+  await page.getByRole("button",{name:"Usar perfil Robert"}).click();
   await expect(page.getByRole("region",{name:"Minha lista",exact:true})).toContainText("Horizonte");
   expect(await page.evaluate(() => localStorage.getItem("velyon-favorites"))).toBe('["convidado"]');
 });
