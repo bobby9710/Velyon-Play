@@ -5,6 +5,7 @@ import { MongoAPIError, MongoClient, MongoError, MongoInvalidArgumentError, Mong
   MongoServerSelectionError, type Collection } from "mongodb";
 import { parseSharedCatalog, sharedCatalogMaxBytes, sharedCatalogSizeError, type SharedCatalog } from "../src/sharedCatalog.ts";
 import { catalogDeltaLimit, catalogLegacyLimit, catalogProtocolHeader, catalogProtocolVersion, catalogKinds, type CatalogKind } from "../src/catalogProtocol.ts";
+import type {SearchKind} from "../src/discoverySearch.ts";
 import { CatalogError, CatalogStore, assertLegacyFits, readStoredCatalog } from "../scripts/catalog-store.ts";
 export {readStoredCatalog};
 
@@ -117,13 +118,20 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
         const result = await store.transaction(async session => {
           const query=new URL(req.url||"/api/catalog-shared","https://localhost").searchParams;
           if(req.method==="POST"){
-            if(query.has("kind"))throw new CatalogError(400,"Consultas por categoria não aceitam publicações.");
+            if(query.has("kind")||query.has("search"))throw new CatalogError(400,"Consultas por categoria não aceitam publicações.");
             return store.mutate(session,next ?? body,modern && !next);
           }
           const showDrive=!!auth||driveVisible(req);
           const cursor=query.get("cursor")??undefined;
           const kind=query.get("kind")??undefined;
           if(kind!==undefined&&(!modern||auth||!catalogKinds.includes(kind as CatalogKind)))throw new CatalogError(400,"Categoria inválida para esta consulta.");
+          if(query.has("search")){
+            const term=query.get("search")?.trim()??"",type=query.get("type")??"Todos";
+            if(!modern||auth||kind!==undefined||term.length<1||term.length>120||!["Todos","Filme","Série","Anime","Canal"].includes(type))
+              throw new CatalogError(400,"Pesquisa inválida.");
+            const found=await store.search(session,term,type as SearchKind,cursor);
+            if(found)return found;
+          }
           if (modern) {
             const page=await store.page(session,cursor,showDrive,kind as CatalogKind|undefined);
             if(page)return page;

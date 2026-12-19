@@ -7,6 +7,7 @@ import {parseSharedCatalog,sharedCatalogMaxBytes} from "../../src/sharedCatalog.
 import {applyCatalogDelta,catalogDelta} from "../../src/catalogProtocol.ts";
 import {createHandler} from "../../api/catalog-shared.ts";
 import {publishDraft} from "../../api/community.ts";
+import {rankSearch} from "../../src/discoverySearch.ts";
 import {buildHome} from "../../src/homeShelves.ts";
 import {memoryDatabase} from "./catalog-memory-fixture.mjs";
 
@@ -89,10 +90,10 @@ async function repositoryContract(client,db,label){
   const oldEnv={...process.env};
   Object.assign(process.env,{VELYON_MONGODB_URI:"mongodb://fixture",VELYON_CATALOG_ADMIN_KEY:adminKey,VELYON_DRIVE_PUBLIC:"0"});
   const handler=createHandler(()=>{throw Error("Unexpected legacy adapter")},()=>store);
-  async function call(method,{modern=false,body,cursor,key,kind}={}){
+  async function call(method,{modern=false,body,cursor,key,kind,search,type}={}){
     const headers={origin:"https://localhost",...(modern&&{accept:"application/json; velyon-catalog=2"}),...(key&&{authorization:"Bearer "+key})};
     let status=200,data;
-    await handler({method,headers,body,url:"/api/catalog-shared?"+new URLSearchParams({...cursor&&{cursor},...kind&&{kind}})},{
+    await handler({method,headers,body,url:"/api/catalog-shared?"+new URLSearchParams({...cursor&&{cursor},...kind&&{kind},...search!==undefined&&{search},...type&&{type}})},{
       setHeader(){},status(code){status=code;return this},json(v){data=json(v)},end(){}
     });
     return {status,data};
@@ -131,6 +132,19 @@ async function repositoryContract(client,db,label){
     assert.equal((await call("GET",{modern:true,kind:"Filme",key:adminKey})).status,400);
     assert.equal((await call("GET",{modern:true,kind:"invalid"})).status,400);
     assert.equal((await call("GET",{kind:"Filme"})).status,400);
+    assert.equal(films.first.searchQueries,true);
+    const firstSearch=await call("GET",{modern:true,search:"conteudo",type:"Filme"});
+    assert.equal(firstSearch.status,200);
+    const expected=rankSearch(original.items,"conteudo","Filme").map(h=>h.item.id);
+    assert.equal(firstSearch.data.total,expected.length);
+    assert.deepEqual(firstSearch.data.items.map(i=>i.id),expected.slice(0,48));
+    assert.equal(firstSearch.data.driveEdits,undefined);
+    const secondSearch=await call("GET",{modern:true,search:"conteudo",type:"Filme",cursor:firstSearch.data.nextCursor});
+    assert.deepEqual(secondSearch.data.items.map(i=>i.id),expected.slice(48,96));
+    assert.equal((await call("GET",{modern:true,search:"outro",type:"Filme",cursor:firstSearch.data.nextCursor})).status,409);
+    assert.equal((await call("GET",{modern:true,search:"conteudo",type:"Filme",cursor:"bad"})).status,400);
+    assert.equal((await call("GET",{modern:true,search:"conteudo",key:adminKey})).status,400);
+    assert.equal((await call("GET",{search:"conteudo"})).status,400);
     const other=new CatalogStore(client,db,"catalog-production");
     assert.equal((await other.transaction(s=>other.read(s))).catalog.items.length,0);
     // A Kids edit changes only one doc and a settings revision, not 1,000 docs.
@@ -143,6 +157,7 @@ async function repositoryContract(client,db,label){
     assert.deepEqual(saved,{status:200,data:{format:2,revision:2}});
     assert.deepEqual((await entries.findOne({scope,key:original.items[2].id}))._id,unchanged._id);
     assert.equal((await call("GET",{modern:true,cursor:page1.nextCursor})).status,409);
+    assert.equal((await call("GET",{modern:true,search:"conteudo",type:"Filme",cursor:firstSearch.data.nextCursor})).status,409);
     assert.equal((await call("POST",{modern:true,key:adminKey,body:delta})).status,409);
     assert.equal((await call("POST",{modern:true,key:adminKey,body:{...delta,padding:"a".repeat(sharedCatalogMaxBytes)}})).status,413);
     const privatePage=(await call("GET",{modern:true,key:adminKey})).data;
@@ -187,6 +202,12 @@ async function repositoryContract(client,db,label){
     }
     assert.equal(await entries.countDocuments({scope,group:"items"}),10000);
     assert.ok(BSON.calculateObjectSize(current)>16*1024*1024);
+    const searchStart=performance.now();
+    const lastSearch=await call("GET",{modern:true,search:"conteudo ficticio 9999"});
+    assert.equal(lastSearch.status,200);
+    assert.ok(lastSearch.data.items.some(i=>i.id==="shared-fixture-9999"));
+    assert.ok(lastSearch.data.items.length<=48);
+    console.log(label+" Discovery 10k: "+Math.round(performance.now()-searchStart)+" ms, "+Buffer.byteLength(JSON.stringify(lastSearch.data))+" bytes");
     const full=await pages(true);
     assert.deepEqual(json(full.items),json(current.items));
     assert.deepEqual(full.edits.map(v=>v.key),[driveEdit.key]);

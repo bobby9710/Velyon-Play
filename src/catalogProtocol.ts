@@ -22,6 +22,7 @@ export type CatalogKind = typeof catalogKinds[number];
 export type CatalogPage = {
   kind?: CatalogKind;
   scopedQueries?: true;
+  searchQueries?: true;
   format: 2; version: 1; revision: number; items: Item[];
   driveEdits?: DriveEdit[]; settings: CatalogSettings; nextCursor: string | null;
 };

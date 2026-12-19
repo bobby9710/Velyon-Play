@@ -2,7 +2,7 @@ import { apiFetch } from "./apiBase.ts";
 import { parseSharedCatalog, sharedCatalogMaxBytes, sharedCatalogSizeError, sharedCatalogUrl, type SharedCatalog } from "./sharedCatalog.ts";
 import { catalogDelta, catalogDeltaLimit, catalogProtocolHeader, catalogProtocolVersion, type CatalogPage, type CatalogKind } from "./catalogProtocol.ts";
 import {constrainedDevice} from "./performanceMode.ts";
-type Options={kind?:CatalogKind;onCapabilities?:(supported:boolean)=>void;key?:string;signal?:AbortSignal;onPreview?:(catalog:SharedCatalog|null)=>void;cachePublic?:boolean};
+type Options={kind?:CatalogKind;onCapabilities?:(supported:boolean,search:boolean)=>void;key?:string;signal?:AbortSignal;onPreview?:(catalog:SharedCatalog|null)=>void;cachePublic?:boolean};
 type Loaded={catalog:SharedCatalog;modern:boolean};
 
 // One validated public snapshot per origin/tab. Never render from storage
@@ -57,9 +57,9 @@ async function request(options:Options, cursor?:string, body?:unknown){
 async function loadOnce(options:Options):Promise<Loaded>{
   const first=await request(options);
   // Old servers and unmigrated environments ignore the negotiation header.
-  if(first.format!==2){options.onCapabilities?.(false);if(options.cachePublic)invalidateCatalogCache();return {catalog:parseSharedCatalog(first),modern:false};}
+  if(first.format!==2){options.onCapabilities?.(false,false);if(options.cachePublic)invalidateCatalogCache();return {catalog:parseSharedCatalog(first),modern:false};}
   const base=first as CatalogPage;
-  options.onCapabilities?.(base.scopedQueries===true);
+  options.onCapabilities?.(base.scopedQueries===true,base.searchQueries===true);
   if((base.scopedQueries&&base.kind!==options.kind)||(base.kind!==undefined&&base.kind!==options.kind))throw Error("Categoria do catálogo inválida.");
   const cacheable=!!options.cachePublic&&!options.key&&base.driveEdits===undefined;
   const signature=cacheable?JSON.stringify([options.kind??null,base]):"";
@@ -83,7 +83,7 @@ async function loadOnce(options:Options):Promise<Loaded>{
     if(typeof cursor!=="string"||seen.has(cursor)||seen.size>=20000)throw Error("Paginação do catálogo inválida.");
     seen.add(cursor);
     const page:CatalogPage=await request(options,cursor);
-    if(page.format!==2||page.revision!==base.revision||page.kind!==base.kind||page.scopedQueries!==base.scopedQueries||
+    if(page.format!==2||page.revision!==base.revision||page.kind!==base.kind||page.scopedQueries!==base.scopedQueries||page.searchQueries!==base.searchQueries||
       JSON.stringify(page.settings)!==JSON.stringify(base.settings)||
       (page.driveEdits===undefined)!==(driveEdits===undefined))throw new RequestError(409,"O catálogo mudou durante o carregamento.");
     if(cacheBytes<=cacheLimit)cacheBytes+=new TextEncoder().encode(JSON.stringify(page)).byteLength;

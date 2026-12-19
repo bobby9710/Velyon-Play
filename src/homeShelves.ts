@@ -24,7 +24,7 @@ export function orderedShelves(order: string[] = []) {
   return [...homeShelves].sort((a,b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
 }
 
-export function buildHome(items: Item[], regional: Item[], history: string[], favorites: string[], catalog: SharedCatalog | null) {
+export function buildHome(items: Item[], regional: Item[], history: string[], favorites: string[], catalog: SharedCatalog | null, interests:string[] = []) {
   const videos = items.filter(item => item.kind !== "Canal" && !item.demo);
   const savedIds = new Set(favorites);
   const candidates: Record<string, () => Item[]> = {
@@ -42,9 +42,10 @@ export function buildHome(items: Item[], regional: Item[], history: string[], fa
     .filter(shelf => !catalog?.hiddenShelves?.includes(shelf.key))
     .map(shelf => ({...shelf, items: uniqueWorks(candidates[shelf.id]()).slice(0, 20)}))
     .filter(shelf => shelf.items.length >= 3);
+  const discovery=discover(videos,history,favorites,interests);
   return {
     shelves,
     saved: uniqueWorks(items.filter(item => savedIds.has(item.id))).slice(0, 20),
-    recommended: discover(videos, history, favorites).recommended,
+    ...discovery,
   };
 }
