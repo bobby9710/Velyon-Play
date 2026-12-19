@@ -5,6 +5,7 @@ on:
       - 'api/**'
       - 'src/**'
       - 'scripts/**'
+      - 'tests/catalog-v2-isolated.spec.mjs'
       - 'package*.json'
       - '.github/workflows/catalog-v2.yml'
   workflow_dispatch:
@@ -36,7 +37,15 @@ jobs:
       - name: Catalog, Community and 10k migration/rollback contract
         env:
           VELYON_TEST_MONGO_URI: mongodb://127.0.0.1:27817/?replicaSet=velyon_fixture&directConnection=true
-        run: node --test scripts/tests/catalog-v2.test.mjs scripts/tests/catalog-client.test.mjs scripts/tests/catalog-shared.test.mjs scripts/tests/catalog-import.test.mjs scripts/tests/community.test.mjs scripts/tests/discovery.test.mjs scripts/tests/metadata.test.mjs scripts/tests/storage.test.mjs
+        run: node --test scripts/tests/catalog-v2.test.mjs scripts/tests/catalog-client.test.mjs scripts/tests/catalog-shared.test.mjs scripts/tests/catalog-import.test.mjs scripts/tests/community.test.mjs scripts/tests/discovery.test.mjs scripts/tests/metadata.test.mjs scripts/tests/storage.test.mjs scripts/tests/catalog-migration-cli.test.mjs
+      - name: Build release candidate and install Chromium
+        run: |
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Real browser UI against isolated catalog API and MongoDB
+        env:
+          VELYON_TEST_MONGO_URI: mongodb://127.0.0.1:27817/?replicaSet=velyon_fixture&directConnection=true
+        run: npx playwright test tests/catalog-v2-isolated.spec.mjs
       - name: Stop test database
         if: always()
         run: docker stop velyon-catalog-fixture || true

@@ -1,8 +1,9 @@
-# Catálogo individual — proposta sobre 0.2.25
+# Catálogo individual — candidato 0.2.26
 
-Status: **rascunho para aprovação**. Base: 0.2.25, commit
+Status: **arquitetura aprovada para homologação isolada; candidato 0.2.26**. Base: 0.2.25, commit
 `77faebb3e574e35148555f91fcdf308e19633dc7` ([PR #12](https://github.com/bobby9710/Velyon-Play/pull/12)).
-Não alterar versão, integrar main, migrar dados reais ou publicar produção sem aprovação explícita.
+Não integrar main, migrar dados reais ou publicar produção sem aprovação explícita.
+Os manifestos Web/Android, Desktop (Tauri), Tizen e webOS estão alinhados em 0.2.26; nenhuma alteração nativa de protocolo.
 
 ## Problema e contrato
 
