@@ -688,7 +688,8 @@ test("Kids restringe catálogo, busca e episódios aos vídeos aprovados e exige
   await player(page).getByRole("button", { name: "Voltar" }).click();
   await nav(page, "Pesquisar").click();
   await page.getByLabel("Pesquisar no catálogo").fill("episodio fora do kids");
-  await expect(page.getByRole("status")).toHaveText("0 resultados");
+  await expect(page.getByRole("status").filter({hasText:/^0 resultados$/})).toBeVisible();
+  await expect(card(page, "Episódio fora do Kids")).toHaveCount(0);
 
   await page.reload();
   await expect(kids).toBeVisible();
@@ -957,8 +958,10 @@ test("carrossel usa arte própria em Full HD e a prateleira usa pôster vertical
   await expect(image).toHaveAttribute("src", /media-amazon\.com/);
   await expect(image).toBeVisible();
   expect(await image.evaluate(element => [element.naturalWidth, element.naturalHeight])).toEqual([1920, 1080]);
-  const poster = page.locator(".home-poster").filter({hasText:"Três Espiãs Demais: O Filme"}).first().locator("img");
-  await poster.scrollIntoViewIfNeeded();
+  const posterShell = page.locator(".home-poster").filter({hasText:"Três Espiãs Demais: O Filme"}).first();
+  await posterShell.scrollIntoViewIfNeeded();
+  const poster = posterShell.locator("img");
+  await expect(poster).toBeVisible();
   await expect(poster).toHaveAttribute("src", /media-amazon\.com\/images\/M\//);
   await expect.poll(() => poster.evaluate(el => el.naturalHeight)).toBe(720);
   await expect(poster).toHaveCSS("object-fit", "contain");
