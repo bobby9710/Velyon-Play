@@ -40,3 +40,39 @@ test("oculta prateleiras pequenas e valida ordem, visibilidade e filmes em portu
   assert.throws(()=>build({shelfOrder:["series","series"]}));
   assert.throws(()=>build({shelfOrder:["inexistente"]}));
 });
+
+import {rankSearch} from "../../src/discoverySearch.ts";
+import {cleanInterests,relatedWorks,rankKidsDiscovery} from "../../src/discovery.ts";
+const film=(id,title,genre="Aventura",extra={})=>({id,title,kind:"Filme",genre,description:"",...extra});
+test("Discovery ordena título exato, tolera erros e acentos, sinônimos, ano e títulos alternativos",()=>{
+  const items=[film("a","Aventura"),film("b","Aventuras na floresta"),film("c","O jardim","Animação",{year:2024,alternateTitles:["The Secret Garden"]}),film("d","O jardim","Drama",{year:1999})];
+  assert.equal(rankSearch(items,"aventrua")[0].item.id,"a");
+  assert.equal(rankSearch(items,"aventura")[0].item.id,"a");
+  assert.deepEqual(rankSearch(items,"desenho 2024").map(h=>h.item.id),["c"]);
+  assert.deepEqual(rankSearch(items,"animacao").map(h=>h.item.id),["c"]);
+  assert.deepEqual(rankSearch(items,"secret garden").map(h=>h.item.id),["c"]);
+  assert.deepEqual(rankSearch(items,"jardim 1999").map(h=>h.item.id),["d"]);
+  assert.deepEqual(rankSearch(items,"jardim","Anime"),[]);
+});
+test("Discovery agrupa episódios mas encontra um episódio específico",()=>{
+  const ep=n=>({...film("ep"+n,"Episódio "+n,"Drama"),kind:"Série",seriesId:"shared-series-a",seriesTitle:"Estrelas",season:1,episode:n});
+  assert.deepEqual(rankSearch([ep(2),ep(1)],"estrelas").map(h=>h.item.id),["ep1"]);
+  assert.deepEqual(rankSearch([ep(2),ep(1)],"estrelas s01e02").map(h=>h.item.id),["ep2"]);
+});
+test("preferências isoladas por entrada, relacionados e faixa Kids somente sobre aprovados",()=>{
+  const items=[film("a","Oceano","Natureza"),film("b","Montanhas","Natureza",{addedAt:10}),film("c","A cidade","Drama",{addedAt:11})];
+  assert.deepEqual(cleanInterests(["Natureza","natureza",null]),["natureza"]);
+  assert.deepEqual(discover(items,[],["a"],[]).recommended.map(i=>i.id),["b"]);
+  assert.deepEqual(discover(items,[],[],["drama"]).recommended.map(i=>i.id),["c"]);
+  assert.deepEqual(discover(items,[],[],[]).recommended,[]);
+  assert.deepEqual(relatedWorks(items[0],items).map(i=>i.id),["b"]);
+  const approved=[film("space","Experimento ciência"),film("colors","Primeiras palavras e cores")];
+  assert.deepEqual(rankKidsDiscovery(approved,0).map(i=>i.id),["colors","space"]);
+  assert.deepEqual(rankKidsDiscovery(approved,3).map(i=>i.id),["space","colors"]);
+});
+test("Discovery encontra último título em 10.000 conteúdos fictícios",()=>{
+  const items=Array.from({length:10000},(_,i)=>film("f"+i,"Conteúdo fictício "+i,"Drama"));
+  const start=performance.now();
+  assert.equal(rankSearch(items,"conteudo ficticio 9999")[0].item.id,"f9999");
+  console.log("Busca local 10 mil: "+Math.round(performance.now()-start)+" ms");
+});

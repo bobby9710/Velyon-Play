@@ -120,7 +120,7 @@ export default function HomeRows({ collections, open, navigate, cards }: {
   navigate: (page: string) => void;
   cards: (items: Item[]) => ReactNode;
 }) {
-  const { recommended, saved, shelves } = collections;
+  const { recommended, saved, shelves,trending,discoveries } = collections;
   return <>
     {recommended.length >= 3 && <Posters title="Recomendados para você" items={recommended} open={open}/>}
     {saved.length > 0 && <BrowseShelf title="Minha lista" onBrowse={() => navigate("Favoritos")}>{cards(saved)}</BrowseShelf>}
@@ -131,5 +131,7 @@ export default function HomeRows({ collections, open, navigate, cards }: {
         <Posters key={id} title={title} items={items} open={open} browse={browse}/>;
       return index === 0 ? row : <DeferredRow key={id} live={live}>{row}</DeferredRow>;
     })}
+    {trending.length>=3&&<DeferredRow live={false}><Posters title="Em alta no seu perfil" items={trending} open={open}/></DeferredRow>}
+    {discoveries.length>=3&&<DeferredRow live={false}><Posters title="Novas descobertas" items={discoveries} open={open}/></DeferredRow>}
   </>;
 }

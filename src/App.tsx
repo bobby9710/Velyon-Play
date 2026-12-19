@@ -9,7 +9,9 @@ import { applyDriveEdits, parseDriveEdits } from "./driveEdits";
 import PlaybackLoader from "./PlaybackLoader";
 import { useProfileSync } from "./profileSync";
 import type { ReactNode } from "react";
-import { uniqueWorks } from "./discovery";
+import { uniqueWorks,relatedWorks,rankKidsDiscovery,genreKey,cleanInterests,discoveryInterestKey } from "./discovery";
+import {rankSearch,type SearchKind} from "./discoverySearch";
+import {useDiscoverySearch} from "./useDiscoverySearch";
 import { buildHome, isShort, isMusic, isDorama } from "./homeShelves";
 import HomeRows, { LoadingPosters } from "./HomeRows";
 
@@ -19,7 +21,7 @@ import { lazy, Suspense, useEffect,useRef,useState,useMemo,useCallback } from "r
 import type { SettingsSection } from "./SettingsScreen";
 import { readSpotlightSettings, saveSpotlightSettings, type SpotlightSettings } from "./spotlightSettings";
 import { recordPlayback, sourceHostname } from "./playbackMetrics";
-import { activeProfile, kidsYoutubeAllowed, profileKey, profiles, switchProfile } from "./profiles";
+import { activeProfile, kidsAge, kidsYoutubeAllowed, profileKey, profiles, switchProfile } from "./profiles";
 import { eligibleForKids, kidsItems, kidsMediaKey, kidsMusicalItems, kidsMusicMix, shuffleMusicQueue, readKidsApprovals, saveKidsApprovals } from "./kidsCatalog";
 import KidsExit from "./KidsExit";
 import { readRevisions, saveRevisions } from "./catalogRevisions";
@@ -41,6 +43,7 @@ import ProfileAvatar from "./ProfileAvatar";
 import { moveDirectionalFocus } from "./directionalFocus";
 import LiveSchedule from "./LiveSchedule";
 import ResumeShelf from "./ResumeShelf";
+const DiscoveryInterests=lazy(()=>import("./DiscoveryInterests"));
 const KidsWelcome=lazy(()=>import("./KidsWelcome"));
 const MusicPage = lazy(() => import("./music/MusicPage"));
 const RadioScreen = lazy(() => import("./RadioScreen"));
@@ -217,8 +220,21 @@ const {items:catalogItems,loading:loadingCatalog,status:catalogStatus,refresh:re
 const drive = useDriveCatalog();
 const [playing,setPlaying]=useState<Item|null>(null);
 const [detail,setDetail]=useState<Item|null>(null);
-const { catalog: sharedCatalog, preview: catalogPreview, loading: loadingShared, failed: sharedFailed, update: updateSharedCatalog } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess, kids,
-  !kids&&!(drive.cloudUnlocked&&!drive.cloudPublicAccess)?(page==="Filmes"||page==="Curtas"?"Filme":page==="Séries"||page==="Animes"?"episodic":undefined):undefined);
+const [query,setQuery]=useState("");
+const [searchKind,setSearchKind]=useState<SearchKind>("Todos");
+const [pendingDetail,setPendingDetail]=useState<Item|null>(null);
+const [discoveryFallback,setDiscoveryFallback]=useState(false);
+const [discoveryNotice,setDiscoveryNotice]=useState("");
+const [interests,setInterests]=useState(()=>cleanInterests(saved(profileKey(discoveryInterestKey))));
+const changeInterests=(next:string[])=>{const clean=cleanInterests(next);setInterests(clean);saveList(profileKey(discoveryInterestKey),clean)};
+
+const fallbackDiscovery=useCallback(()=>setDiscoveryFallback(true),[]);
+const remoteWanted=!kids&&page==="Pesquisar"&&!!query.trim()&&!drive.cloudUnlocked&&!discoveryFallback&&searchKind!=="Canal";
+
+const { catalog: sharedCatalog, preview: catalogPreview, loading: loadingShared, failed: sharedFailed, update: updateSharedCatalog,supportsSearch,deferred:deferredSearch } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess, kids,
+  !kids&&!(drive.cloudUnlocked&&!drive.cloudPublicAccess)?(page==="Filmes"||page==="Curtas"?"Filme":page==="Séries"||page==="Animes"?"episodic":undefined):undefined,remoteWanted&&!pendingDetail&&!detail&&!playing);
+const remoteEnabled=remoteWanted&&supportsSearch;
+const remoteSearch=useDiscoverySearch(remoteEnabled,query,searchKind,fallbackDiscovery);
 const displayCatalog = sharedCatalog ?? (page === "Início" && !kids ? catalogPreview : null);
 const [revisions, setRevisions] = useState(readRevisions);
 const [editorDraft, setEditorDraft] = useState<Item[] | null>(null);
@@ -258,16 +274,25 @@ function canOpen(item: Item) {
   return !kids || items.some(entry => kidsMediaKey(entry) === kidsMediaKey(item));
 }
 const fullIds=useMemo(()=>new Set(iptvLists[1].map(channel=>channel.epgId?.toLowerCase()||channel.id)),[iptvLists]);
-useEffect(()=>{initTV();if(tvPlatform())document.querySelector<HTMLElement>(".nav-item")?.focus()},[]);const[query,setQuery]=useState(""),[favorites,setFavorites]=useState(()=>saved(profileKey("velyon-favorites"))),[history,setHistory]=useState(()=>saved(profileKey("velyon-history"))),[open,setOpen]=useState(false);const {guide,now,status:guideStatus,url:guideUrl,setUrl:setGuideUrl}=useGuide(!kids && (page==="TV ao Vivo"||detail?.kind==="Canal"));const focusOrigin=useRef<HTMLElement|null>(null);
+useEffect(()=>{initTV();if(tvPlatform())document.querySelector<HTMLElement>(".nav-item")?.focus()},[]);const[favorites,setFavorites]=useState(()=>saved(profileKey("velyon-favorites"))),[history,setHistory]=useState(()=>saved(profileKey("velyon-history"))),[open,setOpen]=useState(false);const {guide,now,status:guideStatus,url:guideUrl,setUrl:setGuideUrl}=useGuide(!kids && (page==="TV ao Vivo"||detail?.kind==="Canal"));const focusOrigin=useRef<HTMLElement|null>(null);
 useEffect(() => {
   if (playing || detail) return;
   if (focusOrigin.current?.isConnected) focusOrigin.current.focus();
   focusOrigin.current = null;
 }, [playing, detail]);
+useEffect(()=>{
+  if(!pendingDetail||loadingShared)return;
+  const item=items.find(i=>i.id===pendingDetail.id);
+  setPendingDetail(null);
+  if(!sharedCatalog||!item){setDiscoveryNotice("O título não pôde ser atualizado. Tente novamente.");return;}
+  setDetail(item);
+},[pendingDetail,loadingShared,sharedCatalog,items]);
+useEffect(()=>{setPendingDetail(null);setDiscoveryNotice("");},[page,query,searchKind]);
 function openDetail(item: Item) {
   if (!canOpen(item)) return;
   setApprovalError("");
   if (!detail) focusOrigin.current = document.activeElement as HTMLElement;
+  if(remoteEnabled&&!sharedCatalog){setDiscoveryNotice("");setPendingDetail(item);return;}
   setDetail(item);
 }
 const [radioMounted, setRadioMounted] = useState(false);
@@ -471,13 +496,14 @@ nativeBusy.current=true;setDetail(null);setHistory(h=>[item.id,...h.filter(x=>x!
 function startMusicMix(queue: Item[]) { if (!queue.length) return; const shuffled = queue; const first = shuffled[0]; playbackQueueRef.current = shuffled; setPlaybackQueue(shuffled); void play(first); }
  function toggle(item:Item){setFavorites(f=>f.includes(item.id)?f.filter(x=>x!==item.id):[...f,item.id])}
 const episodeList=playing?.seriesId?episodesFor(items,playing.seriesId):[];const episodeIndex=episodeList.findIndex(i=>i.id===playing?.id);const previousEpisode=episodeIndex>0?episodeList[episodeIndex-1]:undefined;const nextEpisode=episodeIndex>=0?episodeList[episodeIndex+1]:undefined;const queueIndex=playing&&playbackQueue?playbackQueue.findIndex(item=>item.id===playing.id):-1;const queuedPrevious=queueIndex>0?playbackQueue?.[queueIndex-1]:undefined;const queuedNext=queueIndex>=0?playbackQueue?.[queueIndex+1]:undefined;const playbackPrevious=playbackQueue?queuedPrevious:previousEpisode;const playbackNext=playbackQueue?queuedNext:nextEpisode;const filtered=useMemo(()=>items.filter(i=>page==="Início"||page==="Pesquisar"||page==="Favoritos"&&favorites.includes(i.id)||page==="Histórico"&&history.includes(i.id)||page==="TV ao Vivo"&&channelInScope(i,channelScope,fullIds)||page==="Filmes"&&i.kind==="Filme"||page==="Séries"&&i.kind==="Série"||page==="Animes"&&i.kind==="Anime"||page==="Curtas"&&isShort(i)||page==="Doramas"&&isDorama(i)||page==="Música"&&isMusic(i)),[items,page,favorites,history,channelScope,fullIds]);const channelGenres=useMemo(()=>["Todos",...Array.from(new Set(items.filter(i=>channelInScope(i,channelScope,fullIds)).map(i=>i.genre))).sort()],[items,channelScope,fullIds]);const entertainment=["Filmes","Séries","Animes","Doramas","Curtas","Música"].includes(page);const genres=useMemo(()=>["Todos",...Array.from(new Set(filtered.map(i=>i.genre))).sort()],[filtered]);const years=useMemo(()=>Array.from(new Set(filtered.flatMap(i=>i.year?[i.year]:[]))).sort((a,b)=>b-a),[filtered]);const [shortOnly, setShortOnly] = useState(false);
+const discoveryGenres=useMemo(()=>[...new Map(items.filter(i=>i.kind!=="Canal"&&!i.demo&&i.genre!=="Shorts").map(i=>[genreKey(i),i.genre])).entries()].filter(([key])=>key&&key!=="outros").sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")),[items]);
 const homeCollections = useMemo(() => {
   if (kids || page !== "Início") return null;
   const regional = items.filter(item => channelInScope(item, "rs", fullIds));
-  return buildHome(items, regional, history, favorites, displayCatalog);
-}, [items, favorites, history, page, kids, fullIds, displayCatalog]);
+  return buildHome(items, regional, history, favorites, displayCatalog,interests);
+}, [items, favorites, history, page, kids, fullIds, displayCatalog,interests]);
 const historyOrder = useMemo(()=>new Map(history.map((id, index) => [id, index])),[history]);
-const [searchKind, setSearchKind] = useState("Todos");
+
 const [kidsGenre, setKidsGenre] = useState("");
 const kidsGenres = kids ? Array.from(new Set(items.map(item => item.genre))).sort() : [];
 const words = normalize(query).split(/\s+/).filter(Boolean);
@@ -485,10 +511,17 @@ const matchesWords = (value: string) => {
   const haystack = normalize(value);
   return words.every(word => haystack.includes(word));
 };
-const isEpisodeResult = (item: Item) => page === "Pesquisar" && !!item.seriesId &&
+const localSearch=useMemo(()=>remoteEnabled?rankSearch([...baseItems,...driveItems],query,searchKind):[],[remoteEnabled,baseItems,driveItems,query,searchKind]);
+const adultSearch=useMemo(()=>{
+  if(kids||page!=="Pesquisar")return [];
+  const source=remoteEnabled?[...baseItems,...driveItems,...remoteSearch.items]:items;
+  return rankSearch([...new Map(source.map(i=>[i.id,i])).values()],query,searchKind);
+},[kids,page,remoteEnabled,baseItems,driveItems,remoteSearch.items,items,query,searchKind]);
+const searchEpisodes=useMemo(()=>new Set(adultSearch.filter(hit=>hit.episode).map(hit=>hit.item.id)),[adultSearch]);
+const isEpisodeResult = (item: Item) => !kids&&page==="Pesquisar"?searchEpisodes.has(item.id):page === "Pesquisar" && !!item.seriesId &&
   !!words.length && ![catalogTitle(item), ...(item.alternateTitles || [])].some(matchesWords) &&
   words.some(word => normalize(item.title + " " + episodeCode(item)).includes(word));
-const matching=useMemo(()=>filtered.filter(item => page !== "Pesquisar" || searchKind === "Todos" || searchKind === item.kind).filter(item => page !== "Filmes" || !shortOnly || (item.durationMinutes != null && item.durationMinutes > 0 && item.durationMinutes <= 10)).filter(i=>!entertainment||yearFilter==="Todos"||String(i.year)===yearFilter).filter(i=>!entertainment||genreFilter==="Todos"||i.genre===genreFilter).filter(i=>page!=="TV ao Vivo"||channelGenre==="Todos"||i.genre===channelGenre).filter(i=>page!=="Animes"||animeFilter==="Todos"||animeFilter==="Dublados"&&i.audioLanguages?.includes("pt-BR")||animeFilter==="Legendados"&&i.subtitleLanguages?.includes("pt-BR")).filter(i=>!words.length||matchesWords([catalogTitle(i), i.title, ...(i.alternateTitles || []), i.genre, i.description, episodeCode(i)].join(" "))).sort((a,b)=>page==="Histórico"?(historyOrder.get(a.id) ?? Infinity) - (historyOrder.get(b.id) ?? Infinity):sortOrder==="az"?a.title.localeCompare(b.title,"pt-BR"):sortOrder==="za"?b.title.localeCompare(a.title,"pt-BR"):0),[filtered,page,searchKind,shortOnly,entertainment,yearFilter,genreFilter,channelGenre,animeFilter,query,sortOrder,history]);
+const matching=useMemo(()=>!kids&&page==="Pesquisar"?adultSearch.map(hit=>hit.item):filtered.filter(item => page !== "Pesquisar" || searchKind === "Todos" || searchKind === item.kind).filter(item => page !== "Filmes" || !shortOnly || (item.durationMinutes != null && item.durationMinutes > 0 && item.durationMinutes <= 10)).filter(i=>!entertainment||yearFilter==="Todos"||String(i.year)===yearFilter).filter(i=>!entertainment||genreFilter==="Todos"||i.genre===genreFilter).filter(i=>page!=="TV ao Vivo"||channelGenre==="Todos"||i.genre===channelGenre).filter(i=>page!=="Animes"||animeFilter==="Todos"||animeFilter==="Dublados"&&i.audioLanguages?.includes("pt-BR")||animeFilter==="Legendados"&&i.subtitleLanguages?.includes("pt-BR")).filter(i=>!words.length||matchesWords([catalogTitle(i), i.title, ...(i.alternateTitles || []), i.genre, i.description, episodeCode(i)].join(" "))).sort((a,b)=>page==="Histórico"?(historyOrder.get(a.id) ?? Infinity) - (historyOrder.get(b.id) ?? Infinity):sortOrder==="az"?a.title.localeCompare(b.title,"pt-BR"):sortOrder==="za"?b.title.localeCompare(a.title,"pt-BR"):0),[filtered,page,kids,adultSearch,searchKind,shortOnly,entertainment,yearFilter,genreFilter,channelGenre,animeFilter,query,sortOrder,history]);
 // Keep the full filtered order, including channels beyond the first rendered page.
 function channelQueue(current: Item) {
   if (page === "TV ao Vivo" && matching.some(item => item.id === current.id)) return matching;
@@ -508,16 +541,7 @@ const animeChannels = page==="Animes" && animeFilter==="Todos"
   ? items.filter(item => isAnimeBroadcast(item)
     && normalize(item.title).includes(normalize(query)))
   : [];
-const groupTitles=(data:Item[])=>{const seen=new Set<string>();return data.filter(i=>{if(!i.seriesId || isEpisodeResult(i))return true;const key=i.kind+":"+i.seriesId;if(seen.has(key))return false;seen.add(key);return true})};const visibleMatching=useMemo(()=>page==="Doramas"||page==="Música"||page==="Pesquisar"||page==="Séries"||page==="Animes"?groupTitles(matching):matching,[page,matching,query]);const related = useMemo(() => {
-  if (kids || !detail || detail.kind === "Canal") return [];
-  const seen = new Set([detail.seriesId || detail.id]);
-  return items.filter(item => {
-    const key = item.seriesId || item.id;
-    if (seen.has(key) || item.kind !== detail.kind || item.genre !== detail.genre || item.driveId || item.demo) return false;
-    seen.add(key);
-    return true;
-  }).slice(0, 4);
-}, [detail, items, kids]);
+const groupTitles=(data:Item[])=>{const seen=new Set<string>();return data.filter(i=>{if(!i.seriesId || isEpisodeResult(i))return true;const key=i.kind+":"+i.seriesId;if(seen.has(key))return false;seen.add(key);return true})};const visibleMatching=useMemo(()=>page==="Doramas"||page==="Música"||page==="Pesquisar"&&kids||page==="Séries"||page==="Animes"?groupTitles(matching):matching,[page,matching,query,kids]);const related = useMemo(() => kids||!detail?[]:relatedWorks(detail,items),[detail,items,kids]);
 useEffect(() => {
   if (!kids) return;
   if (detail && !canOpen(detail)) setDetail(null);
@@ -559,8 +583,9 @@ const cards=(data:Item[])=><div className="media-grid">{data.map(item=>{
       onClick={()=>openDetail(item)}><Info size={18}/></button>
   </div>;
 })}</div>;
-const kidsFeatured = kids && page === "Início"
-  ? groupTitles(items.filter(item => !kidsGenre || item.genre === kidsGenre)) : [];
+const kidsFeatured = useMemo(()=>kids&&page==="Início"?
+  rankKidsDiscovery(uniqueWorks(items.filter(item=>!kidsGenre||item.genre===kidsGenre)),kidsAge(profile.id)):[],
+  [kids,page,items,kidsGenre,profile.id]);
  const kidsMusical = kids ? kidsMusicalItems(items) : [];
  const kidsMusicMixQueue = useMemo(() => kids ? kidsMusicMix(items) : [], [kids, items]);
  const kidsMixPlaybackQueue = useMemo(() => kids && page === "Musicais" ? shuffleMusicQueue(kidsMusicMixQueue) : [], [kids, page, kidsMusicMixQueue]);
@@ -625,7 +650,8 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
   <ResumeShelf items={resumeItems} progressOf={progressOf} play={play} fallback={iconUrl}
     refresh={() => refreshProgress(n => n + 1)}/>
   {(loadingShared || loadingCatalog) && <LoadingPosters/>}{sharedFailed && <p className="empty" role="status">Não foi possível atualizar o catálogo compartilhado. Reabra o aplicativo para tentar novamente.</p>}
-  {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/>}
+  {homeCollections&&!loadingShared&&<Suspense fallback={null}><DiscoveryInterests interests={interests} genres={discoveryGenres} onChange={changeInterests}/></Suspense>}
+  {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/> }
 </>:page==="Rádio"&&!kids?null:page==="Shorts"?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts menuOpen={open} kidsHeader={kids?<><button data-focusable className="vs-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(!open)}><Menu size={20}/></button>
       <h1>Shorts Kids</h1>
       <button data-focusable className="vs-immersive" aria-label={immersive?"Sair do modo imersivo":"Modo imersivo"} aria-pressed={immersive} onClick={toggleImmersive}>{immersive?<Minimize size={18}/>:<Fullscreen size={18}/>}</button>
@@ -639,9 +665,9 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
 }}><option value="tested">Canais testados</option><option value="rs">Rio Grande do Sul</option><option value="open">Canais Abertos</option><option value="full">Brasil Full</option><option value="all">Todas as fontes</option></select>
 <select data-focusable aria-label="Categoria de canal" value={channelGenre} onChange={e=>setChannelGenre(e.target.value)}>{channelGenres.map(g=><option key={g}>{g}</option>)}</select><span>{matching.length} canais</span></div>}{page==="TV ao Vivo"&&(channelScope==="all"||channelScope==="full")&&<p className="channel-note">A lista externa pode conter sinais fora do ar ou restritos ao player da emissora.</p>}{page==="Animes"&&<div className="anime-filters">{["Todos","Dublados","Legendados"].map(label=><button key={label} data-focusable aria-pressed={animeFilter===label} onClick={()=>setAnimeFilter(label)}>{label}{label==="Todos"?"":" PT-BR"}</button>)}</div>}{animeChannels.length>0&&<section aria-labelledby="anime-live-title" className="anime-live">
   <h2 id="anime-live-title">Animes ao vivo</h2>{cards(animeChannels)}
-</section>}{page==="Pesquisar"&&<div className="channel-filters"><input aria-label="Pesquisar no catálogo" data-focusable autoFocus placeholder={kids ? "Buscar no Kids..." : "Buscar filmes, séries e canais..."} value={query} onChange={e=>setQuery(e.target.value)}/><select data-focusable aria-label="Tipo de conteúdo" value={searchKind} onChange={e=>{setSearchKind(e.target.value);setContentLimit(48)}}>
+</section>}{page==="Pesquisar"&&<div className="channel-filters"><input aria-label="Pesquisar no catálogo" data-focusable autoFocus placeholder={kids ? "Buscar no Kids..." : "Buscar filmes, séries e canais..."} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/><select data-focusable aria-label="Tipo de conteúdo" value={searchKind} onChange={e=>{setSearchKind(e.target.value as SearchKind);setContentLimit(48)}}>
   {Object.entries({Todos:"Todos", Filme:"Filmes", Série:"Séries", Anime:"Animes", ...(!kids && {Canal:"Canais ao vivo"})}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-</select><span role="status">{visibleMatching.length} resultados</span></div>}{kids&&page==="Sair do Kids"?<KidsExit/>:page==="Configurações"&&!kids?<Suspense fallback={<p className="empty" role="status">Carregando configurações…</p>}><SettingsScreen section={settingsSection} onSection={setSettingsSection}
+</select><span role="status">{remoteEnabled&&remoteSearch.total!==null?remoteSearch.total+localSearch.length:visibleMatching.length} resultados</span></div>}{page==="Pesquisar"&&pendingDetail&&<p role="status">Carregando detalhes e episódios…</p>}{page==="Pesquisar"&&discoveryNotice&&<p role="alert">{discoveryNotice}</p>}{page==="Pesquisar"&&remoteEnabled&&remoteSearch.loading&&<p role="status">Pesquisando catálogo…</p>}{kids&&page==="Sair do Kids"?<KidsExit/>:page==="Configurações"&&!kids?<Suspense fallback={<p className="empty" role="status">Carregando configurações…</p>}><SettingsScreen section={settingsSection} onSection={setSettingsSection}
   autoAdvance={autoAdvance} onAutoAdvance={toggleAutoAdvance} spotlight={spotlightSettings} onSpotlight={updateSpotlight}
   onKidsCreated={() => setKidsProfile(profiles().find(profile => profile.kids === true))}
   catalog={<>
@@ -664,7 +690,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
   <SharedCatalogAdmin driveItems={driveItems} refreshDrive={drive.refresh} onUpdate={updateSharedCatalog}/>
     <CatalogEditor draft={editorDraft} setDraft={setEditorDraft} active={revisions.active} previous={revisions.previous}
       previewing={draftPreview !== null} onPreview={setDraftPreview} onApply={applyRevision} onOpenPreview={() => setPage("Filmes")}/>
-</Suspense>:matching.length?<>{loadingShared && <p role="status">Atualizando catálogo…</p>}{cards(page==="TV ao Vivo"?matching.slice(0,channelLimit):visibleMatching.slice(0,contentLimit))}{page==="TV ao Vivo"&&matching.length>channelLimit&&<button data-focusable className="secondary" onClick={()=>setChannelLimit(n=>n+48)}>Carregar mais canais</button>}{page!=="TV ao Vivo"&&visibleMatching.length>contentLimit&&<button data-focusable className="secondary" onClick={()=>setContentLimit(n=>n+48)}>Carregar mais títulos</button>}</>:<p className="empty" role="status">{loadingShared?"Carregando catálogo…":sharedFailed?"Catálogo compartilhado indisponível. Reabra o aplicativo para tentar novamente.":page==="Doramas"?"Nenhum dorama encontrado. Esta coleção reúne séries do gênero Dorama.":page==="Animes"?"Nenhum anime sob demanda disponível para este filtro.":page==="TV ao Vivo"?"Nenhum canal disponível nesta lista.":"Nenhum título disponível nesta seção."}</p>}</section>}
+</Suspense>:matching.length?<>{loadingShared && <p role="status">Atualizando catálogo…</p>}{cards(page==="TV ao Vivo"?matching.slice(0,channelLimit):visibleMatching.slice(0,contentLimit))}{page==="TV ao Vivo"&&matching.length>channelLimit&&<button data-focusable className="secondary" onClick={()=>setChannelLimit(n=>n+48)}>Carregar mais canais</button>}{page!=="TV ao Vivo"&&(visibleMatching.length>contentLimit||page==="Pesquisar"&&remoteEnabled&&remoteSearch.hasMore)&&<button data-focusable className="secondary" disabled={page==="Pesquisar"&&remoteEnabled&&remoteSearch.loading} onClick={()=>{setContentLimit(n=>n+48);if(page==="Pesquisar"&&remoteEnabled&&remoteSearch.hasMore)void remoteSearch.loadMore()}}>Carregar mais títulos</button>}</>:<p className="empty" role="status">{page==="Pesquisar"&&remoteEnabled&&remoteSearch.loading?"Pesquisando catálogo…":loadingShared?"Carregando catálogo…":sharedFailed?"Catálogo compartilhado indisponível. Reabra o aplicativo para tentar novamente.":page==="Doramas"?"Nenhum dorama encontrado. Esta coleção reúne séries do gênero Dorama.":page==="Animes"?"Nenhum anime sob demanda disponível para este filtro.":page==="TV ao Vivo"?"Nenhum canal disponível nesta lista.":"Nenhum título disponível nesta seção."}</p>}</section>}
 {!kids && (page === "Rádio" || radioMounted) &&
   <Suspense fallback={page === "Rádio" ? <p role="status">Carregando rádios…</p> : null}>
     <RadioScreen expanded={page === "Rádio"} onExpand={() => navigate("Rádio")}
