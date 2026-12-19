@@ -14,7 +14,8 @@ import {draftFromSource,importedEntries,type ImportDraft} from "../src/catalogIm
 import {videoSource,parseSharedCatalog,sharedCatalogMaxBytes,sharedCatalogSizeError,type SharedCatalog} from "../src/sharedCatalog.ts";
 import {httpsUrl} from "../src/catalogValidation.ts";
 import {youtubeMetadata} from "./catalog-import.ts";
-import {readStoredCatalog} from "./catalog-shared.ts";
+import {CatalogStore,CatalogError,assertLegacyFits} from "../scripts/catalog-store.ts";
+import {catalogLegacyLimit,catalogProtocolHeader,catalogProtocolVersion} from "../src/catalogProtocol.ts";
 
 let client:MongoClient|undefined;
 let ttl:Promise<string>|undefined;
@@ -90,13 +91,13 @@ export async function enrichDraft(draft:ImportDraft,original=draft.seriesTitle||
   return draft;
 }
 
-export function publishDraft(catalog:SharedCatalog,draft:ImportDraft){
+export function publishDraft(catalog:SharedCatalog,draft:ImportDraft,legacy=true){
   if(!draft.image)throw new Invalid("Não foi possível preparar a capa automática.");
   try{
     const {entries}=importedEntries([draft],catalog.items,"Autorização declarada pelo colaborador",randomUUID);
     if(!entries.length)throw new Invalid("Esta fonte já está publicada.");
     const next=parseSharedCatalog({...catalog,revision:catalog.revision+1,items:[{...entries[0],addedAt:Date.now()},...catalog.items]});
-    if(Buffer.byteLength(JSON.stringify(next))>sharedCatalogMaxBytes)throw new Invalid(sharedCatalogSizeError);
+    if(legacy&&Buffer.byteLength(JSON.stringify(next))>sharedCatalogMaxBytes)throw new Invalid(sharedCatalogSizeError);
     return next;
   }catch(e){throw new Invalid((e as Error).message)}
 }
@@ -222,8 +223,8 @@ export default async function handler(req:any,res:any){
         return res.json({draft:artwork.draft,placeholder:!artwork.coverFrame&&coverId(artwork.draft.image)===_id});
       }
     }
-    const catalogs=db.collection<SharedCatalog & {_id:string}>("shared_catalogs");
-    const result=await client.withSession(session=>session.withTransaction(async()=>{
+    const store=new CatalogStore(client,db,"catalog-"+environment);
+    const result=await store.transaction(async session=>{
       const filter={_id,environment,status:"Pendente" as const,created:b.created};
       if(!Number.isSafeInteger(b.created))throw new Invalid("Envio inválido.");
       const row=await rows.findOne(filter,{session});
@@ -235,16 +236,18 @@ export default async function handler(req:any,res:any){
       }
       const draft=artwork!.draft;
       if(draft.url!==row.draft.url)throw new Invalid("A fonte não pode ser trocada.");
-      const id="catalog-"+environment;
-      const stored=await catalogs.findOne({_id:id},{session});
-      const next=publishDraft(stored?readStoredCatalog(stored):{version:1,revision:0,items:[]},draft);
-      await catalogs.updateOne({_id:id},{$set:next},{session,upsert:true});
+      const current=await store.read(session);
+      const modern=!!current.state&&req.headers[catalogProtocolHeader.toLowerCase()]===catalogProtocolVersion;
+      const next=publishDraft(current.catalog,draft,!current.state);
+      if(!modern)assertLegacyFits(next,catalogLegacyLimit);
+      await store.save(session,current,next);
       await rows.updateOne(filter,{$set:{draft,status:"Aprovado",reviewed,...(artwork?.coverFrame?{coverFrame:artwork.coverFrame}:{})}},{session});
       if(row.managed)await shareApproved(db,row.managed);
-      return {catalog:next};
-    }));
+      return modern?{catalogRevision:next.revision}:{catalog:next};
+    });
     return res.json(result);
   }catch(e:any){
+    if(e instanceof CatalogError)return res.status(e.status).json({error:e.message});
     if(e instanceof Invalid||e instanceof DriveError)return res.status(400).json({error:e.message});
     if(e.code===11000)return res.status(409).json({error:"Já existe um envio para este link."});
     return res.status(503).json({error:"Falha ao acessar a comunidade. Tente novamente."});

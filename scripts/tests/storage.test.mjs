@@ -53,6 +53,12 @@ test("OAuth, autorização por conta, confirmação, envio privado e aprovação
     return {
       createIndex:async()=>"ttl",
       insertOne:d=>docs.push(d),
+      replaceOne:(f,d,options={})=>{
+        const i=docs.findIndex(match(f));
+        if(i>=0){docs[i]=d;return {matchedCount:1}}
+        if(options.upsert){docs.push(d);return {upsertedCount:1}}
+        return {matchedCount:0};
+      },
       find:f=>({toArray:async()=>docs.filter(match(f))}),
       findOne:f=>docs.find(match(f)),
       findOneAndDelete:f=>{const i=docs.findIndex(match(f));return i<0?null:docs.splice(i,1)[0]},

@@ -11,6 +11,9 @@
     },
     "api/catalog-tmdb.ts": {
       "maxDuration": 30
+    },
+    "api/catalog-shared.ts": {
+      "maxDuration": 30
     }
   },
   "headers": [

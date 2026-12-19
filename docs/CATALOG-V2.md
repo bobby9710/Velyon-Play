@@ -1,0 +1,140 @@
+# Catálogo individual — proposta sobre 0.2.25
+
+Status: **rascunho para aprovação**. Base: 0.2.25, commit
+`77faebb3e574e35148555f91fcdf308e19633dc7` ([PR #12](https://github.com/bobby9710/Velyon-Play/pull/12)).
+Não alterar versão, integrar main, migrar dados reais ou publicar produção sem aprovação explícita.
+
+## Problema e contrato
+
+A PR #12 elevou o limite operacional de 1 para 3 MiB, sem alterar o fato de
+`shared_catalogs` guardar toda a lista em um documento por ambiente. O documento
+BSON do MongoDB tem teto de 16 MiB; o transporte e a ponte nativa possuem tetos
+menores. Elevar repetidamente o limite não resolve a arquitetura.
+
+Novo armazenamento (por ambiente `catalog-development|preview|production`):
+
+- `shared_catalog_v2_state`: revisão global, destaques, ordem/visibilidade das
+  prateleiras e presença de edições do acervo; **não contém a lista**.
+- `shared_catalog_v2_entries`: um documento por vídeo (filme, série, anime, curta,
+  etc.) ou edição de metadados de Drive; guarda a identidade estável, posição e
+  chaves de fonte e episódio. Nenhuma alteração no formato dos vídeos retornados.
+- `shared_catalogs`: snapshot legado congelado durante v2, marcado `migrated:true`.
+  A existência do estado v2, e não uma variável de ambiente, define a origem de
+  verdade. Se o estado sumir mas o marcador permanecer, falha fechada: não
+  retornamos silenciosamente um snapshot antigo.
+
+Índices: identidade única (scope/grupo/chave), posição única (scope/grupo/posição)
+para paginação keyset, episódio único (scope/kind/seriesId/temporada/episódio
+serializados), fonte, tipo/Kids, série/temporada/episódio. Fonte não única protege
+a migração de duplicatas manuais históricas; novos conflitos de fonte são
+rejeitados. As regras existentes de importação e reclassificação permanecem.
+As posições dos registros existentes são mantidas em edição, append, prepend e
+remoção; reordenação arbitrária pode exigir rebalanceamento.
+
+## Compatibilidade e API
+
+O endpoint permanece `/api/catalog-shared` GET/POST/OPTIONS. O Admin continua
+autenticado pela mesma chave; nenhuma regra de aprovação Kids, moderação Shorts
+ou acesso ao Drive muda. O `Accept: application/json; velyon-catalog=2` é
+encaminhado pela ponte **já existente** no Android (ao contrário de cabeçalhos
+personalizados). Não há alterações nativas previstas.
+
+- Sem v2 ativo, a API entrega o catálogo v1 e aceita POST v1. O cliente novo
+  automaticamente usa esse contrato, inclusive contra servidor antigo.
+- Com v2 ativo, um cliente atualizado recebe
+  `{format:2,version:1,revision,settings,items,driveEdits?,nextCursor}`.
+  Continua com `?cursor=<token>` e o mesmo Accept. Até 200 registros por página;
+  alvo 768 KiB, teto real de 3 MiB (entrada individual limitada a 2 MiB).
+  O cursor inclui ambiente, revisão e visibilidade do Drive. Revisão ou
+  autorização diferente retorna 409. O cliente reinicia uma vez, sem misturar
+  páginas. O Drive particular nunca é enviado ao público.
+- POST moderno: `{format:2,revision,items:{upsert,remove,order?},driveEdits:{upsert,remove,order?},hasDriveEdits,settings}`.
+  Resposta compacta `{format:2,revision}`. Revisão obsoleta: 409. Lote acima
+  de 3 MiB: 413, sem publicar parcialmente. A aplicação divide importações Kids
+  nos lotes existentes 5/10/20; outros lotes grandes devem ser divididos.
+- O POST v1 continua convertível em operações individuais enquanto os catálogos
+  atual e resultante couberem em 3 MiB. Campos opcionais não enviados por um
+  cliente antigo mantêm os valores existentes. GET v1 mantém o formato
+  `{version:1,revision,items,...}`. Acima de 3 MiB, retorna 413 com pedido de
+  atualização; **não há como manter entrega integral ilimitada para um binário
+  antigo sem atualizar seu protocolo**. O cliente legado pode exibir o catálogo
+  local estático em vez do erro, conforme seu tratamento preexistente.
+- Comunidade: publicação e mudança de status persistidas na mesma transação.
+  A aprovação moderna retorna revisão, e o Admin recarrega o catálogo paginado.
+  A aprovação legada retorna `catalog` como antes, se couber; rejeita excesso
+  antes de aprovar. O fluxo de arquivos/capas e autorização de compartilhamento
+  existente não é alterado (a operação externa de compartilhamento não é
+  transacional com MongoDB).
+- O cliente continua montando o catálogo completo em memória **apenas depois**
+  de todas as páginas para preservar pesquisa, filtros, agrupamento, recomendações,
+  favoritos, prateleiras e Kids. Já há paginação visual no Admin e no Admin Kids.
+  Esta proposta escala armazenamento e transporte, não é ainda navegação
+  lazy-loaded por consulta nem sincronização incremental entre revisões.
+  O servidor lê a revisão completa para validar invariantes e deduplicação antes
+  de um write, embora escreva só os registros alterados. Limite de validação
+  atual: 10.000 itens e até 10.000 edições de Drive; novos limites exigem testes.
+
+## Migração reversível e proteção operacional
+
+**Nenhuma migração automática no carregamento, deploy ou API.** Script
+`scripts/migrate-catalog-v2.mjs` só conecta a URI explícita
+`VELYON_CATALOG_MIGRATION_URI` (não reutiliza variável de produção). Não coloque
+credenciais no shell history, argumentos, logs ou repositório. Requer replica set
+e permissão de criação de índices no momento autorizado.
+
+Sequência recomendada após aprovação, primeiro em réplica de homologação com
+dados fictícios:
+
+1. Atualizar **servidor e clientes** com o código compatível, mantendo o estado
+   legado; verificar navegação e fluxo editorial sem migrar. Não permitir que
+   instâncias antigas ou URLs de deploy antigas escrevam no banco após cutover.
+   A aplicação 0.2.25 anterior ao patch **não conhece o marcador**.
+2. Pausar gravações administrativas e aprovações Comunidade durante o cutover,
+   conferir o escopo alvo, permissões e snapshot/backup seguro da base.
+3. Rodar somente dry-run:
+   `node scripts/migrate-catalog-v2.mjs --scope catalog-preview --mode dry-run`.
+   Valida e informa contagens, revisão e bytes; não cria índices nem grava.
+4. Exportar (arquivo privado, criado com 0600, sem sobrescrever):
+   `node scripts/migrate-catalog-v2.mjs --scope catalog-preview --mode export --out backup-preview.json`.
+5. Aplicar **somente após autorização**:
+   `node scripts/migrate-catalog-v2.mjs --scope catalog-preview --mode apply --confirm catalog-preview`.
+   Cria índices idempotentes; transação insere documentos, marca o legado, grava
+   o estado e valida equivalência semântica antes do commit. Se falhar, o catálogo
+   não muda (índices já criados podem permanecer). Reexecução não duplica dados.
+6. Conferir contagem por grupo, revisão, conteúdo/ordem, Kids, Drive privado,
+   prateleiras, fontes, duplicatas, edição individual, importação e Comunidade.
+   Liberar escrita apenas com paridade confirmada. Testar Android e TV físicos
+   antes de ultrapassar o teto legado.
+7. Reversão prévia: `--mode rollback-dry-run`. Para reverter, pausar gravações,
+   exportar revisão atual e executar `--mode rollback --confirm catalog-preview`.
+   Em uma transação, reconstrói a **última edição completa**, aumenta revisão
+   (invalida clientes/cursors antigos), substitui o documento legado e remove
+   estado/entradas v2 daquele ambiente. Preserva mudanças após a migração.
+   Idempotente. Não faz rollback se o legado estiver inconsistente.
+8. Se a revisão atual ultrapassar 3 MiB, **rollback para 0.2.25 é impossível
+   sem perder capacidade**. O comando bloqueia sem alterar dados. Exportar
+   revisão integral, manter API v2 e avaliar correção para frente. Não restaurar
+   o snapshot anterior descartando mudanças. Se já estiver usando v2 é preciso
+   reverter os dados antes de voltar a um deploy antigo.
+
+Para produção, trocar o escopo explicitamente apenas quando Robert autorizar,
+repetindo toda a sequência. Não utilizar a URI da base real para os testes.
+
+## Validação reproduzível
+
+`node --test scripts/tests/catalog-v2.test.mjs scripts/tests/catalog-client.test.mjs scripts/tests/catalog-shared.test.mjs scripts/tests/catalog-import.test.mjs scripts/tests/community.test.mjs scripts/tests/discovery.test.mjs scripts/tests/metadata.test.mjs`.
+
+O teste v2 executa o mesmo contrato contra:
+- funções puras e simulador transacional determinístico (não comprova a engine);
+- MongoDB 7.0 replica set real em CI, com `VELYON_TEST_MONGO_URI` apontando
+  **exclusivamente** para loopback e banco descartável de nome aleatório.
+  O CI não recebe segredos nem usa dados do Velyon.
+
+Inclui migração seca e idempotente, cópia congelada, reversão com edições
+posteriores, conflito concorrente, limites, paginador, privacidade, filtros e
+metadados, duplicatas de fonte/episódio, publicação Comunidade e abortamento
+transacional. Gera 10.000 itens fictícios (fontes example.invalid), maior que
+16 MiB, cresce por lotes e recarrega todas as páginas sem perder conteúdo.
+O teste unitário mede bytes, não promete latência de produção. Testes de
+dispositivo, rede lenta, memória de TV/Fire Stick e CI real são portões antes de
+produção e ampliação real. Não alterar a versão pública nessa proposta.

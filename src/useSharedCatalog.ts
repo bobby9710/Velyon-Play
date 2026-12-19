@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { parseSharedCatalog, sharedCatalogUrl, type SharedCatalog } from "./sharedCatalog";
-import { apiFetch } from "./apiBase";
+import type { SharedCatalog } from "./sharedCatalog";
+import { loadSharedCatalog } from "./catalogClient";
 
 export function useSharedCatalog(privateDriveUnlocked: boolean) {
   const [loading, setLoading] = useState(true);
@@ -13,8 +13,8 @@ export function useSharedCatalog(privateDriveUnlocked: boolean) {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await apiFetch(sharedCatalogUrl, { signal: controller.signal });
-        if (response.ok) update(parseSharedCatalog(await response.json()));
+        const {catalog}=await loadSharedCatalog({signal:controller.signal});
+        if(!controller.signal.aborted)update(catalog);
       } catch {}
     }
     const timeout = window.setTimeout(() => setLoading(false), 9000);
