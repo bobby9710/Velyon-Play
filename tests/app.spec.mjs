@@ -317,7 +317,8 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
   const schedule = card(page, "Rede Brasil").locator(".live-schedule");
   await expect(schedule).toContainText("Programa confirmado");
   await expect(schedule).toContainText("Próximo confirmado");
-  await expect(schedule.getByRole("progressbar")).toBeVisible();
+  // Keep the programme names and times; the TV-card progress bar was removed.
+  await expect(schedule.getByRole("progressbar")).toHaveCount(0);
 });
 
 test("reproduz canais de anime no player interno mesmo com MPV disponível", async ({ page }) => {
@@ -688,7 +689,8 @@ test("Kids restringe catálogo, busca e episódios aos vídeos aprovados e exige
   await player(page).getByRole("button", { name: "Voltar" }).click();
   await nav(page, "Pesquisar").click();
   await page.getByLabel("Pesquisar no catálogo").fill("episodio fora do kids");
-  await expect(page.getByRole("status")).toHaveText("0 resultados");
+  await expect(page.getByRole("status").filter({hasText:/^0 resultados$/})).toBeVisible();
+  await expect(card(page, "Episódio fora do Kids")).toHaveCount(0);
 
   await page.reload();
   await expect(kids).toBeVisible();
@@ -957,8 +959,10 @@ test("carrossel usa arte própria em Full HD e a prateleira usa pôster vertical
   await expect(image).toHaveAttribute("src", /media-amazon\.com/);
   await expect(image).toBeVisible();
   expect(await image.evaluate(element => [element.naturalWidth, element.naturalHeight])).toEqual([1920, 1080]);
-  const poster = page.locator(".home-poster").filter({hasText:"Três Espiãs Demais: O Filme"}).first().locator("img");
-  await poster.scrollIntoViewIfNeeded();
+  const posterShell = page.locator(".home-poster").filter({hasText:"Três Espiãs Demais: O Filme"}).first();
+  await posterShell.scrollIntoViewIfNeeded();
+  const poster = posterShell.locator("img");
+  await expect(poster).toBeVisible();
   await expect(poster).toHaveAttribute("src", /media-amazon\.com\/images\/M\//);
   await expect.poll(() => poster.evaluate(el => el.naturalHeight)).toBe(720);
   await expect(poster).toHaveCSS("object-fit", "contain");
@@ -1345,4 +1349,49 @@ test("legendas nativas começam desativadas e podem ser ativadas no player", asy
   await expect.poll(()=>media(page).evaluate(v=>v.textTracks[0].mode)).toBe("disabled");
   await select.selectOption("0");
   await expect.poll(()=>media(page).evaluate(v=>v.textTracks[0].mode)).toBe("showing");
+});
+
+test("Experience esconde uma série completa sem apagar posições e retoma o episódio correto após recarregar", async ({page}) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("experience-fixture")) return;
+    localStorage.setItem("experience-fixture", "1");
+    localStorage.setItem("velyon-history", JSON.stringify(["serie-teste-2","serie-teste-1"]));
+    localStorage.setItem("velyon-progress-serie-teste-1", "2");
+    localStorage.setItem("velyon-progress-serie-teste-2", "4");
+  });
+  await page.goto("/");
+  const entry=page.locator(".resume-entry");
+  await expect(entry).toContainText("Segundo episódio");
+  await entry.hover();
+  await entry.getByTitle("Remover da lista").click();
+  await expect(entry).toHaveCount(0);
+  expect(await page.evaluate(()=>[localStorage.getItem("velyon-progress-serie-teste-1"),localStorage.getItem("velyon-progress-serie-teste-2")])).toEqual(["2","4"]);
+  await page.reload();
+  await expect(entry).toHaveCount(0);
+  await nav(page,"Séries").click();
+  await card(page,"Série de Teste").click();
+  await dialog(page).getByRole("button",{name:"Continuar série · T1 E2",exact:true}).click();
+  await expect(player(page).locator("header")).toContainText("Segundo episódio");
+  await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(4);
+  await page.keyboard.press("Escape");
+  await nav(page,"Início").click();
+  await expect(entry).toContainText("Segundo episódio");
+});
+
+test("Experience mantém velocidade escolhida ao reabrir o player", async ({page}) => {
+  await page.goto("/");
+  await openFilmCatalog(page);
+  await card(page,"Aventura de Teste").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await expect.poll(()=>media(page).evaluate(v=>v.readyState)).toBeGreaterThan(1);
+  await page.getByLabel("Velocidade").selectOption("1.5");
+  await expect(media(page)).toHaveJSProperty("playbackRate",1.5);
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await openFilmCatalog(page);
+  await card(page,"Aventura de Teste").click();
+  await dialog(page).getByRole("button",{name:/^(Assistir|Continuar)$/}).click();
+  await expect.poll(()=>media(page).evaluate(v=>v.readyState)).toBeGreaterThan(1);
+  await expect(page.getByLabel("Velocidade")).toHaveValue("1.5");
+  await expect(media(page)).toHaveJSProperty("playbackRate",1.5);
 });

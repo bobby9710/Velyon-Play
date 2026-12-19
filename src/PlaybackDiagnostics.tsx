@@ -2,6 +2,7 @@ import { apiFetch } from "./apiBase";
 import { centralMonitorEnabled } from "./centralPlaybackMetrics";
 import type { SourceSummary } from "./sourceTelemetry";
 import { useState } from "react";
+import { readCatalogHealth } from "./catalogHealth";
 import { readPlaybackMetrics, type PlaybackEvent } from "./playbackMetrics";
 
 export default function PlaybackDiagnostics({ adminKey, active }: { active?: boolean; adminKey?: string }) {
@@ -18,6 +19,7 @@ export default function PlaybackDiagnostics({ adminKey, active }: { active?: boo
     } catch (error) { setCentralStatus((error as Error).message); }
   }
   const [events, setEvents] = useState(readPlaybackMetrics);
+  const [catalog, setCatalog] = useState(readCatalogHealth);
   const grouped = new Map<string, PlaybackEvent[]>();
   for (const event of events) {
     const source = event.source || "Sem fonte identificada";
@@ -36,7 +38,7 @@ export default function PlaybackDiagnostics({ adminKey, active }: { active?: boo
     };
   }).sort((a,b) => b.failures - a.failures || b.stalls - a.stalls || a.name.localeCompare(b.name));
 
-  return <details open={active} className="catalog-editor" onToggle={e => { if (e.currentTarget.open) { setEvents(readPlaybackMetrics()); if (adminKey && centralMonitorEnabled) void loadCentral(); } }}>
+  return <details open={active} className="catalog-editor" onToggle={e => { if (e.currentTarget.open) { setEvents(readPlaybackMetrics()); setCatalog(readCatalogHealth()); if (adminKey && centralMonitorEnabled) void loadCentral(); } }}>
     <summary data-focusable>Monitoramento de fontes</summary>
     {adminKey && centralMonitorEnabled && <section>
       <h3>Visão central dos últimos 7 dias</h3>
@@ -55,6 +57,12 @@ export default function PlaybackDiagnostics({ adminKey, active }: { active?: boo
         </table>
       </div>}
     </section>}
+    <section aria-label="Saúde do catálogo">
+      <h3>Catálogo nesta sessão</h3>
+      <p>{catalog.successes} {catalog.successes===1?"carregamento concluído":"carregamentos concluídos"} · {catalog.failures} {catalog.failures===1?"falha":"falhas"} · {catalog.successes ? Math.round(catalog.totalMs/catalog.successes) + " ms em média" : "Sem medições"}</p>
+      <p>Última tentativa: {catalog.last === null ? "Sem tentativas" : (catalog.last === "success" ? "Concluída" : "Falhou") + " · " + catalog.lastMs + " ms"}</p>
+      <button data-focusable type="button" onClick={() => {setCatalog(readCatalogHealth());setEvents(readPlaybackMetrics());}}>Atualizar diagnóstico local</button>
+    </section>
     <p>Últimos {events.length} eventos de reprodução neste dispositivo.</p>
     {sources.length ? <div style={{overflowX:"auto"}}>
       <table className="source-monitor">

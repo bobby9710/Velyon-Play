@@ -196,3 +196,48 @@ button.adm-stat:hover { border-color: var(--brand); }
 @media(max-width:640px){.adm-kids-intro{align-items:flex-start;flex-direction:column}.adm-kids-row{grid-template-columns:22px 50px minmax(0,1fr);gap:8px}.adm-kids-row img{width:50px;height:40px}.adm-kids-row span{grid-column:2}.adm-kids-row button{grid-column:3;justify-self:end}.adm-kids-tabs{overflow:auto;flex-wrap:nowrap}.adm-kids-tabs button{white-space:nowrap}}
 
 .catalog-import-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+
+/* Admin Pro — keeps the existing dark, focusable admin controls. */
+.adm-pro { display:grid; gap:18px; min-width:0; }
+.adm-pro-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.adm-pro-head .adm-btn, .adm-pro-breakdown h3 { display:flex; align-items:center; gap:8px; }
+.adm-pro-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.adm-pro-metrics article,.adm-pro-breakdown article,.adm-pro-batch { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; min-width:0; }
+.adm-pro-metrics article { display:flex; flex-direction:column; gap:6px; }
+.adm-pro-metrics svg { color:var(--brand-2); }
+.adm-pro-metrics strong { font-size:clamp(1.5rem,3vw,2rem); font-variant-numeric:tabular-nums; }
+.adm-pro-metrics span { font-size:.82rem; color:var(--muted); }
+.adm-pro-breakdown { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.adm-pro-breakdown article { display:grid; align-content:start; gap:12px; }
+.adm-pro-bar { display:grid; grid-template-columns:minmax(84px,1fr) minmax(48px,1fr) auto; align-items:center; gap:8px; font-size:.85rem; }
+.adm-pro-bar meter { width:100%; height:12px; accent-color:var(--brand); }
+.adm-pro-bar meter::-webkit-meter-optimum-value { background:var(--brand); }
+.adm-pro-bar strong { text-align:right; font-variant-numeric:tabular-nums; }
+.adm-pro-issues { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; }
+.adm-pro-issues button { display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; font-size:.8rem; }
+.adm-pro-issues button strong { color:var(--warn); flex-shrink:0; }
+.adm-pro button[aria-pressed=true] { border-color:var(--brand-2); background:var(--panel-2); color:var(--text); box-shadow:inset 0 -2px var(--brand-2); }
+.adm-pro-search { display:flex; align-items:center; gap:10px; color:var(--muted); min-width:0; }
+.adm-pro-search input { flex:1; min-width:0; }
+.adm-pro-series { display:block; color:var(--muted); margin-top:4px; }
+.adm-pro .adm-chip { display:inline-block; margin:2px; white-space:normal; }
+.adm-pro-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:12px 0; }
+.adm-pro-fields label { display:grid; gap:5px; min-width:0; }
+.adm-pro-review { border:1px solid var(--warn); padding:14px; border-radius:12px; margin-top:12px; display:grid; gap:10px; }
+.adm-pro-review ul { padding-left:20px; margin-block:4px; overflow-wrap:anywhere; max-height:280px; overflow:auto; }
+@media(max-width:690px) {
+ .adm-pro-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .adm-pro-breakdown,.adm-pro-fields { grid-template-columns:1fr; }
+ .adm-pro-issues { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .adm-pro-metrics article,.adm-pro-breakdown article,.adm-pro-batch { padding:12px; }
+ .adm-pro .adm-table {min-width:420px;}
+}
+.adm .shelf-setting[draggable=true] { cursor:grab; }
+.adm .shelf-setting[draggable=true]:active { cursor:grabbing; }
+.adm-shelf-preview { display:grid; gap:14px; border:1px solid var(--line); border-radius:12px; padding:14px; background:var(--panel); }
+.adm-shelf-preview h4 { margin:0 0 8px; }
+.adm-shelf-preview article>div { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.adm-shelf-preview figure { margin:0; min-width:0; }
+.adm-shelf-preview img { aspect-ratio:2/3; width:100%; max-width:140px; object-fit:cover; border-radius:8px; background:var(--panel-2); }
+.adm-shelf-preview figcaption { font-size:.78rem; overflow-wrap:anywhere; }
+@media(max-width:450px) { .adm-shelf-preview article>div {grid-template-columns:repeat(2,minmax(0,1fr));} }

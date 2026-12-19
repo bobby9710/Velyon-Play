@@ -7,6 +7,7 @@ import { accountPreview } from "./account";
 import { consumeProfileSwitch } from "./profiles";
 import AccountGate from "./AccountGate";
 import Velyon from "./Velyon";
+import RecoveryBoundary from "./RecoveryBoundary";
 import "./styles.css";
 import "./motion.css";
 
@@ -27,7 +28,7 @@ function Opening() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode><Opening/>{accountPreview ? <AccountGate/> : <Velyon/>}</StrictMode>,
+  <StrictMode><RecoveryBoundary><Opening/>{accountPreview ? <AccountGate/> : <Velyon/>}</RecoveryBoundary></StrictMode>,
 );
 
 if (!Capacitor.isNativePlatform() && import.meta.env.PROD && /^https?:$/.test(location.protocol) &&

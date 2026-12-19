@@ -4,7 +4,9 @@ import type { Item } from "./catalog";
 import { catalogTitle } from "./vodCatalog";
 import type { buildHome } from "./homeShelves";
 import {useNativeThumbnail} from "./useNativeThumbnail";
-import { posterSources, catalogArtworkSources } from "./posterArtwork";
+import {useArtworkVisibility} from "./useArtworkVisibility";
+import {constrainedDevice} from "./performanceMode";
+import { adaptiveArtwork,posterSources, catalogArtworkSources } from "./posterArtwork";
 import BrowseShelf from "./BrowseShelf";
 
 const fallback = import.meta.env.BASE_URL + "favicon.svg";
@@ -33,7 +35,7 @@ function DeferredRow({ children, live }: { children: ReactNode; live: boolean })
 }
 
 function PosterArt({item}: {item: Item}) {
-  const sources = [...new Set([...posterSources(item.seriesId || item.youtubeId || "", item.image, fallback).filter(src=>src!==fallback), ...catalogArtworkSources(item,fallback)])];
+  const sources = adaptiveArtwork([...new Set([...posterSources(item.seriesId || item.youtubeId || "", item.image, fallback).filter(src=>src!==fallback), ...catalogArtworkSources(item,fallback)])],constrainedDevice());
   const [index, setIndex] = useState(0);
   const [ratio, setRatio] = useState(0);
   const candidate = sources[index] || fallback;
@@ -46,12 +48,17 @@ function PosterArt({item}: {item: Item}) {
   return <span className={ratio >= 1 ? "poster-art wide" : "poster-art"}>
     {ratio > 0 && Math.abs(ratio - 2/3) > .015 && src && src !== fallback &&
       <span className="poster-fill" style={{backgroundImage: "url(" + JSON.stringify(src) + ")"}}/>}
-    <img key={src} loading="lazy" decoding="async" alt="" src={src} onError={next}
+    <img loading="lazy" decoding="async" alt="" src={src} onError={next}
       onLoad={({currentTarget: image}) => {
         if (image.naturalWidth === 120 && image.naturalHeight === 90 && /ytimg\.com|img\.youtube\.com/.test(candidate)) next();
         else setRatio(image.naturalWidth / image.naturalHeight);
       }}/>
   </span>;
+}
+
+function WindowedPosterArt({item}:{item:Item}){
+  const {ref,visible}=useArtworkVisibility<HTMLSpanElement>();
+  return <span ref={ref} className="poster-art">{visible&&<PosterArt item={item}/>}</span>;
 }
 
 function Posters({title, items, open, browse}: {
@@ -91,7 +98,7 @@ function Posters({title, items, open, browse}: {
         onClick={() => step(-1)}><ChevronLeft size={30}/></button>
       <div className="poster-track" ref={rail}>
         {items.map(item => <button data-focusable className="home-poster" key={item.id} title={catalogTitle(item)} onClick={() => open(item)}>
-          <PosterArt key={item.image+":"+item.youtubeId} item={item}/>
+          <WindowedPosterArt key={item.image+":"+item.youtubeId} item={item}/>
           <span className="media-title">{catalogTitle(item)}</span>
         </button>)}
       </div>
@@ -113,7 +120,7 @@ export default function HomeRows({ collections, open, navigate, cards }: {
   navigate: (page: string) => void;
   cards: (items: Item[]) => ReactNode;
 }) {
-  const { recommended, saved, shelves } = collections;
+  const { recommended, saved, shelves,trending,discoveries } = collections;
   return <>
     {recommended.length >= 3 && <Posters title="Recomendados para você" items={recommended} open={open}/>}
     {saved.length > 0 && <BrowseShelf title="Minha lista" onBrowse={() => navigate("Favoritos")}>{cards(saved)}</BrowseShelf>}
@@ -124,5 +131,7 @@ export default function HomeRows({ collections, open, navigate, cards }: {
         <Posters key={id} title={title} items={items} open={open} browse={browse}/>;
       return index === 0 ? row : <DeferredRow key={id} live={live}>{row}</DeferredRow>;
     })}
+    {trending.length>=3&&<DeferredRow live={false}><Posters title="Em alta no seu perfil" items={trending} open={open}/></DeferredRow>}
+    {discoveries.length>=3&&<DeferredRow live={false}><Posters title="Novas descobertas" items={discoveries} open={open}/></DeferredRow>}
   </>;
 }

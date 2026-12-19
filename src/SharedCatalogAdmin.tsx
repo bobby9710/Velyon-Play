@@ -1,3 +1,5 @@
+import AdminPro from "./admin/AdminPro";
+import {buildBatch,type BatchPatch} from "./admin/adminCatalog";
 import KidsContentAdmin from "./admin/KidsContentAdmin";
 import KidsShortsAdmin from "./admin/KidsShortsAdmin";
 import MetadataPanel from "./MetadataPanel";
@@ -16,7 +18,7 @@ import { cleanSynopsis } from "./catalogSynopsis";
 import type { FormEvent } from "react";
 import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation";
-import { orderedShelves } from "./homeShelves";
+import { buildHome, orderedShelves } from "./homeShelves";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { parseSharedCatalog, seriesName, videoSource } from "./sharedCatalog";
 import type { SharedCatalog } from "./sharedCatalog";
@@ -61,6 +63,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
   const [tmdbStatus, setTmdbStatus] = useState("");
   const [artChoices,setArtChoices]=useState<{url:string;label:string;provider:MetadataProvider}[]>([]);
   const lookup = useRef<AbortController | null>(null);
+  const [showShelfPreview,setShowShelfPreview]=useState(false);
   const [shelfDraft, setShelfDraft] = useState<{hidden: string[]; order: string[]} | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, report] = useState("");
@@ -104,6 +107,15 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     next.splice(index + delta, 0, ...next.splice(index, 1));
     setShelfDraft({hidden, order: next});
   }
+  function moveShelfTo(source:string,target:string){
+    const from=order.indexOf(source),to=order.indexOf(target);
+    if(from===-1||to===-1||from===to||busy)return;
+    const next=[...order];next.splice(to,0,...next.splice(from,1));
+    setShelfDraft({hidden,order:next});
+  }
+  const shelfPreview=useMemo(()=>showShelfPreview&&tab==="Prateleiras"&&catalog?
+    buildHome(catalog.items.filter(i=>i.genre!=="Shorts"),[],[],[],{...catalog,hiddenShelves:hidden,shelfOrder:order}).shelves:[],
+    [showShelfPreview,tab,catalog,shelfDraft]);
   async function saveShelves() {
     try {
       if (await publish(catalog?.items ?? [], catalog?.featuredIds, hidden, catalog?.driveEdits, order)) {
@@ -331,6 +343,13 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     setDraft(previous => ({ ...previous, [name]: value }));
   }
 
+  async function publishBatch(revision:number,ids:string[],patch:BatchPatch){
+    if(busy||!catalog||catalog.revision!==revision)throw Error("A revisão mudou. Atualize a lista e revise o lote.");
+    const {next,changes}=buildBatch(catalog.items,ids,patch);
+    if(!changes.length)return false;
+    return publish(next);
+  }
+
   async function changeKidsApproval(ids:string[],approved:boolean){
     if(!catalog)return false;
     const selected=new Set(ids);
@@ -371,10 +390,11 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           <div key={label} className="adm-stat"><strong>{value}</strong><span>{label}</span></div>)}
       </section>
       <div className="adm-tabs" role="tablist" aria-label="Painel">
-        {["Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento","Metadados","Kids"].map(name =>
+        {["Visão geral","Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento","Metadados","Kids"].map(name =>
           <button key={name} role="tab" data-focusable aria-selected={tab === name}
             onClick={() => setTab(name)}>{name}</button>)}
       </div>
+      {tab==="Visão geral"&&<AdminPro catalog={catalog} driveItems={driveItems} busy={busy} edit={editVideo} publishBatch={publishBatch} navigate={setTab}/>}
       {tab==="Kids"&&<section className="adm-kids" aria-label="Administração Kids">
         <div className="adm-tabs adm-kids-tabs" role="tablist" aria-label="Kids">
           {["Catálogo Kids","Adicionar conteúdo","Shorts Kids"].map(name=><button key={name} role="tab" data-focusable aria-selected={kidsTab===name} onClick={()=>setKidsTab(name)}>{name}</button>)}
@@ -402,8 +422,11 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         <summary data-focusable>Prateleiras da página inicial</summary>
         <fieldset disabled={busy}>
           <legend>Exibir na página inicial</legend>
-          <small>Marque as prateleiras visíveis e use as setas para ordenar. Cada uma aparece a partir de três títulos diferentes.</small>
-          {shelves.map(({ id, key, title }, index) => <div className="shelf-setting" key={id}>
+          <small>Marque as prateleiras visíveis e use as setas ou arraste para ordenar. Cada uma aparece a partir de três títulos diferentes.</small>
+          {shelves.map(({ id, key, title }, index) => <div className="shelf-setting" key={id} draggable={!busy}
+            onDragStart={e=>{e.dataTransfer.setData("text/plain",id);e.dataTransfer.effectAllowed="move";}}
+            onDragOver={e=>{if(!busy){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
+            onDrop={e=>{e.preventDefault();moveShelfTo(e.dataTransfer.getData("text/plain"),id);}}>
             <label><input type="checkbox" data-focusable checked={!hidden.includes(key)}
               onChange={event => setShelfDraft({ order, hidden: event.target.checked ? hidden.filter(value => value !== key) : [...hidden, key] })}/>
               {" " + title}
@@ -414,6 +437,13 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
               onClick={() => moveShelf(index, 1)}><ArrowDown size={17}/></button>
           </div>)}
           <button data-focusable disabled={!shelfDraft} onClick={() => void saveShelves()}>Salvar prateleiras</button>
+          {shelfDraft&&<button data-focusable type="button" onClick={()=>setShelfDraft(null)}>Descartar alterações das prateleiras</button>}
+          <button data-focusable type="button" aria-expanded={showShelfPreview} onClick={()=>setShowShelfPreview(x=>!x)}>{showShelfPreview?"Ocultar prévia":"Visualizar prateleiras"}</button>
+          {showShelfPreview&&<section className="adm-shelf-preview" aria-label="Prévia das prateleiras">
+            <h3>Prévia do catálogo compartilhado</h3><small>Simulação sem acervo Drive, canais, favoritos e recomendações individuais. As alterações ainda não foram publicadas.</small>
+            {shelfPreview.map(shelf=><article key={shelf.id}><h4>{shelf.title}</h4><div>{shelf.items.slice(0,4).map(item=><figure key={item.id}><img loading="lazy" referrerPolicy="no-referrer" src={item.image} alt=""/><figcaption>{item.seriesTitle||item.title}</figcaption></figure>)}</div></article>)}
+            {!shelfPreview.length&&<p>Nenhuma prateleira com três títulos distintos nesta seleção.</p>}
+          </section>}
         </fieldset>
       </details>
       </div>
@@ -442,7 +472,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         <option value="">Novo título</option>
         {selected && !matches.some(item => item.id === selected) &&
           <option value={selected}>Em edição · {draft.title}</option>}
-        {matches.map(item => <option key={item.id} value={item.id}>
+        {tab==="Editor"&&matches.map(item => <option key={item.id} value={item.id}>
           {item.seriesTitle ? item.seriesTitle + " · T" + item.season + " E" + item.episode + " · " : ""}{item.title}
         </option>)}
       </select></label>

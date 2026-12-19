@@ -211,8 +211,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   overflow-x: auto;
   padding: 5px 5px 10px;
   overscroll-behavior-inline: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #5c4f76 transparent;
+  scrollbar-width: none;
 }
 .media-card {
   display: flex;

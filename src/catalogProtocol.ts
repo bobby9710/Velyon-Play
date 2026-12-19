@@ -17,7 +17,12 @@ export type CatalogDelta = {
   items: Changes<Item>; driveEdits: Changes<DriveEdit>;
   hasDriveEdits: boolean; settings: CatalogSettings;
 };
+export const catalogKinds = ["Filme","Série","Anime","episodic"] as const;
+export type CatalogKind = typeof catalogKinds[number];
 export type CatalogPage = {
+  kind?: CatalogKind;
+  scopedQueries?: true;
+  searchQueries?: true;
   format: 2; version: 1; revision: number; items: Item[];
   driveEdits?: DriveEdit[]; settings: CatalogSettings; nextCursor: string | null;
 };

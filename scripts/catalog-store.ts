@@ -3,14 +3,15 @@ import { BSON, MongoClient, type ClientSession, type Db, type Filter } from "mon
 import type { Item } from "../src/catalog.ts";
 import type { DriveEdit } from "../src/driveEdits.ts";
 import { parseSharedCatalog, sharedCatalogMaxBytes, sharedCatalogSizeError, type SharedCatalog } from "../src/sharedCatalog.ts";
-import { applyCatalogDelta, catalogConflict, catalogLegacyLimit, settingsOf, type CatalogPage, type CatalogSettings } from "../src/catalogProtocol.ts";
+import { applyCatalogDelta, catalogConflict, catalogLegacyLimit, settingsOf, catalogKinds, type CatalogKind, type CatalogPage, type CatalogSettings } from "../src/catalogProtocol.ts";
+import { compileSearch,orderSearchHits,type SearchKind,type SearchHit,type SearchMeta,type SearchPage } from "../src/discoverySearch.ts";
 import { sourceKey } from "../src/catalogImport.ts";
 
 type Legacy = SharedCatalog & {_id:string; migrated?:boolean};
 type State = {_id:string; revision:number; hasDriveEdits:boolean; settings:CatalogSettings};
 type Group = "items" | "drive";
 type Row = {scope:string; group:Group; key:string; position:number; item?:Item; edit?:DriveEdit; source?:string; episode?:string};
-type Cursor = {scope:string; revision:number; group:Group; position:number; showDrive:boolean};
+type Cursor = {scope:string; revision:number; group:Group; position:number; showDrive:boolean;kind?:CatalogKind};
 export const catalogPageSize=200;
 export const catalogPageTarget=768*1024;
 const maxEntryBytes=2*1024*1024;
@@ -19,7 +20,7 @@ export class CatalogError extends Error { status:number; constructor(status:numb
 
 const optionalStoredFields = new Set([
   "stream","youtubeId","trailerId","addedAt","year","durationMinutes","seriesId","seriesTitle",
-  "season","episode","audioLanguages","subtitleLanguages","kidsApproved","metadataSources",
+  "season","episode","alternateTitles","audioLanguages","subtitleLanguages","kidsApproved","metadataSources",
 ]);
 export function readStoredCatalog(stored:SharedCatalog):SharedCatalog {
   const items=stored.items.map(item=>Object.fromEntries(Object.entries(item).filter(([field,value])=>value!==null||!optionalStoredFields.has(field))));
@@ -57,7 +58,7 @@ function decodeCursor(raw:string):Cursor {
     if(raw.length>4096||!/^[\w-]+$/.test(raw))throw Error();
     const c=JSON.parse(Buffer.from(raw,"base64url").toString());
     if(!Number.isSafeInteger(c.revision)||c.revision<0||!["items","drive"].includes(c.group)||
-       !Number.isSafeInteger(c.position)||typeof c.scope!=="string"||typeof c.showDrive!=="boolean")throw Error();
+       !Number.isSafeInteger(c.position)||typeof c.scope!=="string"||typeof c.showDrive!=="boolean"||(c.kind!==undefined&&!catalogKinds.includes(c.kind)))throw Error();
     return c;
   }catch{throw new CatalogError(400,"Cursor de catálogo inválido.")}
 }
@@ -133,24 +134,24 @@ export class CatalogStore {
     if(doc?.migrated)throw new CatalogError(503,"Estado do catálogo indisponível. Não será usado um backup desatualizado.");
     return {catalog:doc?readStoredCatalog(doc):emptyCatalog(),state:null,rows:[] as Row[]};
   }
-  async page(session:ClientSession,rawCursor:string|undefined,showDrive:boolean){
+  async page(session:ClientSession,rawCursor:string|undefined,showDrive:boolean,kind?:CatalogKind){
     const state=await this.states.findOne({_id:this.scope},{session});
     if(!state){
       if(rawCursor)throw new CatalogError(409,catalogConflict);
       return null;
     }
     const cursor=rawCursor?decodeCursor(rawCursor):undefined;
-    if(cursor&&(cursor.scope!==this.scope||cursor.revision!==state.revision||cursor.showDrive!==showDrive))throw new CatalogError(409,catalogConflict);
+    if(cursor&&(cursor.scope!==this.scope||cursor.revision!==state.revision||cursor.showDrive!==showDrive||cursor.kind!==kind))throw new CatalogError(409,catalogConflict);
     if(cursor?.group==="drive"&&!showDrive)throw new CatalogError(400,"Cursor de catálogo inválido.");
     // Items first, private Drive edits second. Cursor sort order is explicit.
     const groups:Group[]=showDrive&&state.hasDriveEdits?["items","drive"]:["items"];
     if(cursor&&!groups.includes(cursor.group))throw new CatalogError(400,"Cursor de catálogo inválido.");
-    const page:CatalogPage={format:2,version:1,revision:state.revision,settings:state.settings,items:[],
+    const page:CatalogPage={format:2,version:1,revision:state.revision,settings:state.settings,items:[],scopedQueries:true,searchQueries:true,...(kind&&{kind}),
       ...(showDrive&&state.hasDriveEdits&&{driveEdits:[]}),nextCursor:null};
     let last:Row|undefined,count=0,size=bytes(page);
     for(const group of groups){
       if(cursor&&groups.indexOf(group)<groups.indexOf(cursor.group))continue;
-      const filter:Filter<Row>={scope:this.scope,group};
+      const filter:Filter<Row>={scope:this.scope,group,...(kind&&group==="items"&&{"item.kind":kind==="episodic"?{$in:["Série","Anime"]}:kind})};
       if(cursor?.group===group)filter.position={$gt:cursor.position};
       // Limit both count and bytes; cursor iteration avoids fetching the full catalogue.
       const query=this.rows.find(filter,{session,projection:{_id:0}}).sort({position:1}).limit(catalogPageSize+1).batchSize(25);
@@ -159,7 +160,7 @@ export class CatalogStore {
           const entry=group==="items"?row.item!:row.edit!;
           const cost=bytes(entry)+1;
           if(count&&(count>=catalogPageSize||size+cost>catalogPageTarget)){
-            page.nextCursor=encodeCursor({scope:this.scope,revision:state.revision,group:last!.group,position:last!.position,showDrive});
+            page.nextCursor=encodeCursor({scope:this.scope,revision:state.revision,group:last!.group,position:last!.position,showDrive,kind});
             return page;
           }
           if(group==="items")page.items.push(row.item!);else page.driveEdits!.push(row.edit!);
@@ -167,6 +168,55 @@ export class CatalogStore {
         }
       }finally{await query.close()}
     }
+    return page;
+  }
+  // Read-only indexed scope scan. Rank projected metadata server-side; only
+  // fetch full documents for the selected page, never send the whole catalog.
+  async search(session:ClientSession,query:string,kind:SearchKind,rawCursor?:string):Promise<SearchPage|null>{
+    const state=await this.states.findOne({_id:this.scope},{session});
+    if(!state){if(rawCursor)throw new CatalogError(409,catalogConflict);return null}
+    let offset=0;
+    if(rawCursor){
+      try{
+        if(rawCursor.length>4096||!/^[\w-]+$/.test(rawCursor))throw Error();
+        const c=JSON.parse(Buffer.from(rawCursor,"base64url").toString());
+        if(c.scope!==this.scope||c.revision!==state.revision||c.query!==query||c.kind!==kind)throw new CatalogError(409,catalogConflict);
+        if(!Number.isSafeInteger(c.offset)||c.offset<0||c.offset>10000)throw Error();
+        offset=c.offset;
+      }catch(e){if(e instanceof CatalogError)throw e;throw new CatalogError(400,"Cursor de pesquisa inválido.")}
+    }
+    const score=compileSearch(query,kind),hits:SearchHit<SearchMeta>[]=[];
+    const filter:Filter<Row>={scope:this.scope,group:"items",...(kind!=="Todos"&&{"item.kind":kind})};
+    const scan=this.rows.find(filter,{session,projection:{_id:0,position:1,"item.id":1,"item.kind":1,"item.title":1,"item.seriesTitle":1,
+      "item.seriesId":1,"item.alternateTitles":1,"item.genre":1,"item.description":1,"item.year":1,"item.season":1,"item.episode":1}})
+      .sort({position:1}).batchSize(100);
+    let count=0;
+    try{
+      for await(const row of scan){
+        if(++count>10000)throw new CatalogError(503,"Catálogo acima do limite de pesquisa.");
+        if(!row.item||row.item.genre==="Shorts")continue;
+        const hit=score(row.item,row.position);
+        if(hit){
+          const {id,kind,seriesId,season,episode}=hit.item;
+          // Retain only identifiers/order after scoring, not full metadata.
+          hits.push({...hit,item:{id,kind,seriesId,season,episode,title:"",genre:"",description:""}});
+        }
+      }
+    }finally{await scan.close()}
+    const ranked=orderSearchHits(hits),selected=ranked.slice(offset,offset+48);
+    const ids=selected.map(h=>h.item.id);
+    const rows=ids.length?await this.rows.find({scope:this.scope,group:"items",key:{$in:ids}},{session,projection:{_id:0}}).toArray():[];
+    const byId=new Map(rows.map(r=>[r.key,r.item!]));
+    const page:SearchPage={search:1,revision:state.revision,items:[],total:ranked.length,nextCursor:null};
+    let size=bytes(page);
+    for(const id of ids){
+      const item=byId.get(id);if(!item)throw new CatalogError(409,catalogConflict);
+      const cost=bytes(item)+1;
+      if(page.items.length&&size+cost>catalogPageTarget)break;
+      page.items.push(item);size+=cost;
+    }
+    const next=offset+page.items.length;
+    if(next<ranked.length)page.nextCursor=Buffer.from(json({scope:this.scope,revision:state.revision,query,kind,offset:next})).toString("base64url");
     return page;
   }
   async save(session:ClientSession,current:Awaited<ReturnType<CatalogStore["read"]>>,next:SharedCatalog){
