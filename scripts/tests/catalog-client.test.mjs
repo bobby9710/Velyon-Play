@@ -43,3 +43,48 @@ test("legacy negotiation and full POST fallback; v2 writes only the changed item
   assert.equal(observed.items.upsert[0].kidsApproved,false);
   assert.deepEqual(observed.items.remove,[]);
 });
+
+test("adult preview arrives before second page; no partial write model",async t=>{
+  let calls=0, preview;
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    if(calls===2)assert.deepEqual(preview.items.map(i=>i.id),["shared-1"]);
+    return Response.json(calls===1?page(5,[item(1)],"next"):page(5,[item(2)],null));
+  });
+  const loaded=await loadSharedCatalog({onPreview:c=>preview=c});
+  assert.deepEqual(loaded.catalog,legacy);
+  assert.equal(loaded.catalog.featuredIds[0],"shared-2");
+  assert.deepEqual(preview.featuredIds,[]);
+});
+
+test("public cache revalidates first page, bypasses admin and changed revisions",async t=>{
+  let calls=0,revision=50;
+  t.mock.method(globalThis,"fetch",async url=>{
+    calls++;
+    return Response.json(url.includes("cursor")?page(revision,[item(2)],null):page(revision,[item(1)],"next"));
+  });
+  const first=await loadSharedCatalog({cachePublic:true});
+  assert.equal(calls,2);
+  assert.equal((await loadSharedCatalog({cachePublic:true})).catalog,first.catalog);
+  assert.equal(calls,3);
+  await loadSharedCatalog({key:"fixture",cachePublic:true});assert.equal(calls,5);
+  await loadSharedCatalog();assert.equal(calls,7);
+  revision++;
+  const fresh=await loadSharedCatalog({cachePublic:true});assert.equal(calls,9);
+  assert.equal(fresh.catalog.revision,51);
+});
+
+test("preview clears on revision conflict and complete model preserves only new revision",async t=>{
+  let calls=0;const seen=[];
+  const responses=[page(5,[item(1)],"old"),page(6,[item(2)],null),page(6,[item(3)],"new"),page(6,[item(2)],null)];
+  t.mock.method(globalThis,"fetch",async()=>Response.json(responses[calls++]));
+  const result=await loadSharedCatalog({onPreview:c=>seen.push(c?.revision??null)});
+  assert.deepEqual(seen,[5,null,6]);assert.deepEqual(result.catalog.items.map(i=>i.id),["shared-3","shared-2"]);
+});
+
+test("private Drive payload is never cached even if requested",async t=>{
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async()=>{calls++;return Response.json({...page(60,[item(1)],null),driveEdits:[]})});
+  await loadSharedCatalog({cachePublic:true});await loadSharedCatalog({cachePublic:true});
+  assert.equal(calls,2);
+});

@@ -2,7 +2,16 @@ import {useEffect,useState} from "react";
 import {apiFetch,nativeAccountAvailable} from "./apiBase";
 
 const production="https://velyon-play.vercel.app";
-const thumbnailCache=new Map<string,{expires:number;job:Promise<Blob>}>();
+const thumbnailCache=new Map<string,{expires:number;job:Promise<Blob>;bytes:number}>();
+const maxThumbnailBytes=12*1024*1024;
+function trimThumbnails(){
+  let bytes=0;
+  for(const value of thumbnailCache.values())bytes+=value.bytes;
+  for(const [key,value] of thumbnailCache){
+    if(bytes<=maxThumbnailBytes&&thumbnailCache.size<=24)break;
+    thumbnailCache.delete(key);bytes-=value.bytes;
+  }
+}
 
 // Never relay arbitrary remote URLs through the authenticated native bridge.
 export function driveThumbnailURL(source:string|undefined) {
@@ -19,17 +28,19 @@ function retrieve(url:string){
   const now=Date.now();
   for(const [key,value] of thumbnailCache)if(value.expires<=now)thumbnailCache.delete(key);
   const hit=thumbnailCache.get(url);
-  if(hit)return hit.job;
+  if(hit){thumbnailCache.delete(url);thumbnailCache.set(url,hit);return hit.job;}
   const job=apiFetch(url,{cache:"no-store",signal:AbortSignal.timeout(30000)}).then(async response=>{
     if(!response.ok||!/^image\/(jpeg|png|webp|gif)(?:;|$)/i.test(response.headers.get("content-type")??""))
       throw Error("Miniatura indisponível");
     const blob=await response.blob();
     if(!blob.size||blob.size>2*1024*1024)throw Error("Miniatura inválida");
+    const entry=thumbnailCache.get(url);
+    if(entry?.job===job){entry.bytes=blob.size;trimThumbnails()}
     return blob;
-  }).catch(error=>{thumbnailCache.delete(url);throw error});
+  }).catch(error=>{if(thumbnailCache.get(url)?.job===job)thumbnailCache.delete(url);throw error});
   // Bounded, in-memory only; no authenticated artwork is stored on disk.
-  if(thumbnailCache.size>=24)thumbnailCache.delete(thumbnailCache.keys().next().value!);
-  thumbnailCache.set(url,{expires:now+120000,job});
+  thumbnailCache.set(url,{expires:now+120000,job,bytes:0});
+  trimThumbnails();
   return job;
 }
 

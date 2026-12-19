@@ -1,0 +1,26 @@
+name: Catalog performance preview
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/tests/catalog-client.test.mjs'
+      - 'tests/catalog-performance.spec.mjs'
+      - 'package*.json'
+      - '.github/workflows/catalog-performance.yml'
+permissions:
+  contents: read
+jobs:
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --test scripts/tests/catalog-client.test.mjs
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Synthetic 10k catalog; mobile, TV and Fire Stick web simulation
+        run: npx playwright test tests/catalog-performance.spec.mjs --reporter=line

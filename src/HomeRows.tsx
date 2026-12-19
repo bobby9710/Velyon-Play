@@ -4,6 +4,7 @@ import type { Item } from "./catalog";
 import { catalogTitle } from "./vodCatalog";
 import type { buildHome } from "./homeShelves";
 import {useNativeThumbnail} from "./useNativeThumbnail";
+import {useArtworkVisibility} from "./useArtworkVisibility";
 import { posterSources, catalogArtworkSources } from "./posterArtwork";
 import BrowseShelf from "./BrowseShelf";
 
@@ -37,7 +38,8 @@ function PosterArt({item}: {item: Item}) {
   const [index, setIndex] = useState(0);
   const [ratio, setRatio] = useState(0);
   const candidate = sources[index] || fallback;
-  const {src,tryDirect}=useNativeThumbnail(candidate);
+  const {ref,visible}=useArtworkVisibility();
+  const {src,tryDirect}=useNativeThumbnail(visible?candidate:undefined);
   function next() {
     if (candidate === fallback || tryDirect()) return;
     setRatio(0);
@@ -46,7 +48,7 @@ function PosterArt({item}: {item: Item}) {
   return <span className={ratio >= 1 ? "poster-art wide" : "poster-art"}>
     {ratio > 0 && Math.abs(ratio - 2/3) > .015 && src && src !== fallback &&
       <span className="poster-fill" style={{backgroundImage: "url(" + JSON.stringify(src) + ")"}}/>}
-    <img key={src} loading="lazy" decoding="async" alt="" src={src} onError={next}
+    <img ref={ref} loading="lazy" decoding="async" alt="" src={src} onError={next}
       onLoad={({currentTarget: image}) => {
         if (image.naturalWidth === 120 && image.naturalHeight === 90 && /ytimg\.com|img\.youtube\.com/.test(candidate)) next();
         else setRatio(image.naturalWidth / image.naturalHeight);
