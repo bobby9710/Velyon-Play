@@ -3,7 +3,7 @@ import {test,expect} from "@playwright/test";
 const items=Array.from({length:10000},(_,i)=>({
   id:"shared-discovery-"+i,title:"Discovery Fixture "+String(i).padStart(5,"0"),kind:"Filme",genre:"Animação",description:"Exclusivamente fictício",
   image:"https://example.invalid/cover/"+i+".jpg",stream:"https://example.invalid/video/"+i+".mp4",sourcePage:"https://example.invalid/video/"+i+".mp4",
-  addedAt:i,audioLanguages:["pt-BR"]
+  license:"Fixture sintética",addedAt:i,audioLanguages:["pt-BR"]
 }));
 test("Discovery carrega uma busca global e pagina sem baixar todo o catálogo",async({page})=>{
   test.setTimeout(60000);
@@ -23,7 +23,7 @@ test("Discovery carrega uma busca global e pagina sem baixar todo o catálogo",a
   });
   try{
     await page.goto("/");
-    await expect(page.getByRole("region",{name:"Adicionados recentemente"}).locator(".home-poster").first()).toBeVisible({timeout:15000});
+    await expect(page.getByRole("region",{name:"Adicionados recentemente"}).locator(".home-poster").filter({hasText:"Discovery Fixture"}).first()).toBeVisible({timeout:15000});
     await page.getByRole("button",{name:"Abrir pesquisa"}).click();
     const input=page.getByRole("textbox",{name:"Pesquisar no catálogo"});
     await input.fill("discovrey 09999");
