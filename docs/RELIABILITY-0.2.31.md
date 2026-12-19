@@ -17,3 +17,9 @@ Base: Experience 0.2.30 (PR #18, seis workflows aprovados). Nenhuma alteração 
 - Unidade para métricas agregadas, isolamento e tempos inválidos.
 - Playwright: painel compacto, CSS de barras invisíveis com rolagem preservada, remoção visual da barra EPG, retry manual e online, sem mutações, recuperação de módulo e diagnóstico. Executar suite completa e pipelines de pacotes/contrato/comparativo em GitHub Actions.
 - Teste físico Android/TV/Fire Stick é separado da simulação.
+
+
+## Refinamento de navegação
+- Nove atalhos de categoria na mesma faixa compacta dos interesses, apenas na home adulta, usando as rotas existentes.
+- Desktop: botões discretos com ícone e texto; celular: trilho horizontal deslizável sem scrollbar e botão de interesses compacto; TV: alvos maiores focáveis pelo controle.
+- Teste de erro de renderização passa a injetar um módulo com componente que lança exceção, com service worker bloqueado e verificação explícita da interceptação; preserva as asserções de recuperação e reabertura.

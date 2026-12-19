@@ -56,6 +56,7 @@ const SharedCatalogAdmin = lazy(() => import("./SharedCatalogAdmin"));
 const KidsGames=lazy(()=>import("./KidsGames"));
 const Shorts=lazy(()=>import("./Shorts"));
 const NAV=[{id:"Início",icon:Home},{id:"TV ao Vivo",icon:Tv},{id:"Rádio",icon:Radio},{id:"Filmes",icon:Clapperboard},{id:"Séries",icon:Layers},{id:"Animes",icon:Sparkles},{id:"Doramas",icon:Globe},{id:"Curtas",icon:Scissors},{id:"Shorts",icon:ShortsIcon},{id:"Música",icon:Music},{id:"Pesquisar",icon:Search},{id:"Favoritos",icon:Heart},{id:"Histórico",icon:History},{id:"Configurações",icon:Settings},{id:"Comunidade",icon:Users},{id:"Admin",icon:SlidersHorizontal}];
+const HOME_CATEGORIES=["Filmes","Séries","Animes","Doramas","Curtas","TV ao Vivo","Rádio","Música","Shorts"].map(id=>NAV.find(item=>item.id===id)!);
 function OfficialChannelLink({ item }: { item: Item }) {
   const address = liveCatalog.find(channel => channel.id === item.id)?.sourcePage;
   return address ? <a className="secondary" data-focusable href={address} target="_blank" rel="noreferrer">
@@ -665,7 +666,13 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
   <ResumeShelf items={resumeItems} progressOf={progressOf} play={play} fallback={iconUrl}
     refresh={() => refreshProgress(n => n + 1)}/>
   {(loadingShared || loadingCatalog) && <LoadingPosters/>}{catalogRecovery}
-  {homeCollections&&!loadingShared&&<Suspense fallback={null}><DiscoveryInterests interests={interests} genres={discoveryGenres} onChange={changeInterests}/></Suspense>}
+  <div className="home-quickbar">
+    <nav className="home-category-links" aria-label="Atalhos de categorias">
+      {HOME_CATEGORIES.map(({id,icon:Icon})=><button key={id} type="button" data-focusable
+        aria-label={"Abrir categoria "+id} onClick={()=>navigate(id)}><Icon size={15} aria-hidden="true"/><span>{id}</span></button>)}
+    </nav>
+    {homeCollections&&!loadingShared&&<Suspense fallback={null}><DiscoveryInterests interests={interests} genres={discoveryGenres} onChange={changeInterests}/></Suspense>}
+  </div>
   {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/> }
 </>:page==="Rádio"&&!kids?null:page==="Shorts"?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts menuOpen={open} kidsHeader={kids?<><button data-focusable className="vs-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(!open)}><Menu size={20}/></button>
       <h1>Shorts Kids</h1>

@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+test.use({serviceWorkers:"block"});
 const items=Array.from({length:18},(_,i)=>({
   id:"shared-reliability-"+i,title:"Reliability Fixture "+i,kind:"Filme",genre:"Drama",
   description:"Conteúdo fictício",durationMinutes:90,addedAt:i,license:"Fixture sintética",
@@ -81,12 +82,61 @@ test("retorno da conexão repete leitura com falha uma vez, sem retry infinito",
 });
 test("erro de renderização de módulo tem tela de recuperação e retorna após reabrir",async({page})=>{
   await page.route("**/api/catalog-shared",r=>r.fulfill({json:catalog}));
-  const chunk="**/assets/DiscoveryInterests-*.js";
-  await page.route(chunk,r=>r.abort());
+  const chunk=/\/assets\/DiscoveryInterests-[^/]+\.js(?:\?.*)?$/;
+  let intercepted=0;
+  await page.route(chunk,r=>{
+    intercepted++;
+    return r.fulfill({contentType:"application/javascript",headers:{"cache-control":"no-store"},body:'export default function BrokenInterests(){throw new Error("Fixture: renderização indisponível");}'});
+  });
   await page.goto("/");
   const reopen=page.getByRole("button",{name:"Reabrir aplicativo",exact:true});
-  await expect(reopen).toBeVisible();
+  await expect.poll(()=>intercepted,{timeout:15000}).toBeGreaterThan(0);
+  await expect(reopen).toBeVisible({timeout:15000});
   await page.unroute(chunk);
   await reopen.click();
   await expect(page.getByRole("button",{name:"Meus interesses",exact:true})).toBeVisible();
+});
+
+test("atalhos compactos navegam para as categorias e retornam ao início",async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.route("**/api/catalog-shared",r=>r.fulfill({json:catalog}));
+  await page.goto("/");
+  const shortcuts=page.getByRole("navigation",{name:"Atalhos de categorias"});
+  await expect(shortcuts.getByRole("button")).toHaveCount(9);
+  await expect(page.getByRole("button",{name:"Meus interesses",exact:true})).toBeVisible();
+  const quickbar=page.locator(".home-quickbar");
+  expect((await quickbar.boundingBox()).height).toBeLessThanOrEqual(50);
+  await shortcuts.getByRole("button",{name:"Abrir categoria Filmes",exact:true}).click();
+  await expect(page.locator("main h1")).toHaveText("Filmes");
+  await page.keyboard.press("Escape");
+  await expect(shortcuts).toBeVisible();
+  await shortcuts.getByRole("button",{name:"Abrir categoria TV ao Vivo",exact:true}).click();
+  await expect(page.getByRole("textbox",{name:"Buscar canal"})).toBeVisible();
+});
+test("atalhos em celular deslizam sem barra e permitem alcançar todas as categorias",async({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  await page.route("**/api/catalog-shared",r=>r.fulfill({json:catalog}));
+  await page.goto("/");
+  const shortcuts=page.getByRole("navigation",{name:"Atalhos de categorias"});
+  await expect(shortcuts).toBeVisible();
+  expect(await shortcuts.evaluate(el=>el.scrollWidth>el.clientWidth&&getComputedStyle(el).scrollbarWidth==="none")).toBe(true);
+  const last=shortcuts.getByRole("button",{name:"Abrir categoria Shorts",exact:true});
+  await last.scrollIntoViewIfNeeded();
+  await expect.poll(()=>shortcuts.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  await expect(last).toBeInViewport();
+  await last.click();
+  await expect(shortcuts).toHaveCount(0);
+});
+test("atalhos TV são focáveis e acionáveis por controle remoto",async({page})=>{
+  await page.setViewportSize({width:1280,height:720});
+  await page.route("**/api/catalog-shared",r=>r.fulfill({json:catalog}));
+  await page.goto("/?tv=1");
+  const shortcuts=page.getByRole("navigation",{name:"Atalhos de categorias"});
+  const first=shortcuts.getByRole("button",{name:"Abrir categoria Filmes",exact:true});
+  await first.focus();
+  await expect(first).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(shortcuts.getByRole("button",{name:"Abrir categoria Séries",exact:true})).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main h1")).toHaveText("Séries");
 });

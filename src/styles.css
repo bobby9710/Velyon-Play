@@ -655,3 +655,23 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
   padding: 24px; gap: 14px; }
 .recovery-screen h1, .recovery-screen p { margin: 0; max-width: 540px; }
 .recovery-screen p { color: var(--muted); }
+
+/* Compact navigation rail; the interests panel only expands on demand. */
+.home-quickbar { display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px 10px; margin-block:8px 2px; min-width:0; }
+.home-category-links { display:flex; flex:1 1 0; flex-wrap:wrap; align-items:center; gap:5px; min-width:0; padding:3px; }
+.home-category-links button { display:inline-flex; align-items:center; flex:none; gap:6px; min-height:32px;
+  padding:5px 9px; border:1px solid #ffffff16; border-radius:8px; background:#ffffff05; color:var(--muted);
+  font-size:13px; font-weight:600; white-space:nowrap; }
+.home-category-links button:hover, .home-category-links button:focus-visible { color:var(--accent); background:#ffffff0d; border-color:#cfb7ff55; }
+.home-category-links button svg { flex:none; }
+.home-quickbar .discovery-interests { flex:0 0 auto; margin:3px 0 0 auto; min-width:0; }
+.home-quickbar .discovery-interests.expanded { flex:1 1 100%; }
+.smart-tv .home-category-links button { min-height:42px; padding-inline:12px; }
+@media(max-width:760px) {
+  .home-quickbar { gap:6px; }
+  .home-category-links { flex-wrap:nowrap; overflow-x:auto; overscroll-behavior-inline:contain; scroll-padding:3px; }
+  .home-category-links button { min-height:38px; }
+  .home-quickbar .discovery-interests-toggle { min-height:38px; }
+  .home-quickbar .discovery-interests:not(.expanded) .discovery-interests-toggle span {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+}
