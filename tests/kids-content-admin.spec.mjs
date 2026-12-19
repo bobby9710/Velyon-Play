@@ -11,9 +11,16 @@ test("Kids admin imports a channel, approves existing content and removes only K
     });
   }
   await mock(page);
+  let importRequests=0;
   await page.route("**/api/catalog-import",r=>{
+    importRequests++;
+    expect(r.request().postDataJSON().pageSize).toBe(5);
     expect(r.request().postDataJSON().links).toEqual(["@canalinfantil"]);
-    return r.fulfill({json:{messages:["Vídeos do canal"],drafts:[{url:entry.sourcePage,original:"Filme infantil existente",title:"Título não deve alterar",kind:"Filme",genre:"Animação",seriesTitle:"",season:1,episode:0,description:"",image:entry.image},{url:"https://www.youtube.com/watch?v=bbbbbbbbbbb",original:"Desenho novo",title:"Desenho novo",kind:"Filme",genre:"Animação",seriesTitle:"",season:1,episode:0,description:"",image:"https://example.test/b.jpg"},{url:"https://www.youtube.com/watch?v=ccccccccccc",original:"Bloqueado",title:"Bloqueado",kind:"Filme",genre:"",seriesTitle:"",season:1,episode:0,description:"",image:entry.image,blocked:true}]}});
+    if(importRequests===2){
+      expect(r.request().postDataJSON().playlistPage).toBe("NEXT");
+      return r.fulfill({json:{messages:["Fim do canal"],drafts:[{url:entry.sourcePage,original:entry.title,title:entry.title,kind:"Filme",genre:"Animação",seriesTitle:"",season:1,episode:0,description:"",image:entry.image}]}});
+    }
+    return r.fulfill({json:{messages:["Vídeos do canal"],nextPlaylistPage:"NEXT",drafts:[{url:entry.sourcePage,original:"Filme infantil existente",title:"Título não deve alterar",kind:"Filme",genre:"Animação",seriesTitle:"",season:1,episode:0,description:"",image:entry.image},{url:"https://www.youtube.com/watch?v=bbbbbbbbbbb",original:"Desenho novo",title:"Desenho novo",kind:"Filme",genre:"Animação",seriesTitle:"",season:1,episode:0,description:"",image:"https://example.test/b.jpg"},{url:"https://www.youtube.com/watch?v=ccccccccccc",original:"Bloqueado",title:"Bloqueado",kind:"Filme",genre:"",seriesTitle:"",season:1,episode:0,description:"",image:entry.image,blocked:true}]}});
   });
   await page.route("**/api/catalog-tmdb?*",r=>r.fulfill({json:{matches:[]}}));
   await page.goto("/");
@@ -25,14 +32,26 @@ test("Kids admin imports a channel, approves existing content and removes only K
   await expect(panel.getByRole("tab",{name:"Shorts Kids"})).toBeVisible();
   await panel.getByRole("tab",{name:"Adicionar conteúdo"}).click();
   await panel.getByLabel("Links dos vídeos").fill("@canalinfantil");
+  await panel.getByLabel("Vídeos por análise").selectOption("5");
+  await expect(panel.getByRole("button",{name:"Analisar vídeos do canal"})).toHaveCount(0);
   await panel.getByRole("button",{name:"Analisar links",exact:true}).click();
-  await expect(panel.getByText("Vídeos do canal")).toBeVisible();
+  await expect(panel.getByText("Vídeos do canal",{exact:true})).toBeVisible();
+  expect(importRequests).toBe(1);
+  await expect(panel.getByRole("button",{name:"Analisar próximos vídeos do canal"})).toBeDisabled();
+  await panel.getByRole("button",{name:"Desmarcar todos"}).click();
+  await expect(panel.getByRole("button",{name:"Analisar próximos vídeos do canal"})).toBeEnabled();
+  await panel.getByRole("button",{name:"Selecionar disponíveis"}).click();
   await expect(panel.getByRole("group",{name:"Bloqueado"}).getByRole("checkbox")).toBeDisabled();
   await panel.getByLabel("Licença ou autorização do lote").fill("Conteúdos autorizados de teste");
   await panel.getByRole("button",{name:"Publicar selecionados no Kids"}).click();
   await expect.poll(()=>catalog.items.length).toBe(2);
   expect(catalog.items.every(x=>x.kidsApproved)).toBe(true);
   expect(catalog.items[0].title).toBe(entry.title);
+  await panel.getByRole("button",{name:"Analisar próximos vídeos do canal"}).click();
+  await expect(panel.getByText("Fim do canal")).toBeVisible();
+  expect(importRequests).toBe(2);
+  await expect(panel.getByRole("group",{name:entry.title}).getByRole("checkbox")).toBeDisabled();
+  await expect(panel.getByRole("button",{name:"Publicar selecionados no Kids"})).toBeDisabled();
   await panel.getByRole("tab",{name:"Catálogo Kids"}).click();
   await expect(panel.getByText("Desenho novo",{exact:true})).toBeVisible();
   page.once("dialog",d=>d.accept());

@@ -3,7 +3,7 @@ import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { MongoAPIError, MongoClient, MongoError, MongoInvalidArgumentError, MongoNetworkError, MongoParseError, MongoServerError,
   MongoServerSelectionError, type Collection } from "mongodb";
-import { parseSharedCatalog, type SharedCatalog } from "../src/sharedCatalog.ts";
+import { parseSharedCatalog, sharedCatalogMaxBytes, sharedCatalogSizeError, type SharedCatalog } from "../src/sharedCatalog.ts";
 
 type CatalogCollection = Pick<Collection<SharedCatalog & { _id: string }>, "findOne" | "updateOne">;
 type Request = IncomingMessage & { body?: unknown };
@@ -18,7 +18,7 @@ const appOrigins = new Set(["https://localhost", "http://localhost", "capacitor:
 
 const optionalStoredFields = new Set([
   "stream", "youtubeId", "trailerId", "addedAt", "year", "durationMinutes", "seriesId", "seriesTitle",
-  "season", "episode", "audioLanguages", "subtitleLanguages", "kidsApproved",
+  "season", "episode", "audioLanguages", "subtitleLanguages", "kidsApproved", "metadataSources",
 ]);
 
 // Follow the same access policy as /api/acervo for private library metadata.
@@ -105,8 +105,8 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
       try {
         const raw = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
         if (!raw) return res.status(400).json({ error: "Envie o catálogo para publicar." });
-        if (Buffer.byteLength(raw) > 1024 * 1024) {
-          return res.status(413).json({ error: "O catálogo ultrapassou o limite de 1 MB." });
+        if (Buffer.byteLength(raw) > sharedCatalogMaxBytes) {
+          return res.status(413).json({ error: sharedCatalogSizeError });
         }
         next = parseSharedCatalog(JSON.parse(raw));
       } catch (error) {

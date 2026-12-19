@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
 import { cleanSynopsis } from "../src/catalogSynopsis.ts";
-import { alignImportGroups, draftFromSource, importLimit, inferPlaylistEpisodes, sourceKey, youtubePlaylistId, youtubeChannelInput,
+import { alignImportGroups, draftFromSource, importLimit, importPageSizes, type ImportPageSize, inferPlaylistEpisodes, sourceKey, youtubePlaylistId, youtubeChannelInput,
   type ImportDraft, type ImportResult } from "../src/catalogImport.ts";
 import { httpsUrl } from "../src/catalogValidation.ts";
 import { videoSource } from "../src/sharedCatalog.ts";
@@ -16,11 +16,11 @@ type YoutubeVideo = {
   status?: { embeddable?: boolean };
 };
 
-async function youtubePlaylist(playlistId: string, pageToken: string | undefined, fetcher: typeof fetch, key: string) {
+async function youtubePlaylist(playlistId: string, pageToken: string | undefined, fetcher: typeof fetch, key: string, pageSize: ImportPageSize = importLimit) {
   const url = new URL("https://www.googleapis.com/youtube/v3/playlistItems");
   url.search = new URLSearchParams({
     part: "contentDetails,snippet", fields: "nextPageToken,items(contentDetails(videoId),snippet(position,title))",
-    maxResults: String(importLimit), playlistId, key, ...(pageToken && { pageToken }),
+    maxResults: String(pageSize), playlistId, key, ...(pageToken && { pageToken }),
   }).toString();
   const info = new URL("https://www.googleapis.com/youtube/v3/playlists");
   info.search = new URLSearchParams({ part: "snippet", fields: "items(snippet(title))", id: playlistId, key }).toString();
@@ -44,7 +44,7 @@ async function youtubePlaylist(playlistId: string, pageToken: string | undefined
   const returnedPositions = new Set<number>();
   const positionsWithoutId: number[] = [];
   const links: string[] = [];
-  for (const item of (data.items ?? []).slice(0, importLimit)) {
+  for (const item of (data.items ?? []).slice(0, pageSize)) {
     const position = item.snippet?.position;
     const validPosition = position !== undefined && Number.isSafeInteger(position) && position >= 0;
     if (validPosition) returnedPositions.add(position);
@@ -193,7 +193,7 @@ export function createImportHandler(fetcher = fetch) {
     if (!key || key.length < 32 || !catalogAdminAuthorized(req.headers.authorization, key)) {
       return res.status(401).json({ error: "Abra o painel com a chave de administração." });
     }
-    let body: { links?: unknown; playlistPage?: unknown };
+    let body: { links?: unknown; playlistPage?: unknown; pageSize?: unknown };
     try { body = (typeof req.body === "string" ? JSON.parse(req.body) : req.body) ?? {}; }
     catch { return res.status(400).json({ error: "Envie uma lista de links válida." }); }
     const requested = body.links;
@@ -210,6 +210,10 @@ export function createImportHandler(fetcher = fetch) {
     const page = body.playlistPage;
     if (page !== undefined && (!playlist && !channel || typeof page !== "string" || !/^[\w=\-+/]{1,512}$/.test(page))) {
       return res.status(400).json({ error: "Página de playlist inválida. Analise o link da playlist novamente." });
+    }
+    const pageSize = body.pageSize ?? importLimit;
+    if (!importPageSizes.includes(pageSize as ImportPageSize) || body.pageSize !== undefined && !playlist && !channel) {
+      return res.status(400).json({ error: "Escolha 5, 10 ou 20 vídeos por página de canal ou playlist." });
     }
     if (playlist || channel) {
       const youtubeKey = process.env.VELYON_YOUTUBE_API_KEY?.trim();
@@ -228,7 +232,7 @@ export function createImportHandler(fetcher = fetch) {
           if(typeof playlistId!=="string"||!/^[-\w]{8,100}$/.test(playlistId))throw new Error("Canal não encontrado ou sem vídeos públicos.");
           channelTitle=typeof entry?.snippet?.title==="string"?entry.snippet.title.slice(0,250):"Canal do YouTube";
         }
-        const expanded = await youtubePlaylist(playlistId!, page as string|undefined, fetcher, youtubeKey);
+        const expanded = await youtubePlaylist(playlistId!, page as string|undefined, fetcher, youtubeKey, pageSize as ImportPageSize);
         if(channel){expanded.title=channelTitle;result.messages.push("Vídeos de "+channelTitle+". Revise individualmente antes de publicar.");}
         playlistContext = expanded;
         links = expanded.links;

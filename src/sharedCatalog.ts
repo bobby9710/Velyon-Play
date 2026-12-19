@@ -7,6 +7,9 @@ export type SharedCatalog = { version: 1; revision: number; driveEdits?: DriveEd
 export function seriesName(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
 }
+// Leave headroom below the hosting service's request/response payload ceiling.
+export const sharedCatalogMaxBytes = 3 * 1024 * 1024;
+export const sharedCatalogSizeError = "O catálogo atingiu o limite de 3 MB. Nenhum conteúdo foi alterado. Entre em contato com o administrador para ampliar o armazenamento do catálogo.";
 export const sharedCatalogUrl = "/api/catalog-shared";
 
 const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "www.youtube-nocookie.com", "youtu.be"]);

@@ -1,7 +1,7 @@
 import {sameMetadataTitle,type MetadataMatch} from "./metadataSources";
 import { useState } from "react";
 import type { Item } from "./catalog";
-import { canReclassifyImport, catalogImportUrl, importedEntries, importLimit, sourceKey, youtubePlaylistId, youtubeChannelInput,
+import { canReclassifyImport, catalogImportUrl, importedEntries, importLimit, importPageSizes, type ImportPageSize, sourceKey, youtubePlaylistId, youtubeChannelInput,
   type ImportDraft, type ImportResult } from "./catalogImport";
 import { seriesName, videoSource } from "./sharedCatalog";
 import { apiFetch } from "./apiBase";
@@ -18,7 +18,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
   const [approveKids, setApproveKids] = useState(false);
   const [drafts, setDrafts] = useState<(ImportDraft & { selected: boolean })[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
-  const [next, setNext] = useState<{ link: string; page: string }>();
+  const [next, setNext] = useState<{ link: string; page: string; pageSize?: ImportPageSize }>();
+  const [pageSize, setPageSize] = useState<ImportPageSize>(10);
   const [working, setWorking] = useState(false);
   const [reviewPage, setReviewPage] = useState(0);
   const [pagesLoaded, setPagesLoaded] = useState(0);
@@ -31,6 +32,10 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
   const channelInput = !!youtubeChannelInput(input.trim());
   const playlistInput = !!youtubePlaylistId(input.trim()) || channelInput;
   const published = new Map(items.map(item => [sourceKey(item), item]));
+  const available = (draft: ImportDraft) => {
+    const current = published.get(sourceKey(videoSource(draft.url)));
+    return !draft.blocked && (!current || (kidsMode ? !current.kidsApproved : canReclassifyImport(draft, current)));
+  };
   const needsLicense = selected.some(draft => !published.has(sourceKey(videoSource(draft.url))));
   const groups = new Set(selected.filter(draft => draft.kind !== "Filme" && draft.seriesTitle.trim())
     .map(draft => JSON.stringify([draft.kind, seriesName(draft.seriesTitle)])));
@@ -128,6 +133,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
       setMessages(["Cole de 1 a " + importLimit + " links HTTPS."]);
       return;
     }
+    const bounded = kidsMode || !!youtubeChannelInput(links[0]);
+    const requestedSize = continuation?.pageSize ?? (bounded && links.length === 1 && (youtubeChannelInput(links[0]) || youtubePlaylistId(links[0])) ? pageSize : undefined);
     setWorking(true);
     setMessages([]);
     setPagesLoaded(0);
@@ -143,7 +150,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
         const response = await apiFetch(catalogImportUrl, {
           method: "POST", cache: "no-store",
           headers: { Authorization: "Bearer " + adminKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ links, playlistPage: token }),
+          body: JSON.stringify({ links, playlistPage: token, pageSize: requestedSize }),
         });
         if (response.redirected) throw new Error("Reabra a prévia com sua sessão da Vercel ativa.");
         const result = await response.json().catch(() => null) as (ImportResult & { error?: string }) | null;
@@ -153,7 +160,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
         for (const warning of result.messages) warnings.add(warning);
         token = result.nextPlaylistPage;
         setPagesLoaded(++loaded);
-      } while (whole && token && loaded < 25);
+      } while (whole && !bounded && token && loaded < 25);
     } catch (error) { warnings.add((error as Error).message); }
     if (loaded) {
       const importedDrafts = [...collected.values()];
@@ -170,7 +177,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
       });
       setDrafts(await enrichBatch(review, warnings));
       if (importedDrafts.some(draft => draft.genre === "Musical")) setApproveKids(true);
-      setNext(token && !seen.has(token) ? { link: links[0], page: token } : undefined);
+      setNext(token && !seen.has(token) ? { link: links[0], page: token, pageSize: requestedSize } : undefined);
       if (!collected.size) warnings.add("Nenhum link reconhecido neste lote.");
     }
     setWorking(false);
@@ -207,21 +214,30 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
   return <details className="catalog-import" open>
     <summary data-focusable>{kidsMode?"Adicionar vídeos ao Kids":"Importar links em lote"}</summary>
     <label>Links dos vídeos<textarea data-focusable rows={4} value={input} disabled={disabled}
-      placeholder={kidsMode?"Cole um @canal, link de canal, playlist ou até "+importLimit+" links": "Cole uma playlist ou até " + importLimit + " links individuais"} onChange={event => {
+      placeholder={kidsMode?"Cole um @canal, link de canal, playlist ou até "+importLimit+" links": "Cole um canal, uma playlist ou até " + importLimit + " links individuais"} onChange={event => {
         setInput(event.target.value);
         setNext(undefined);
+        setDrafts([]);
+        setMessages([]);
       }}/></label>
+    {playlistInput && (kidsMode || channelInput) && <label>Vídeos por análise<select data-focusable value={pageSize} disabled={disabled || drafts.length > 0 || !!next} onChange={event => setPageSize(Number(event.target.value) as ImportPageSize)}>
+      {importPageSizes.map(size => <option key={size} value={size}>{size} vídeos</option>)}
+    </select></label>}
     <button data-focusable type="button" disabled={disabled || !input.trim()} onClick={() => void analyze()}>
       {working ? "Analisando…" : "Analisar links"}
     </button>
-    {playlistInput && <button data-focusable type="button" disabled={disabled} onClick={() => void analyze(undefined, true)}>
-      {channelInput?"Analisar vídeos do canal":"Analisar playlist inteira"}
+    {playlistInput && !kidsMode && !channelInput && <button data-focusable type="button" disabled={disabled} onClick={() => void analyze(undefined, true)}>
+      Analisar playlist inteira
     </button>}
     {working && pagesLoaded > 0 && <p role="status">Páginas analisadas · {pagesLoaded}</p>}
     {drafts.length > 0 && <>
       {kidsMode?<p className="kids-import-notice">Revise os vídeos selecionados e confirme a autorização. Ao publicar, serão aprovados para o Kids.</p>:<label><input data-focusable type="checkbox" checked={approveKids} disabled={disabled}
         onChange={event => setApproveKids(event.target.checked)}/> Aprovar para o Kids os vídeos publicados neste lote</label>}
       <p>Itens selecionados · {selected.length} de {drafts.length} | Obras agrupadas · {groups.size}</p>
+      {(kidsMode || channelInput) && <div className="catalog-import-actions">
+        <button data-focusable type="button" disabled={disabled || !drafts.some(draft => !draft.selected && available(draft))} onClick={() => setDrafts(current => current.map(draft => ({...draft, selected: available(draft)})))}>Selecionar disponíveis</button>
+        <button data-focusable type="button" disabled={disabled || !selected.length} onClick={() => setDrafts(current => current.map(draft => ({...draft, selected:false})))}>Desmarcar todos</button>
+      </div>}
       {playlistInput && <fieldset disabled={disabled}>
         <legend>Classificação do lote</legend>
         <label>Nome do desenho animado<input data-focusable maxLength={250} value={animationTitle}
@@ -246,7 +262,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
         const index = firstVisible + offset;
         return <fieldset key={draft.url} disabled={disabled}>
         <legend>{draft.seriesTitle ? draft.seriesTitle + " · " : ""}{draft.title || "Título a revisar"}</legend>
-        <label><input data-focusable type="checkbox" checked={draft.selected} disabled={draft.blocked}
+        <label><input data-focusable type="checkbox" checked={draft.selected} disabled={draft.blocked || (kidsMode && !available(draft))}
           onChange={event => edit(index, { selected: event.target.checked })}/> Incluir na publicação</label>
         {draft.original && <p>Original · {draft.original}</p>}
         {draft.notice && <p>{draft.notice}</p>}
@@ -296,8 +312,8 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
       </button>
     </>}
     {next && <div>
-      {drafts.length > 0 && <p>A playlist tem mais vídeos. Publique os selecionados desta página antes de avançar.</p>}
-      <button data-focusable type="button" disabled={disabled} onClick={() => void analyze(next)}>{channelInput?"Analisar próximos vídeos do canal":"Analisar próxima página da playlist"}</button>
+      {drafts.length > 0 && <p>Há mais vídeos disponíveis. Publique os selecionados deste lote antes de avançar, ou desmarque todos para pular o lote.</p>}
+      <button data-focusable type="button" disabled={disabled || ((kidsMode || channelInput) && selected.length > 0)} onClick={() => void analyze(next)}>{channelInput?"Analisar próximos vídeos do canal":"Analisar próxima página da playlist"}</button>
     </div>}
     {!!messages.length && <ul role="status">{messages.map((message, index) => <li key={index}>{message}</li>)}</ul>}
   </details>;

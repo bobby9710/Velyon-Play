@@ -258,16 +258,19 @@ test("channel import uses official upload playlist and requires admin review",as
     if(url.pathname.endsWith("/playlists"))return Response.json({items:[{snippet:{title:"Uploads"}}]});
     if(url.pathname.endsWith("/playlistItems")){
       assert.equal(url.searchParams.get("playlistId"),uploads);
+      assert.equal(url.searchParams.get("maxResults"),"5");
       return Response.json({items:[{contentDetails:{videoId:"aaaaaaaaaaa"},snippet:{position:0}},{contentDetails:{videoId:"bbbbbbbbbbb"},snippet:{position:1}}],nextPageToken:"NEXT"});
     }
     if(url.pathname.endsWith("/videos"))return Response.json({items:[{id:"aaaaaaaaaaa",snippet:{title:"Aprenda as cores"},contentDetails:{duration:"PT4M"},status:{embeddable:true}},{id:"bbbbbbbbbbb",snippet:{title:"Vídeo indisponível"},status:{embeddable:false}}]});
     throw Error("Unexpected provider");
   });
-  async function request(authorization,link="https://www.youtube.com/@infantil/videos"){
-    let status=200,data;await handler({method:"POST",body:{links:[link]},headers:{authorization}},{setHeader(){},status(n){status=n;return this},json(x){data=x}});
+  async function request(authorization,link="https://www.youtube.com/@infantil/videos",pageSize=5){
+    let status=200,data;await handler({method:"POST",body:{links:[link],...(link.includes("youtube.com")&&{pageSize})},headers:{authorization}},{setHeader(){},status(n){status=n;return this},json(x){data=x}});
     return {status,data};
   }
   assert.equal((await request("Bearer wrong")).status,401);
+  assert.equal(called.length,0);
+  assert.equal((await request("Bearer "+key,undefined,500)).status,400);
   assert.equal(called.length,0);
   const {data}=await request("Bearer "+key);
   assert.equal(data.nextPlaylistPage,"NEXT");
