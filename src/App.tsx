@@ -17,7 +17,7 @@ import HomeRows, { LoadingPosters } from "./HomeRows";
 
 import { TitleArt, EpisodeGuide, RelatedTitles } from "./TitleDetails";
 import { flushSync } from "react-dom";
-import { lazy, Suspense, useEffect,useRef,useState,useMemo,useCallback } from "react";
+import { lazy, Suspense, useEffect,useLayoutEffect,useRef,useState,useMemo,useCallback } from "react";
 import type { SettingsSection } from "./SettingsScreen";
 import { readSpotlightSettings, saveSpotlightSettings, type SpotlightSettings } from "./spotlightSettings";
 import { recordPlayback, sourceHostname } from "./playbackMetrics";
@@ -383,50 +383,7 @@ const curated = useMemo(() => kids ? [] : sharedCatalog?.featuredIds?.flatMap(id
   sharedCatalog.items.find(item => item.id === id) ?? []) ?? [],[kids,sharedCatalog]);
 const highlights = curated.length ? uniqueWorks(curated) : items.filter(item => !kids && item.kind === "Filme" && (item.durationMinutes || 0) >= 40).slice(0, 8);
 useEffect(()=>saveList(profileKey("velyon-favorites"),favorites),[favorites]);useEffect(()=>saveList(profileKey("velyon-history"),history),[history]);
-useEffect(() => {
-  const key = (event: KeyboardEvent) => {
-    const direction = remoteKey(event);
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    if(page==="Shorts"&&document.querySelector(".vs-fullscreen")&&["Escape","GoBack"].includes(direction)){
-      event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent("velyon-shorts-exit"));return;
-    }
-    if(page==="Shorts"&&!open&&target?.closest(".vs-feed")&&((!document.querySelector(".vs-comments")&&(["PageUp","PageDown","ChannelUp","ChannelDown"].includes(direction)||(["ArrowDown","ArrowUp"].includes(direction)&&!(tvPlatform()&&target.matches("button")))||(target.matches(".vs-feed")&&direction==="ArrowRight")))||(direction==="Escape"&&document.querySelector(".vs-comments"))))return;
-    const editing = !!target && (target.matches("input,textarea,select") || target.isContentEditable);
-    if (playing && !miniPlayer && playing.kind !== "Canal" && !editing &&
-        ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", "[", "]"].includes(direction)) {
-      const list = playbackQueueRef.current || (playing.seriesId ? episodesFor(items, playing.seriesId) : []);
-      const index = list.findIndex(entry => entry.id === playing.id);
-      const delta = ["ArrowLeft", "PageUp", "["].includes(direction) ? -1 : 1;
-      const next = index >= 0 ? list[index + delta] : undefined;
-      if (next) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        void play(next);
-      }
-      return;
-    }
-    if (playing?.kind === "Canal" && !playing.demo &&
-        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ChannelUp", "ChannelDown", "PageUp", "PageDown"].includes(direction)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const delta = ["ArrowRight", "ArrowDown", "ChannelUp", "PageUp"].includes(direction) ? 1 : -1;
-      switchChannel(delta);
-      return;
-    }
-    if (direction === "Escape" || direction === "GoBack") {
-      event.preventDefault();
-      goBack();
-      return;
-    }
-    const selector = playing && !miniPlayer
-      ? ".player-overlay button,.player-overlay a[data-focusable],.player-overlay select,.player-overlay input,.samsung-player button,.samsung-player select"
-      : page==="Jogos"&&document.querySelector(".kg-immersive") ? ".kg-immersive [data-focusable]" : detail ? ".detail [data-focusable]" : open ? ".sidebar [data-focusable]" : "[data-focusable]";
-    if(target?.matches(".vm-grab") && direction.startsWith("Arrow")) return;
-    moveDirectionalFocus(event, selector);
-  };
-  window.addEventListener("keydown", key, true);
-  return () => window.removeEventListener("keydown", key, true);
-}, [playing, miniPlayer, detail, page, open, infoOpen, channelScope, channelGenre, query, sortOrder, items, fullIds]);
+
 const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuationGroups=new Set<string>();const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>{if(!i||i.kind==="Canal"||progressOf(i.id)<=0)return false;const group=i.seriesId?"series:"+i.seriesId:"item:"+i.id;if(continuationGroups.has(group))return false;continuationGroups.add(group);return true});
 // Reuse only display edits for this profile's history. Playback still requires a live Drive item.
 const resumeKey = profileKey("velyon-resume-edits");
@@ -492,7 +449,7 @@ if (useMusicDock || drivePreview(item.stream)) {
   setPlaying(item);
   return;
 }
-nativeBusy.current=true;setDetail(null);setHistory(h=>[item.id,...h.filter(x=>x!==item.id)].slice(0,30));if(!Capacitor.isNativePlatform()&&!((window as Window & {__TAURI__?:unknown}).__TAURI__)&&(item.youtubeId||item.spallaLiveId)&&!sourcesFor(item).length){setPlaying(item);nativeBusy.current=false;refreshProgress(n=>n+1);return}try{const desktop=(window as Window & {__TAURI__?:{core:{invoke:(cmd:string,args:Record<string,string|number|boolean>)=>Promise<number|null>}}}).__TAURI__;if(desktop&&item.stream&&item.kind!=="Anime"&&!isAnimeBroadcast(item)&&!item.seriesId){setDesktopStatus("Reproduzindo em MPV. Feche a janela do player para retornar.");const sources=sourcesFor(item,"desktop");for(const url of sources){try{const position=await desktop.core.invoke("desktop_play",{url,title:item.title,position:item.kind==="Canal"?0:progressOf(item.id),live:item.kind==="Canal"&&!item.demo});try{const key=profileKey("velyon-progress-" + item.id);if(item.kind==="Canal"||position===0)localStorage.removeItem(key);else if(typeof position==="number"&&position>0)localStorage.setItem(key,String(position))}catch{}sourceWorked(item.id,"desktop",url);setDesktopStatus("");return}catch(e){if(String(e).includes("MPV indisponível"))break;sourceFailed(item.id,"desktop",url)}}setDesktopStatus("");setPlaying(item);return}let current=item;while(true){const nativeQueue=playbackQueueRef.current||(current.seriesId?episodesFor(items,current.seriesId):[]);const nativeIndex=nativeQueue.findIndex(entry=>entry.id===current.id);const result=await nativePlay(current.id,current.title,sourcesFor(current,"android"),current.kind==="Canal"&&!current.demo,nativeIndex>0,nativeIndex>=0&&nativeIndex<nativeQueue.length-1);if(result==="unavailable"||result==="failed"){setPlaying(current);break}if(result==="previous"||result==="next"){if(current.kind==="Canal"){const channels=channelQueue(current);const index=channels.findIndex(i=>i.id===current.id);if(index<0||channels.length<2)break;current=channels[(index+(result==="next"?1:-1)+channels.length)%channels.length]}else{const list=playbackQueueRef.current||(current.seriesId?episodesFor(items,current.seriesId):[]);const index=list.findIndex(entry=>entry.id===current.id);const target=index>=0?list[index+(result==="next"?1:-1)]:undefined;if(!target)break;current=target}setHistory(h=>[current.id,...h.filter(id=>id!==current.id)].slice(0,30));continue}if(result!=="completed")break;const queue=playbackQueueRef.current;if(queue){const index=queue.findIndex(entry=>entry.id===current.id);const next=queue[index+1];if(!next)break;current=next;setHistory(h=>[current.id,...h.filter(id=>id!==current.id)].slice(0,30));continue}if(!autoAdvance||!current.seriesId)break;const list=episodesFor(items,current.seriesId);const idx=list.findIndex(i=>i.id===current.id);const next=idx>=0?list[idx+1]:undefined;if(!next||next.id===current.id)break;current=next;const nextId=current.id;setHistory(h=>[nextId,...h.filter(x=>x!==nextId)].slice(0,30))}}finally{nativeBusy.current=false;refreshProgress(n=>n+1)}}
+nativeBusy.current=true;setDetail(null);setHistory(h=>[item.id,...h.filter(x=>x!==item.id)].slice(0,30));if(!Capacitor.isNativePlatform()&&!((window as Window & {__TAURI__?:unknown}).__TAURI__)&&(item.kind==="Canal"||(item.youtubeId||item.spallaLiveId)&&!sourcesFor(item).length)){setPlaying(item);nativeBusy.current=false;refreshProgress(n=>n+1);return}try{const desktop=(window as Window & {__TAURI__?:{core:{invoke:(cmd:string,args:Record<string,string|number|boolean>)=>Promise<number|null>}}}).__TAURI__;if(desktop&&item.stream&&item.kind!=="Anime"&&!isAnimeBroadcast(item)&&!item.seriesId){setDesktopStatus("Reproduzindo em MPV. Feche a janela do player para retornar.");const sources=sourcesFor(item,"desktop");for(const url of sources){try{const position=await desktop.core.invoke("desktop_play",{url,title:item.title,position:item.kind==="Canal"?0:progressOf(item.id),live:item.kind==="Canal"&&!item.demo});try{const key=profileKey("velyon-progress-" + item.id);if(item.kind==="Canal"||position===0)localStorage.removeItem(key);else if(typeof position==="number"&&position>0)localStorage.setItem(key,String(position))}catch{}sourceWorked(item.id,"desktop",url);setDesktopStatus("");return}catch(e){if(String(e).includes("MPV indisponível"))break;sourceFailed(item.id,"desktop",url)}}setDesktopStatus("");setPlaying(item);return}let current=item;while(true){const nativeQueue=playbackQueueRef.current||(current.seriesId?episodesFor(items,current.seriesId):[]);const nativeIndex=nativeQueue.findIndex(entry=>entry.id===current.id);const result=await nativePlay(current.id,current.title,sourcesFor(current,"android"),current.kind==="Canal"&&!current.demo,nativeIndex>0,nativeIndex>=0&&nativeIndex<nativeQueue.length-1);if(result==="unavailable"||result==="failed"){setPlaying(current);break}if(result==="previous"||result==="next"){if(current.kind==="Canal"){const channels=channelQueue(current);const index=channels.findIndex(i=>i.id===current.id);if(index<0||channels.length<2)break;current=channels[(index+(result==="next"?1:-1)+channels.length)%channels.length]}else{const list=playbackQueueRef.current||(current.seriesId?episodesFor(items,current.seriesId):[]);const index=list.findIndex(entry=>entry.id===current.id);const target=index>=0?list[index+(result==="next"?1:-1)]:undefined;if(!target)break;current=target}setHistory(h=>[current.id,...h.filter(id=>id!==current.id)].slice(0,30));continue}if(result!=="completed")break;const queue=playbackQueueRef.current;if(queue){const index=queue.findIndex(entry=>entry.id===current.id);const next=queue[index+1];if(!next)break;current=next;setHistory(h=>[current.id,...h.filter(id=>id!==current.id)].slice(0,30));continue}if(!autoAdvance||!current.seriesId)break;const list=episodesFor(items,current.seriesId);const idx=list.findIndex(i=>i.id===current.id);const next=idx>=0?list[idx+1]:undefined;if(!next||next.id===current.id)break;current=next;const nextId=current.id;setHistory(h=>[nextId,...h.filter(x=>x!==nextId)].slice(0,30))}}finally{nativeBusy.current=false;refreshProgress(n=>n+1)}}
 function startMusicMix(queue: Item[]) { if (!queue.length) return; const shuffled = queue; const first = shuffled[0]; playbackQueueRef.current = shuffled; setPlaybackQueue(shuffled); void play(first); }
  function toggle(item:Item){setFavorites(f=>f.includes(item.id)?f.filter(x=>x!==item.id):[...f,item.id])}
 const episodeList=playing?.seriesId?episodesFor(items,playing.seriesId):[];const episodeIndex=episodeList.findIndex(i=>i.id===playing?.id);const previousEpisode=episodeIndex>0?episodeList[episodeIndex-1]:undefined;const nextEpisode=episodeIndex>=0?episodeList[episodeIndex+1]:undefined;const queueIndex=playing&&playbackQueue?playbackQueue.findIndex(item=>item.id===playing.id):-1;const queuedPrevious=queueIndex>0?playbackQueue?.[queueIndex-1]:undefined;const queuedNext=queueIndex>=0?playbackQueue?.[queueIndex+1]:undefined;const playbackPrevious=playbackQueue?queuedPrevious:previousEpisode;const playbackNext=playbackQueue?queuedNext:nextEpisode;const filtered=useMemo(()=>items.filter(i=>page==="Início"||page==="Pesquisar"||page==="Favoritos"&&favorites.includes(i.id)||page==="Histórico"&&history.includes(i.id)||page==="TV ao Vivo"&&channelInScope(i,channelScope,fullIds)||page==="Filmes"&&i.kind==="Filme"||page==="Séries"&&i.kind==="Série"||page==="Animes"&&i.kind==="Anime"||page==="Curtas"&&isShort(i)||page==="Doramas"&&isDorama(i)||page==="Música"&&isMusic(i)),[items,page,favorites,history,channelScope,fullIds]);const channelGenres=useMemo(()=>["Todos",...Array.from(new Set(items.filter(i=>channelInScope(i,channelScope,fullIds)).map(i=>i.genre))).sort()],[items,channelScope,fullIds]);const entertainment=["Filmes","Séries","Animes","Doramas","Curtas","Música"].includes(page);const genres=useMemo(()=>["Todos",...Array.from(new Set(filtered.map(i=>i.genre))).sort()],[filtered]);const years=useMemo(()=>Array.from(new Set(filtered.flatMap(i=>i.year?[i.year]:[]))).sort((a,b)=>b-a),[filtered]);const [shortOnly, setShortOnly] = useState(false);
@@ -524,7 +481,7 @@ const isEpisodeResult = (item: Item) => !kids&&page==="Pesquisar"?searchEpisodes
 const matching=useMemo(()=>!kids&&page==="Pesquisar"?adultSearch.map(hit=>hit.item):filtered.filter(item => page !== "Pesquisar" || searchKind === "Todos" || searchKind === item.kind).filter(item => page !== "Filmes" || !shortOnly || (item.durationMinutes != null && item.durationMinutes > 0 && item.durationMinutes <= 10)).filter(i=>!entertainment||yearFilter==="Todos"||String(i.year)===yearFilter).filter(i=>!entertainment||genreFilter==="Todos"||i.genre===genreFilter).filter(i=>page!=="TV ao Vivo"||channelGenre==="Todos"||i.genre===channelGenre).filter(i=>page!=="Animes"||animeFilter==="Todos"||animeFilter==="Dublados"&&i.audioLanguages?.includes("pt-BR")||animeFilter==="Legendados"&&i.subtitleLanguages?.includes("pt-BR")).filter(i=>!words.length||matchesWords([catalogTitle(i), i.title, ...(i.alternateTitles || []), i.genre, i.description, episodeCode(i)].join(" "))).sort((a,b)=>page==="Histórico"?(historyOrder.get(a.id) ?? Infinity) - (historyOrder.get(b.id) ?? Infinity):sortOrder==="az"?a.title.localeCompare(b.title,"pt-BR"):sortOrder==="za"?b.title.localeCompare(a.title,"pt-BR"):0),[filtered,page,kids,adultSearch,searchKind,shortOnly,entertainment,yearFilter,genreFilter,channelGenre,animeFilter,query,sortOrder,history]);
 // Keep the full filtered order, including channels beyond the first rendered page.
 function channelQueue(current: Item) {
-  if (page === "TV ao Vivo" && matching.some(item => item.id === current.id)) return matching;
+  if ((page === "TV ao Vivo" || page === "Pesquisar") && matching.some(item => item.id === current.id)) return matching.filter(item=>item.kind==="Canal");
   return items.filter(item => channelInScope(item, "all", fullIds));
 }
 
@@ -537,6 +494,52 @@ function switchChannel(delta: number) {
   void play(next);
 }
 
+// Install the remote listener before paint so a newly displayed channel cannot
+// receive a command from the previous render's playback state.
+useLayoutEffect(() => {
+  const key = (event: KeyboardEvent) => {
+    const direction = remoteKey(event);
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if(page==="Shorts"&&document.querySelector(".vs-fullscreen")&&["Escape","GoBack"].includes(direction)){
+      event.preventDefault();event.stopImmediatePropagation();window.dispatchEvent(new CustomEvent("velyon-shorts-exit"));return;
+    }
+    if(page==="Shorts"&&!open&&target?.closest(".vs-feed")&&((!document.querySelector(".vs-comments")&&(["PageUp","PageDown","ChannelUp","ChannelDown"].includes(direction)||(["ArrowDown","ArrowUp"].includes(direction)&&!(tvPlatform()&&target.matches("button")))||(target.matches(".vs-feed")&&direction==="ArrowRight")))||(direction==="Escape"&&document.querySelector(".vs-comments"))))return;
+    const editing = !!target && (target.matches("input,textarea,select") || target.isContentEditable);
+    if (playing && !miniPlayer && playing.kind !== "Canal" && !editing &&
+        ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", "[", "]"].includes(direction)) {
+      const list = playbackQueueRef.current || (playing.seriesId ? episodesFor(items, playing.seriesId) : []);
+      const index = list.findIndex(entry => entry.id === playing.id);
+      const delta = ["ArrowLeft", "PageUp", "["].includes(direction) ? -1 : 1;
+      const next = index >= 0 ? list[index + delta] : undefined;
+      if (next) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void play(next);
+      }
+      return;
+    }
+    if (playing?.kind === "Canal" && !playing.demo &&
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ChannelUp", "ChannelDown", "PageUp", "PageDown"].includes(direction)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const delta = ["ArrowRight", "ArrowDown", "ChannelUp", "PageUp"].includes(direction) ? 1 : -1;
+      switchChannel(delta);
+      return;
+    }
+    if (direction === "Escape" || direction === "GoBack") {
+      event.preventDefault();
+      goBack();
+      return;
+    }
+    const selector = playing && !miniPlayer
+      ? ".player-overlay button,.player-overlay a[data-focusable],.player-overlay select,.player-overlay input,.samsung-player button,.samsung-player select"
+      : page==="Jogos"&&document.querySelector(".kg-immersive") ? ".kg-immersive [data-focusable]" : detail ? ".detail [data-focusable]" : open ? ".sidebar [data-focusable]" : "[data-focusable]";
+    if(target?.matches(".vm-grab") && direction.startsWith("Arrow")) return;
+    moveDirectionalFocus(event, selector);
+  };
+  window.addEventListener("keydown", key, true);
+  return () => window.removeEventListener("keydown", key, true);
+}, [playing, miniPlayer, detail, page, open, infoOpen, channelScope, channelGenre, query, sortOrder, items, fullIds, matching]);
 const animeChannels = page==="Animes" && animeFilter==="Todos"
   ? items.filter(item => isAnimeBroadcast(item)
     && normalize(item.title).includes(normalize(query)))
