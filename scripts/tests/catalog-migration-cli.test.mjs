@@ -22,7 +22,7 @@ test("Migration CLI: explicit confirmation, dry run, export, idempotence, latest
   const out=join(dir,"backup.json");
   const original=parseSharedCatalog({version:1,revision:5,items:Array.from({length:500},(_,i)=>({
     id:"shared-cli-"+i,title:"Filme fictício "+i,kind:"Filme",genre:"Animação",
-    description:"Sinopse de teste",stream:"https://example.invalid/cli/"+i+".mp4",
+    description:"Sinopse de teste",stream:"https://example.invalid/cli/"+i+".mp4",sourcePage:"https://example.invalid/cli/"+i+".mp4",
     image:"https://example.invalid/cli/"+i+".jpg",license:"Fixture",kidsApproved:i===0,metadataSources:["TMDB"],
   })),featuredIds:["shared-cli-0"],hiddenShelves:["Música"]});
   const invoke=async(mode,...args)=>{

@@ -16,7 +16,7 @@ test("Catalog v2 browser + real fixture MongoDB: 10k, Kids approval, shelves and
   const store=new CatalogStore(client,db,scope);
   const item=i=>({id:"shared-browser-"+i,title:"Filme fictício número "+i,kind:"Filme",genre:"Animação",
     description:"Sinopse exclusivamente fictícia. ".repeat(45),image:"https://example.invalid/capas/"+i+".jpg",
-    stream:"https://example.invalid/videos/"+i+".mp4",license:"Fixture",audioLanguages:["pt-BR"],
+    stream:"https://example.invalid/videos/"+i+".mp4",sourcePage:"https://example.invalid/videos/"+i+".mp4",license:"Fixture",audioLanguages:["pt-BR"],
     metadataSources:["TMDB"],addedAt:i});
   const original=parseSharedCatalog({version:1,revision:1,items:Array.from({length:1000},(_,i)=>item(i))});
   const changes=[],pageCounts={public:0,admin:0};
