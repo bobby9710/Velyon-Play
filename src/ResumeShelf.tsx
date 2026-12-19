@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import BrowseShelf from "./BrowseShelf";
 import type { Item } from "./catalog";
 import { profileKey } from "./profiles";
+import { dismissalKey, dismissalMarker } from "./experience";
 
 type Props = {
   items: Item[];
@@ -24,7 +25,7 @@ function positionText(seconds: number, duration: number) {
 }
 
 export default function ResumeShelf({ items, progressOf, play, refresh, fallback }: Props) {
-  const [removed, setRemoved] = useState<{ key: string; title: string; value: string; keyboard: boolean }[]>([]);
+  const [removed, setRemoved] = useState<{ key: string; title: string; value: string; keyboard: boolean; series?: boolean }[]>([]);
   const undoButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!removed.length) return;
@@ -36,6 +37,14 @@ export default function ResumeShelf({ items, progressOf, play, refresh, fallback
   function remove(item: Item, keyboard: boolean) {
     const key = profileKey("velyon-progress-" + item.id);
     try {
+      if (item.seriesId) {
+        const seriesKey = profileKey(dismissalKey(item));
+        const marker = dismissalMarker(item, progressOf(item.id));
+        localStorage.setItem(seriesKey, marker);
+        setRemoved(previous => [...previous, { key: seriesKey, title: item.title, value: marker, keyboard, series: true }]);
+        refresh();
+        return;
+      }
       const value = localStorage.getItem(key);
       if (!value) return;
       localStorage.removeItem(key);
@@ -47,8 +56,10 @@ export default function ResumeShelf({ items, progressOf, play, refresh, fallback
   function undo() {
     try {
       // Never replace a newer position saved by another session.
-      for (const { key, value } of removed) {
-        if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+      for (const { key, value, series } of removed) {
+        if (series) {
+          if (localStorage.getItem(key) === value) localStorage.removeItem(key);
+        } else if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
       }
       setRemoved([]);
       refresh();

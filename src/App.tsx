@@ -43,6 +43,7 @@ import ProfileAvatar from "./ProfileAvatar";
 import { moveDirectionalFocus } from "./directionalFocus";
 import LiveSchedule from "./LiveSchedule";
 import ResumeShelf from "./ResumeShelf";
+import { resumeGroup, resumeCandidates, dismissalKey, isResumeDismissed } from "./experience";
 const DiscoveryInterests=lazy(()=>import("./DiscoveryInterests"));
 const KidsWelcome=lazy(()=>import("./KidsWelcome"));
 const MusicPage = lazy(() => import("./music/MusicPage"));
@@ -144,7 +145,7 @@ return <div className={"player-overlay premium-player"+(live?" live-player":"")+
   {!live && <button aria-label="Retroceder 10 segundos" onClick={()=>seek(-10)}><RotateCcw size={20}/>10</button>}
   <button className="transport-play" aria-label={paused?"Reproduzir":"Pausar"} onClick={togglePlayback}>{paused?<Play size={21}/>:<Pause size={21}/>}</button>
   {!live && <button aria-label="Avançar 10 segundos" onClick={()=>seek(10)}><RotateCw size={20}/>10</button>}
-  <span>{live?"Transmissão ao vivo":fmt(clock)+" / "+(duration?fmt(duration):"AO VIVO")}</span><button aria-label={muted?"Ativar som":"Silenciar"} onClick={()=>{if(ref.current)ref.current.muted=!ref.current.muted}}>{muted?<VolumeX/>:<Volume2/>}</button>{!live&&<VideoTools video={ref}/> }{audio.length>0&&<select data-focusable aria-label="Áudio" value={audioId} onChange={e=>{const n=Number(e.target.value);const hls=engine.current;
+  <span>{live?"Transmissão ao vivo":fmt(clock)+" / "+(duration?fmt(duration):"AO VIVO")}</span><button aria-label={muted?"Ativar som":"Silenciar"} onClick={()=>{if(ref.current)ref.current.muted=!ref.current.muted}}>{muted?<VolumeX/>:<Volume2/>}</button>{!live&&<VideoTools video={ref} persist={!isMusic(item)}/> }{audio.length>0&&<select data-focusable aria-label="Áudio" value={audioId} onChange={e=>{const n=Number(e.target.value);const hls=engine.current;
 if(hls?.audioTracks[n]) {
   rememberTrack("audio", hls.audioTracks[n]);
   hls.audioTrack=n;
@@ -384,7 +385,11 @@ const curated = useMemo(() => kids ? [] : sharedCatalog?.featuredIds?.flatMap(id
 const highlights = curated.length ? uniqueWorks(curated) : items.filter(item => !kids && item.kind === "Filme" && (item.durationMinutes || 0) >= 40).slice(0, 8);
 useEffect(()=>saveList(profileKey("velyon-favorites"),favorites),[favorites]);useEffect(()=>saveList(profileKey("velyon-history"),history),[history]);
 
-const [,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuationGroups=new Set<string>();const continuing=history.map(id=>items.find(i=>i.id===id)).filter((i):i is Item=>{if(!i||i.kind==="Canal"||progressOf(i.id)<=0)return false;const group=i.seriesId?"series:"+i.seriesId:"item:"+i.id;if(continuationGroups.has(group))return false;continuationGroups.add(group);return true});
+const [progressRevision,refreshProgress]=useState(0);useEffect(()=>{if(!playing)refreshProgress(n=>n+1)},[playing]);const continuing=useMemo(()=>resumeCandidates(items,history,progressOf),[items,history,progressRevision]);
+const visibleContinuing=kids?continuing:continuing.filter(item=>{
+  try { return !isResumeDismissed(item,progressOf(item.id),localStorage.getItem(profileKey(dismissalKey(item)))); }
+  catch { return true; }
+});
 // Reuse only display edits for this profile's history. Playback still requires a live Drive item.
 const resumeKey = profileKey("velyon-resume-edits");
 const cachedEdits = useMemo(() => {
@@ -398,9 +403,9 @@ useEffect(() => {
   try { sessionStorage.setItem(resumeKey, JSON.stringify(edits)); } catch {}
 }, [sharedCatalog,drive.items,history,resumeKey]);
 const resumeItems = !sharedCatalog && loadingShared
-  ? applyDriveEdits(continuing.filter(item => !item.id.startsWith("drive-") ||
+  ? applyDriveEdits(visibleContinuing.filter(item => !item.id.startsWith("drive-") ||
       cachedEdits.some(edit => edit.key === item.id || edit.key === item.seriesId)), cachedEdits)
-  : continuing;
+  : visibleContinuing;
 const nativeBusy=useRef(false);const [desktopStatus,setDesktopStatus]=useState("");
 const refreshSyncedProfile = useCallback(() => {
   setFavorites(saved(profileKey("velyon-favorites")));
@@ -423,6 +428,7 @@ useEffect(()=>{
   return()=>window.removeEventListener("velyon-account-state",refresh);
 },[kids,profile.id,refreshSyncedProfile]);
 async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
+if(!kids && item.seriesId)try{localStorage.removeItem(profileKey(dismissalKey(item)))}catch{}
 if (radioMounted) flushSync(() => setRadioMounted(false));
 floating.current?.close();
 const useMusicDock = !kids && isMusic(item) && !samsungAvailable();
@@ -550,6 +556,7 @@ useEffect(() => {
   if (detail && !canOpen(detail)) setDetail(null);
   if (playing && !canOpen(playing)) setPlaying(null);
 }, [kids, items, detail, playing]);
+const detailResume=!kids&&detail?.seriesId?continuing.find(item=>item.id!==detail.id&&resumeGroup(item)===resumeGroup(detail)):undefined;
 const detailEpisodes=detail?.seriesId?episodesFor(items,detail.seriesId):[];const showSchedule = page === "TV ao Vivo" && scheduleView;
 const cards=(data:Item[])=><div className="media-grid">{data.map(item=>{
   const channel = item.kind === "Canal";
@@ -702,7 +709,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
 {desktopStatus&&<div role="status" className="desktop-status">{desktopStatus}<button onClick={()=>setDesktopStatus("")}>Fechar aviso</button></div>}</main><nav className="mobile-bottom" aria-label="Navegação principal">{nav.filter(n=>kids ? ["Início","Jogos","Shorts","Musicais","Favoritos","Sair do Kids"].includes(n.id) : ["Início","TV ao Vivo","Shorts","Pesquisar","Favoritos"].includes(n.id)).map(({id,icon:Icon})=><button key={id} aria-current={page===id?"page":undefined} className={(page===id?"active ":"")+(id==="Shorts"?"mobile-shorts":id==="Jogos"?"mobile-games":"")} onClick={()=>{navigate(id);window.scrollTo(0,0)}}>{id==="Shorts"?<span className="mobile-shorts-emblem" aria-hidden="true"><Play size={19} fill="currentColor" strokeWidth={2.5}/><span className="mobile-shorts-spark">✦</span></span>:<Icon size={21}/>}<span>{id==="TV ao Vivo"?"TV":id}</span></button>)}</nav>{detail&&canOpen(detail)&&<div className="modal-backdrop" onClick={()=>setDetail(null)}><div key={detail.id} className={detail.kind==="Canal"?"detail channel-detail":"detail title-dialog"} role="dialog" aria-modal="true" aria-label={detail.title} onClick={e=>e.stopPropagation()}><button autoFocus data-focusable className="close" onClick={()=>setDetail(null)} aria-label="Fechar"><X/></button>{detail.kind==="Canal"?<img src={detail.image} alt="" onError={e=>{if(!e.currentTarget.src.endsWith("/favicon.svg"))e.currentTarget.src=iconUrl}}/>:
   <TitleArt item={detail} progress={progressOf(detail.id)} duration={detail.durationMinutes ? formatDuration(detail.durationMinutes) : ""}/>}
 <div className="detail-body">
-{detail.kind==="Canal"&&<><span className="eyebrow">{detail.kind} · {detail.genre}</span><h2>{detail.title}</h2></>}{detail.kind==="Canal"&&<div className="detail-info"><h3>Programação</h3>{programmesFor(guide, detail.epgId).filter(p=>p.stop>now).slice(0,3).map(p=><p key={p.start}>{p.start<=now?"Agora":new Date(p.start).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · {p.title}</p>)}{!programmesFor(guide, detail.epgId).some(p=>p.stop>now)&&<p>{guideStatus==="Programação atualizada"||guideStatus.startsWith("Grade padrão")?"Sem programação para este canal":guideStatus}</p>}</div>}<div className="hero-actions detail-actions"><button data-focusable className="primary" onClick={()=>play(detail)}><Play/> {progressOf(detail.id)>0?"Continuar":"Assistir"}</button><button data-focusable className="secondary" aria-expanded={infoOpen} onClick={()=>setInfoOpen(v=>!v)}><Info/> Mais informações</button>{!kids&&<OfficialChannelLink item={detail}/>}{progressOf(detail.id)>0&&<button data-focusable className="secondary detail-icon" aria-label="Recomeçar" title="Recomeçar" onClick={()=>play(detail,true)}><RotateCcw/></button>}<button data-focusable className="secondary detail-icon" aria-label={favorites.includes(detail.id)?"Remover favorito":"Favoritar"} title={favorites.includes(detail.id)?"Remover favorito":"Favoritar"} aria-pressed={favorites.includes(detail.id)} onClick={()=>toggle(detail)}><Heart fill={favorites.includes(detail.id)?"currentColor":"none"}/></button></div>{!infoOpen && detail.kind!=="Canal" && detail.description && <p className="title-intro">{detail.description}</p>}
+{detail.kind==="Canal"&&<><span className="eyebrow">{detail.kind} · {detail.genre}</span><h2>{detail.title}</h2></>}{detail.kind==="Canal"&&<div className="detail-info"><h3>Programação</h3>{programmesFor(guide, detail.epgId).filter(p=>p.stop>now).slice(0,3).map(p=><p key={p.start}>{p.start<=now?"Agora":new Date(p.start).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · {p.title}</p>)}{!programmesFor(guide, detail.epgId).some(p=>p.stop>now)&&<p>{guideStatus==="Programação atualizada"||guideStatus.startsWith("Grade padrão")?"Sem programação para este canal":guideStatus}</p>}</div>}<div className="hero-actions detail-actions"><button data-focusable className="primary" onClick={()=>play(detail)}><Play/> {progressOf(detail.id)>0?"Continuar":"Assistir"}</button><button data-focusable className="secondary" aria-expanded={infoOpen} onClick={()=>setInfoOpen(v=>!v)}><Info/> Mais informações</button>{!kids&&<OfficialChannelLink item={detail}/>}{progressOf(detail.id)>0&&<button data-focusable className="secondary detail-icon" aria-label="Recomeçar" title="Recomeçar" onClick={()=>play(detail,true)}><RotateCcw/></button>}<button data-focusable className="secondary detail-icon" aria-label={favorites.includes(detail.id)?"Remover favorito":"Favoritar"} title={favorites.includes(detail.id)?"Remover favorito":"Favoritar"} aria-pressed={favorites.includes(detail.id)} onClick={()=>toggle(detail)}><Heart fill={favorites.includes(detail.id)?"currentColor":"none"}/></button>{detailResume&&<button data-focusable className="secondary" onClick={()=>void play(detailResume)}><Play/> Continuar série · T{detailResume.season||1} E{detailResume.episode||1}</button>}</div>{!infoOpen && detail.kind!=="Canal" && detail.description && <p className="title-intro">{detail.description}</p>}
 {infoOpen&&<div className="detail-info"><h3>Sinopse</h3><p>{detail.description}</p><p>{[detail.kind,detail.genre,detail.year,detail.durationMinutes?formatDuration(detail.durationMinutes):null,detail.rating].filter(Boolean).join(" · ")}</p>{detail.demo&&<p>Conteúdo demonstrativo, não é uma transmissão ao vivo.</p>}{detail.audioLanguages?.length&&<p>Áudio: {detail.audioLanguages.map(language=>language==="ja"?"Japonês":language).join(", ")}</p>}{detail.subtitleLanguages?.length&&<p>Legendas: {detail.subtitleLanguages.join(", ")}</p>}{!!detail.metadataSources?.length&&<p>Metadados: {detail.metadataSources.map((provider,i)=><span key={provider}>{i>0?" · ":""}{kids?provider:<a href={metadataLinks[provider]} target="_blank" rel="noreferrer">{provider}</a>}{provider==="TVmaze"&&" (CC BY-SA)"}</span>)}</p>}{detail.license&&<p>Licença: {detail.license}</p>}{!kids&&detail.trailerId&&<p><a data-focusable target="_blank" rel="noreferrer" href={"https://www.youtube.com/watch?v="+detail.trailerId}>Assistir ao trailer no YouTube</a></p>}{!kids&&detail.sourcePage&&<a href={detail.sourcePage} target="_blank" rel="noreferrer">Fonte original</a>}</div>}{!kids && eligibleForKids(detail) && !detail.id.startsWith("shared-") && <div className="detail-info">
   <button data-focusable className="secondary" aria-pressed={kidsApprovals.includes(kidsMediaKey(detail))}
     onClick={() => toggleKidsApproval(detail)}>
