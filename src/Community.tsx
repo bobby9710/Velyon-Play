@@ -10,12 +10,14 @@ import {communityCategory,uploadFolders,type CommunityCategory} from "./communit
 import type {ImportDraft} from "./catalogImport";
 import {normalizeLink,type Submission} from "./communitySource";
 import type {SharedCatalog} from "./sharedCatalog";
+import {catalogProtocolHeader,catalogProtocolVersion} from "./catalogProtocol";
+import {loadSharedCatalog} from "./catalogClient";
 import "./community.css";
 
 type ReviewFilter=Submission["status"]|"Todos";
 async function request(key?:string,body?:object,filter:ReviewFilter="Pendente"){
   const res=await apiFetch("/api/community"+(key&&!body&&filter!=="Pendente"?"?status="+encodeURIComponent(filter):""),{cache:"no-store",headers:{
-    ...(key?{Authorization:"Bearer "+key}:{}),...(body?{"Content-Type":"application/json"}:{})
+    ...(key?{Authorization:"Bearer "+key,[catalogProtocolHeader]:catalogProtocolVersion}:{}),...(body?{"Content-Type":"application/json"}:{})
   },...(body?{method:"POST",body:JSON.stringify(body)}:{})});
   const result=await res.json().catch(()=>null);
   if(!res.ok||!result)throw Error(result?.error||"Comunidade indisponível. Tente novamente.");
@@ -139,7 +141,7 @@ function CommentReview({adminKey}:{adminKey:string}){
   </details>
 }
 
-export default function Community({adminKey,onPublish,shortMode=false}:{shortMode?:boolean;adminKey?:string;onPublish?:(c:SharedCatalog)=>void}){
+export default function Community({adminKey,onPublish,shortMode=false}:{shortMode?:boolean;adminKey?:string;onPublish?:(c:SharedCatalog,modern:boolean)=>void}){
   const admin=adminKey!==undefined;
   const [uploadMode,setUploadMode]=useState(shortMode);
   const [storage,setStorage]=useState<"loading"|"ready"|"configuration"|"no-account"|"error">("loading");
@@ -239,11 +241,15 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
     if(!selected)return;
     void run(async()=>{
       const result=await request(adminKey,{action,id:selected._id,created:selected.created,draft,frame,reason});
-      if(result.catalog)onPublish?.(result.catalog);
+      if(result.catalog)onPublish?.(result.catalog,false);
+      let refreshFailed=false;
+      if(result.catalogRevision!==undefined&&onPublish){
+        try{const loaded=await loadSharedCatalog({key:adminKey});onPublish(loaded.catalog,loaded.modern)}catch{refreshFailed=true}
+      }
       const text=action==="approve"?"Aprovado e publicado no catálogo.":"Envio recusado.";
       setToast({text,kind:action==="approve"?"approved":"rejected"});
       setRows(old=>old.filter(r=>r._id!==selected._id));
-      reset();await load();setNotice(text);
+      reset();await load();setNotice(refreshFailed?text+" Atualize a lista do catálogo para ver a alteração.":text);
     });
   }
   return <div className="vc-community">

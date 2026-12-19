@@ -50,11 +50,11 @@ test("somente a conta dona vê o envio e só o Admin pode publicar ou recusar",a
   t.mock.method(MongoClient.prototype,"db",()=>({collection:name=>{
     if(!docs.has(name))docs.set(name,[]);
     const data=docs.get(name);
-    const matches=f=>d=>Object.entries(f).every(([k,v])=>d[k]===v);
+    const matches=f=>d=>Object.entries(f).every(([k,v])=>v&&typeof v==="object"&&"$ne" in v?d[k]!==v.$ne:d[k]===v);
     return {
       createIndex:async()=>"ttl",
       findOneAndUpdate:async()=>({count:1}),
-      replaceOne:async(f,row)=>{data.push(row)},
+      replaceOne:async(f,row,options={})=>{const index=data.findIndex(matches(f));if(index>=0){data[index]=row;return {matchedCount:1}}if(options.upsert){data.push(row);return {upsertedCount:1}}return {matchedCount:0}},
       findOne:async f=>data.find(matches(f)),
       find:f=>({sort:()=>({limit:()=>({toArray:async()=>data.filter(matches(f))})})}),
       updateOne:async(f,op)=>{const d=data.find(matches(f));if(d)Object.assign(d,op.$set);else data.push({...f,...op.$set});return {matchedCount:d?1:0}}

@@ -4,6 +4,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { MongoAPIError, MongoClient, MongoError, MongoInvalidArgumentError, MongoNetworkError, MongoParseError, MongoServerError,
   MongoServerSelectionError, type Collection } from "mongodb";
 import { parseSharedCatalog, sharedCatalogMaxBytes, sharedCatalogSizeError, type SharedCatalog } from "../src/sharedCatalog.ts";
+import { catalogDeltaLimit, catalogLegacyLimit, catalogProtocolHeader, catalogProtocolVersion } from "../src/catalogProtocol.ts";
+import { CatalogError, CatalogStore, assertLegacyFits, readStoredCatalog } from "../scripts/catalog-store.ts";
+export {readStoredCatalog};
 
 type CatalogCollection = Pick<Collection<SharedCatalog & { _id: string }>, "findOne" | "updateOne">;
 type Request = IncomingMessage & { body?: unknown };
@@ -16,11 +19,6 @@ let client: MongoClient | undefined;
 const empty: SharedCatalog = { version: 1, revision: 0, items: [] };
 const appOrigins = new Set(["https://localhost", "http://localhost", "capacitor://localhost"]);
 
-const optionalStoredFields = new Set([
-  "stream", "youtubeId", "trailerId", "addedAt", "year", "durationMinutes", "seriesId", "seriesTitle",
-  "season", "episode", "audioLanguages", "subtitleLanguages", "kidsApproved", "metadataSources",
-]);
-
 // Follow the same access policy as /api/acervo for private library metadata.
 function driveVisible(req: Request) {
   if (process.env.VELYON_DRIVE_PUBLIC === "1") return true;
@@ -28,13 +26,6 @@ function driveVisible(req: Request) {
   const cookie = req.headers.cookie?.match(/(?:^|;\s*)__Host-velyon-drive=(\d{13})\.([a-f0-9]{64})(?:;|$)/);
   if (!code || code.length < 32 || !cookie || Number(cookie[1]) <= Date.now()) return false;
   return timingSafeEqual(Buffer.from(cookie[2], "hex"), createHmac("sha256", code).update(cookie[1]).digest());
-}
-
-export function readStoredCatalog(stored: SharedCatalog): SharedCatalog {
-  // Earlier saves serialized omitted optional fields as BSON null.
-  const items = stored.items.map(item => Object.fromEntries(Object.entries(item)
-    .filter(([field, value]) => value !== null || !optionalStoredFields.has(field))));
-  return parseSharedCatalog({ ...stored, items });
 }
 
 function connectionError(error: unknown): string {
@@ -65,7 +56,7 @@ function connectionError(error: unknown): string {
   return "O MongoDB falhou durante a operação do catálogo. Confira os logs desta função na Vercel.";
 }
 
-export function createHandler(openCollection: (uri: string) => CatalogCollection) {
+export function createHandler(openCollection: (uri: string) => CatalogCollection, openStore?: (uri:string,scope:string)=>CatalogStore) {
   return async function handler(req: Request, res: Response) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -74,7 +65,7 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, "+catalogProtocolHeader);
       res.setHeader("Vary", "Origin");
     }
     if (req.method === "OPTIONS") {
@@ -100,15 +91,19 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
     }
     if (!uri) return res.json(empty);
 
+    const modern = req.headers[catalogProtocolHeader.toLowerCase()] === catalogProtocolVersion;
     let next: SharedCatalog | undefined;
+    let body: unknown;
     if (req.method === "POST") {
       try {
         const raw = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
         if (!raw) return res.status(400).json({ error: "Envie o catálogo para publicar." });
         if (Buffer.byteLength(raw) > sharedCatalogMaxBytes) {
-          return res.status(413).json({ error: sharedCatalogSizeError });
+          return res.status(413).json({ error: modern ? catalogDeltaLimit : sharedCatalogSizeError });
         }
-        next = parseSharedCatalog(JSON.parse(raw));
+        body = JSON.parse(raw);
+        if (!modern || (body as {format?:number}|null)?.format !== 2) next = parseSharedCatalog(body);
+        else if (!Number.isSafeInteger((body as {revision:number}).revision) || (body as {revision:number}).revision < 0) throw new Error("Revisão inválida.");
       } catch (error) {
         return res.status(400).json({ error: error instanceof Error ? error.message : "Catálogo inválido." });
       }
@@ -117,6 +112,24 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
     const _id = "catalog-" + (process.env.VERCEL_ENV || "development");
     try {
       if (/<[^>]+>/.test(uri)) throw new MongoParseError("Connection string contains a placeholder");
+      if (openStore) {
+        const store = openStore(uri,_id);
+        const result = await store.transaction(async session => {
+          if (req.method === "POST") return store.mutate(session,next ?? body,modern && !next);
+          const showDrive=!!auth||driveVisible(req);
+          const query=new URL(req.url||"/api/catalog-shared","https://localhost").searchParams;
+          const cursor=query.get("cursor")??undefined;
+          if (modern) {
+            const page=await store.page(session,cursor,showDrive);
+            if(page)return page;
+          } else if(cursor) throw new CatalogError(400,"Cursor exige o protocolo 2.");
+          const {catalog}=await store.read(session);
+          if(!showDrive)delete catalog.driveEdits;
+          assertLegacyFits(catalog,catalogLegacyLimit);
+          return catalog;
+        });
+        return res.json(result);
+      }
       const collection = openCollection(uri);
       if (!next) {
         const stored = await collection.findOne({ _id }, { projection: { _id: 0 } });
@@ -136,6 +149,8 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
       }
       return res.status(409).json({ error: "O catálogo mudou em outra sessão. Atualize a lista antes de salvar novamente." });
     } catch (error) {
+      if(error instanceof CatalogError)return res.status(error.status).json({error:error.message});
+      if(error instanceof MongoServerError && error.code===11000)return res.status(409).json({error:"O catálogo mudou em outra sessão. Atualize a lista antes de salvar novamente."});
       const diagnostic = connectionError(error);
       const kind = error instanceof MongoError ? error.name : "UnexpectedError";
       const code = error instanceof MongoError && typeof error.code === "number" ? error.code : undefined;
@@ -145,10 +160,13 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
   };
 }
 
-export default createHandler(uri => {
+function connect(uri:string){
   client ??= new MongoClient(uri, {
     serverSelectionTimeoutMS: 5_000,
     maxPoolSize: 5,
+    ignoreUndefined:true,
   });
-  return client.db("velyon_play").collection<SharedCatalog & { _id: string }>("shared_catalogs");
-});
+  return client;
+}
+export default createHandler(uri=>connect(uri).db("velyon_play").collection<SharedCatalog & {_id:string}>("shared_catalogs"),
+  (uri,scope)=>new CatalogStore(connect(uri),connect(uri).db("velyon_play"),scope));

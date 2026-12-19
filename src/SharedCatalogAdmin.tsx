@@ -18,8 +18,9 @@ import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation";
 import { orderedShelves } from "./homeShelves";
 import { ArrowUp, ArrowDown } from "lucide-react";
-import { parseSharedCatalog, seriesName, sharedCatalogUrl, sharedCatalogMaxBytes, sharedCatalogSizeError, videoSource } from "./sharedCatalog";
+import { parseSharedCatalog, seriesName, videoSource } from "./sharedCatalog";
 import type { SharedCatalog } from "./sharedCatalog";
+import { loadSharedCatalog,saveSharedCatalog } from "./catalogClient";
 
 type Kind = Exclude<Item["kind"], "Canal">;
 type Draft = {
@@ -47,27 +48,12 @@ const empty: Draft = {
   year: "", duration: "", series: "", season: 1, episode: 1, audio: "", subtitles: false, kidsApproved: false,
 };
 
-async function catalogRequest(key: string, catalog?: SharedCatalog): Promise<SharedCatalog> {
-  const body = catalog ? JSON.stringify(catalog) : undefined;
-  if (body && new TextEncoder().encode(body).byteLength > sharedCatalogMaxBytes) throw new Error(sharedCatalogSizeError);
-  const response = await apiFetch(sharedCatalogUrl, {
-    cache: "no-store",
-    headers: { Authorization: "Bearer " + key, ...(catalog && { "Content-Type": "application/json" }) },
-    ...(catalog && { method: "POST", body }),
-  }).catch(() => { throw new Error("Não foi possível acessar o painel. Verifique a conexão e se a sessão da Vercel está ativa."); });
-  if (response.redirected) throw new Error("A Vercel redirecionou a solicitação. Reabra a prévia com sua sessão ativa.");
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data) {
-    throw new Error(data?.error || "A API do catálogo retornou uma resposta inesperada (HTTP " + response.status + ").");
-  }
-  return parseSharedCatalog(data);
-}
-
 export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive }: { driveItems: Item[]; refreshDrive: (force: boolean) => Promise<void>; onUpdate: (catalog: SharedCatalog) => void }) {
   const [tab, setTab] = useState("Biblioteca");
   const [kidsTab,setKidsTab]=useState("Catálogo Kids");
   const [key, setKey] = useState("");
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
+  const modern = useRef(false);
   const [selected, select] = useState("");
   const [applyTitle, setApplyTitle] = useState(false);
   const [draft, setDraft] = useState<Draft>(empty);
@@ -217,7 +203,9 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     setBusy(true);
     try {
       if (catalog) void refreshDrive(true);
-      const updated = await catalogRequest(key.trim());
+      const loaded = await loadSharedCatalog({key:key.trim()});
+      const updated=loaded.catalog;
+      modern.current=loaded.modern;
       setRefreshId(id => id + 1);
       setShelfDraft(null);
       setCatalog(updated);
@@ -236,7 +224,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     const validated = parseSharedCatalog({ ...catalog, driveEdits, items, featuredIds, hiddenShelves, shelfOrder });
     setBusy(true);
     try {
-      const updated = await catalogRequest(key.trim(), validated);
+      const updated = await saveSharedCatalog({key:key.trim()},catalog,validated,modern.current);
       setCatalog(updated);
       onUpdate(updated);
       return true;
@@ -400,8 +388,8 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
       </section>}
       {tab==="Metadados"&&<MetadataPanel adminKey={key.trim()}/>}
       {tab==="Armazenamento"&&<StoragePanel adminKey={key.trim()}/>}
-      {tab==="Contribuições"&&<Community adminKey={key.trim()} onPublish={updated=>{
-        setCatalog(updated);onUpdate(updated);setRefreshId(id=>id+1);
+      {tab==="Contribuições"&&<Community adminKey={key.trim()} onPublish={(updated,format2)=>{
+        modern.current=format2;setCatalog(updated);onUpdate(updated);setRefreshId(id=>id+1);
       }}/>}
       <div hidden={tab !== "Biblioteca"}>
         <LibraryTable items={items} onCreate={() => editVideo("")} onEdit={v => editVideo(v.id)}/>
