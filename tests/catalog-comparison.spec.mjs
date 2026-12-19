@@ -58,6 +58,7 @@ async function exercise(browser,device,url,version,total,mode){
      // Open the category as soon as the first useful Home shelf is available.
      if(await page.getByRole("button",{name:"Abrir menu"}).isVisible())await page.getByRole("button",{name:"Abrir menu"}).click();
      await page.locator(".nav-item").filter({hasText:/^Filmes$/}).click();
+     await page.getByRole("textbox",{name:"Buscar conteúdo"}).fill("Comparison Fixture");
      await expect(page.locator(".listing .media-card").filter({hasText:"Comparison Fixture"}).first()).toBeVisible({timeout:120000});
      if(version==="0.2.27")await expect.poll(()=>metrics.scopedRequests).toBeGreaterThan(0);
      await expect(page.getByText("Atualizando catálogo…",{exact:true})).toHaveCount(0,{timeout:120000});
