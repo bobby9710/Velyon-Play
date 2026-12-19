@@ -3,14 +3,14 @@ import { BSON, MongoClient, type ClientSession, type Db, type Filter } from "mon
 import type { Item } from "../src/catalog.ts";
 import type { DriveEdit } from "../src/driveEdits.ts";
 import { parseSharedCatalog, sharedCatalogMaxBytes, sharedCatalogSizeError, type SharedCatalog } from "../src/sharedCatalog.ts";
-import { applyCatalogDelta, catalogConflict, catalogLegacyLimit, settingsOf, type CatalogPage, type CatalogSettings } from "../src/catalogProtocol.ts";
+import { applyCatalogDelta, catalogConflict, catalogLegacyLimit, settingsOf, catalogKinds, type CatalogKind, type CatalogPage, type CatalogSettings } from "../src/catalogProtocol.ts";
 import { sourceKey } from "../src/catalogImport.ts";
 
 type Legacy = SharedCatalog & {_id:string; migrated?:boolean};
 type State = {_id:string; revision:number; hasDriveEdits:boolean; settings:CatalogSettings};
 type Group = "items" | "drive";
 type Row = {scope:string; group:Group; key:string; position:number; item?:Item; edit?:DriveEdit; source?:string; episode?:string};
-type Cursor = {scope:string; revision:number; group:Group; position:number; showDrive:boolean};
+type Cursor = {scope:string; revision:number; group:Group; position:number; showDrive:boolean;kind?:CatalogKind};
 export const catalogPageSize=200;
 export const catalogPageTarget=768*1024;
 const maxEntryBytes=2*1024*1024;
@@ -57,7 +57,7 @@ function decodeCursor(raw:string):Cursor {
     if(raw.length>4096||!/^[\w-]+$/.test(raw))throw Error();
     const c=JSON.parse(Buffer.from(raw,"base64url").toString());
     if(!Number.isSafeInteger(c.revision)||c.revision<0||!["items","drive"].includes(c.group)||
-       !Number.isSafeInteger(c.position)||typeof c.scope!=="string"||typeof c.showDrive!=="boolean")throw Error();
+       !Number.isSafeInteger(c.position)||typeof c.scope!=="string"||typeof c.showDrive!=="boolean"||(c.kind!==undefined&&!catalogKinds.includes(c.kind)))throw Error();
     return c;
   }catch{throw new CatalogError(400,"Cursor de catálogo inválido.")}
 }
@@ -133,24 +133,24 @@ export class CatalogStore {
     if(doc?.migrated)throw new CatalogError(503,"Estado do catálogo indisponível. Não será usado um backup desatualizado.");
     return {catalog:doc?readStoredCatalog(doc):emptyCatalog(),state:null,rows:[] as Row[]};
   }
-  async page(session:ClientSession,rawCursor:string|undefined,showDrive:boolean){
+  async page(session:ClientSession,rawCursor:string|undefined,showDrive:boolean,kind?:CatalogKind){
     const state=await this.states.findOne({_id:this.scope},{session});
     if(!state){
       if(rawCursor)throw new CatalogError(409,catalogConflict);
       return null;
     }
     const cursor=rawCursor?decodeCursor(rawCursor):undefined;
-    if(cursor&&(cursor.scope!==this.scope||cursor.revision!==state.revision||cursor.showDrive!==showDrive))throw new CatalogError(409,catalogConflict);
+    if(cursor&&(cursor.scope!==this.scope||cursor.revision!==state.revision||cursor.showDrive!==showDrive||cursor.kind!==kind))throw new CatalogError(409,catalogConflict);
     if(cursor?.group==="drive"&&!showDrive)throw new CatalogError(400,"Cursor de catálogo inválido.");
     // Items first, private Drive edits second. Cursor sort order is explicit.
     const groups:Group[]=showDrive&&state.hasDriveEdits?["items","drive"]:["items"];
     if(cursor&&!groups.includes(cursor.group))throw new CatalogError(400,"Cursor de catálogo inválido.");
-    const page:CatalogPage={format:2,version:1,revision:state.revision,settings:state.settings,items:[],
+    const page:CatalogPage={format:2,version:1,revision:state.revision,settings:state.settings,items:[],scopedQueries:true,...(kind&&{kind}),
       ...(showDrive&&state.hasDriveEdits&&{driveEdits:[]}),nextCursor:null};
     let last:Row|undefined,count=0,size=bytes(page);
     for(const group of groups){
       if(cursor&&groups.indexOf(group)<groups.indexOf(cursor.group))continue;
-      const filter:Filter<Row>={scope:this.scope,group};
+      const filter:Filter<Row>={scope:this.scope,group,...(kind&&group==="items"&&{"item.kind":kind==="episodic"?{$in:["Série","Anime"]}:kind})};
       if(cursor?.group===group)filter.position={$gt:cursor.position};
       // Limit both count and bytes; cursor iteration avoids fetching the full catalogue.
       const query=this.rows.find(filter,{session,projection:{_id:0}}).sort({position:1}).limit(catalogPageSize+1).batchSize(25);
@@ -159,7 +159,7 @@ export class CatalogStore {
           const entry=group==="items"?row.item!:row.edit!;
           const cost=bytes(entry)+1;
           if(count&&(count>=catalogPageSize||size+cost>catalogPageTarget)){
-            page.nextCursor=encodeCursor({scope:this.scope,revision:state.revision,group:last!.group,position:last!.position,showDrive});
+            page.nextCursor=encodeCursor({scope:this.scope,revision:state.revision,group:last!.group,position:last!.position,showDrive,kind});
             return page;
           }
           if(group==="items")page.items.push(row.item!);else page.driveEdits!.push(row.edit!);

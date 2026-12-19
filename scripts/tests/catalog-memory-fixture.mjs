@@ -8,6 +8,7 @@ function matches(row,filter={}){
     if(key==="$or")return value.some(f=>matches(row,f));
     const found=get(row,key);
     if(value&&typeof value==="object"){
+      if("$in" in value)return value.$in.includes(found);
       if("$gt" in value)return found>value.$gt;
       if("$ne" in value)return found!==value.$ne;
       if("$exists" in value)return (found!==undefined)===value.$exists;

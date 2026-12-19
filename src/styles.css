@@ -631,3 +631,7 @@
  .embedded-music:not(.embedded-preload) > iframe{inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0}
 }
 @media(max-width:360px){.embedded-music > header.music-player-controls{gap:4px;padding:5px}.embedded-music > header.music-player-controls button,.embedded-music .music-episode-container{width:36px;flex-basis:36px;height:38px;min-height:38px}}
+
+/* Retain focusable card shells while skipping expensive off-screen layout/paint on touch/web. */
+html:not(.smart-tv) .poster-shelf { content-visibility: auto; contain-intrinsic-size: auto 330px; }
+@media (max-width:760px) { html:not(.smart-tv) .poster-shelf { contain-intrinsic-size: auto 270px; } }

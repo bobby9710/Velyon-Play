@@ -69,10 +69,10 @@ async function repositoryContract(client,db,label){
   const original=catalog(fixture(1000));
   const read=()=>store.transaction(s=>store.read(s));
   const mutate=(body,modern=true)=>store.transaction(s=>store.mutate(s,body,modern));
-  const pages=async(showDrive)=>{
+  const pages=async(showDrive,kind)=>{
     let cursor,items=[],edits=[],first,requests=0,maxBytes=0;
     do{
-      const page=await store.transaction(s=>store.page(s,cursor,showDrive));
+      const page=await store.transaction(s=>store.page(s,cursor,showDrive,kind));
       assert.equal(page.format,2);
       first??=page;
       assert.equal(page.revision,first.revision);
@@ -89,10 +89,10 @@ async function repositoryContract(client,db,label){
   const oldEnv={...process.env};
   Object.assign(process.env,{VELYON_MONGODB_URI:"mongodb://fixture",VELYON_CATALOG_ADMIN_KEY:adminKey,VELYON_DRIVE_PUBLIC:"0"});
   const handler=createHandler(()=>{throw Error("Unexpected legacy adapter")},()=>store);
-  async function call(method,{modern=false,body,cursor,key}={}){
+  async function call(method,{modern=false,body,cursor,key,kind}={}){
     const headers={origin:"https://localhost",...(modern&&{accept:"application/json; velyon-catalog=2"}),...(key&&{authorization:"Bearer "+key})};
     let status=200,data;
-    await handler({method,headers,body,url:"/api/catalog-shared"+(cursor?"?cursor="+encodeURIComponent(cursor):"")},{
+    await handler({method,headers,body,url:"/api/catalog-shared?"+new URLSearchParams({...cursor&&{cursor},...kind&&{kind}})},{
       setHeader(){},status(code){status=code;return this},json(v){data=json(v)},end(){}
     });
     return {status,data};
@@ -122,6 +122,15 @@ async function repositoryContract(client,db,label){
     assert.deepEqual(json(priv.edits),json(original.driveEdits));
     assert.equal((await call("GET",{modern:true,key:"wrong"})).status,401);
     assert.equal((await call("GET",{modern:true,cursor:"bad"})).status,400);
+    const films=await pages(false,"Filme"),episodes=await pages(false,"episodic");
+    assert.deepEqual(json(films.items),json(original.items.filter(i=>i.kind==="Filme")));
+    assert.deepEqual(json(episodes.items),json(original.items.filter(i=>i.kind!=="Filme")));
+    assert.equal(films.first.scopedQueries,true);
+    assert.equal(films.first.kind,"Filme");
+    assert.equal((await call("GET",{modern:true,kind:"episodic",cursor:films.first.nextCursor})).status,409);
+    assert.equal((await call("GET",{modern:true,kind:"Filme",key:adminKey})).status,400);
+    assert.equal((await call("GET",{modern:true,kind:"invalid"})).status,400);
+    assert.equal((await call("GET",{kind:"Filme"})).status,400);
     const other=new CatalogStore(client,db,"catalog-production");
     assert.equal((await other.transaction(s=>other.read(s))).catalog.items.length,0);
     // A Kids edit changes only one doc and a settings revision, not 1,000 docs.

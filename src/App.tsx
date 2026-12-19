@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { uniqueWorks } from "./discovery";
 import { buildHome, isShort, isMusic, isDorama } from "./homeShelves";
 import HomeRows, { LoadingPosters } from "./HomeRows";
-import KidsWelcome from "./KidsWelcome";
+
 import { TitleArt, EpisodeGuide, RelatedTitles } from "./TitleDetails";
 import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect,useRef,useState,useMemo,useCallback } from "react";
@@ -33,7 +33,7 @@ import {catalogTitle, isCompleteTitle} from "./vodCatalog";
 import VideoTools from "./VideoTools";
 import DrivePlayer from "./DrivePlayer";
 import { useDriveCatalog } from "./driveCatalog";
-import MusicPage from "./music/MusicPage";
+
 import {MiniPlayer} from "./music/MiniPlayer";
 import EmbeddedPlayer, { isYouTubeReady, youtubePosition } from "./EmbeddedPlayer";
 import HomeSpotlight from "./HomeSpotlight";
@@ -41,6 +41,8 @@ import ProfileAvatar from "./ProfileAvatar";
 import { moveDirectionalFocus } from "./directionalFocus";
 import LiveSchedule from "./LiveSchedule";
 import ResumeShelf from "./ResumeShelf";
+const KidsWelcome=lazy(()=>import("./KidsWelcome"));
+const MusicPage = lazy(() => import("./music/MusicPage"));
 const RadioScreen = lazy(() => import("./RadioScreen"));
 const SettingsScreen = lazy(() => import("./SettingsScreen"));
 const CloudDriveSettings = lazy(() => import("./CloudDriveSettings"));
@@ -213,7 +215,10 @@ const [sendShort,setSendShort]=useState(false);
 useEffect(()=>{if(page==="Shorts"||page==="Jogos"){floating.current?.close();setRadioMounted(false);if(playing)stopPlayback()}},[page]);
 const {items:catalogItems,loading:loadingCatalog,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists(!Capacitor.isNativePlatform() || page === "TV ao Vivo" || page === "Animes");
 const drive = useDriveCatalog();
-const { catalog: sharedCatalog, preview: catalogPreview, loading: loadingShared, failed: sharedFailed, update: updateSharedCatalog } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess, kids);
+const [playing,setPlaying]=useState<Item|null>(null);
+const [detail,setDetail]=useState<Item|null>(null);
+const { catalog: sharedCatalog, preview: catalogPreview, loading: loadingShared, failed: sharedFailed, update: updateSharedCatalog } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess, kids,
+  !kids&&!(drive.cloudUnlocked&&!drive.cloudPublicAccess)?(page==="Filmes"||page==="Curtas"?"Filme":page==="Séries"||page==="Animes"?"episodic":undefined):undefined);
 const displayCatalog = sharedCatalog ?? (page === "Início" && !kids ? catalogPreview : null);
 const [revisions, setRevisions] = useState(readRevisions);
 const [editorDraft, setEditorDraft] = useState<Item[] | null>(null);
@@ -253,7 +258,7 @@ function canOpen(item: Item) {
   return !kids || items.some(entry => kidsMediaKey(entry) === kidsMediaKey(item));
 }
 const fullIds=useMemo(()=>new Set(iptvLists[1].map(channel=>channel.epgId?.toLowerCase()||channel.id)),[iptvLists]);
-useEffect(()=>{initTV();if(tvPlatform())document.querySelector<HTMLElement>(".nav-item")?.focus()},[]);const[query,setQuery]=useState(""),[playing,setPlaying]=useState<Item|null>(null),[detail,setDetail]=useState<Item|null>(null),[favorites,setFavorites]=useState(()=>saved(profileKey("velyon-favorites"))),[history,setHistory]=useState(()=>saved(profileKey("velyon-history"))),[open,setOpen]=useState(false);const {guide,now,status:guideStatus,url:guideUrl,setUrl:setGuideUrl}=useGuide(!kids && (page==="TV ao Vivo"||detail?.kind==="Canal"));const focusOrigin=useRef<HTMLElement|null>(null);
+useEffect(()=>{initTV();if(tvPlatform())document.querySelector<HTMLElement>(".nav-item")?.focus()},[]);const[query,setQuery]=useState(""),[favorites,setFavorites]=useState(()=>saved(profileKey("velyon-favorites"))),[history,setHistory]=useState(()=>saved(profileKey("velyon-history"))),[open,setOpen]=useState(false);const {guide,now,status:guideStatus,url:guideUrl,setUrl:setGuideUrl}=useGuide(!kids && (page==="TV ao Vivo"||detail?.kind==="Canal"));const focusOrigin=useRef<HTMLElement|null>(null);
 useEffect(() => {
   if (playing || detail) return;
   if (focusOrigin.current?.isConnected) focusOrigin.current.focus();
@@ -603,8 +608,8 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
       </button>
     </header>{draftPreview && <div className="catalog-preview-banner" role="status">Prévia do catálogo
   <button data-focusable onClick={()=>setDraftPreview(null)}>Encerrar prévia</button></div>}{kids && page==="Início"?<section className="kids-home listing">
-  <KidsWelcome resume={continuing[0]} play={item => void play(item)} favorites={() => navigate("Favoritos")}
-    games={()=>navigate("Jogos")} music={kidsMusicCollections.length ? () => navigate("Musicais") : undefined}/>
+  <Suspense fallback={<p role="status">Carregando Kids…</p>}><KidsWelcome resume={continuing[0]} play={item => void play(item)} favorites={() => navigate("Favoritos")}
+    games={()=>navigate("Jogos")} music={kidsMusicCollections.length ? () => navigate("Musicais") : undefined}/></Suspense>
   {kidsMusicCollections.length > 0 && <div className="kids-music-shelf"><div><span className="eyebrow">PLAYLISTS APROVADAS</span><h2>Musicais</h2></div><button data-focusable className="primary" onClick={() => startMusicMix(kidsMusicMixQueue)}><Shuffle size={18}/> Tocar mix aleatório</button>{cards(kidsMusicCollections)}</div>}
   {kidsGenres.length > 1 && <div className="anime-filters" role="group" aria-label="Categorias do Kids">
     {["", ...kidsGenres].map(genre => <button key={genre} data-focusable aria-pressed={kidsGenre === genre}
@@ -624,7 +629,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
 </>:page==="Rádio"&&!kids?null:page==="Shorts"?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts menuOpen={open} kidsHeader={kids?<><button data-focusable className="vs-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(!open)}><Menu size={20}/></button>
       <h1>Shorts Kids</h1>
       <button data-focusable className="vs-immersive" aria-label={immersive?"Sair do modo imersivo":"Modo imersivo"} aria-pressed={immersive} onClick={toggleImmersive}>{immersive?<Minimize size={18}/>:<Fullscreen size={18}/>}</button>
-      <button data-focusable className="vs-exit" aria-label="Sair do Kids" onClick={()=>navigate("Sair do Kids")}>Sair</button></>:undefined} profile={profile} catalog={kids?undefined:sharedCatalog?.items} savedOnly={savedShorts} upload={()=>{navigate("Comunidade");setSendShort(true)}}/></Suspense>:page==="Música"&&!kids?<MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>{page==="Favoritos"&&!kids&&<button data-focusable className="secondary" onClick={()=>{setSavedShorts(true);setPage("Shorts")}}>Shorts salvos</button>}
+      <button data-focusable className="vs-exit" aria-label="Sair do Kids" onClick={()=>navigate("Sair do Kids")}>Sair</button></>:undefined} profile={profile} catalog={kids?undefined:sharedCatalog?.items} savedOnly={savedShorts} upload={()=>{navigate("Comunidade");setSendShort(true)}}/></Suspense>:page==="Música"&&!kids?<Suspense fallback={<p role="status">Carregando músicas…</p>}><MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/></Suspense>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>{page==="Favoritos"&&!kids&&<button data-focusable className="secondary" onClick={()=>{setSavedShorts(true);setPage("Shorts")}}>Shorts salvos</button>}
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
   <button data-focusable aria-pressed={scheduleView} onClick={() => setScheduleView(true)}><Layers size={18}/> Programação</button>

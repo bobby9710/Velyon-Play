@@ -88,3 +88,32 @@ test("private Drive payload is never cached even if requested",async t=>{
   await loadSharedCatalog({cachePublic:true});await loadSharedCatalog({cachePublic:true});
   assert.equal(calls,2);
 });
+
+test("category negotiation keeps cursor scope and rejects mixed records",async t=>{
+  const calls=[];
+  t.mock.method(globalThis,"fetch",async url=>{
+    calls.push(url);
+    return Response.json({...page(70,[item(calls.length)],calls.length===1?"next":null),kind:"Filme",scopedQueries:true});
+  });
+  const result=await loadSharedCatalog({kind:"Filme"});
+  assert.equal(result.catalog.items.length,2);
+  assert.ok(calls.every(url=>new URL(url,"https://fixture.invalid").searchParams.get("kind")==="Filme"));
+  await assert.rejects(saveSharedCatalog({kind:"Filme"},result.catalog,result.catalog,true),/categoria/);
+});
+test("session cache is revalidated and does not store private Drive",async t=>{
+  const data=new Map();
+  const old=globalThis.sessionStorage;
+  Object.defineProperty(globalThis,"sessionStorage",{configurable:true,value:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}});
+  t.after(()=>Object.defineProperty(globalThis,"sessionStorage",{configurable:true,value:old}));
+  let calls=0,revision=80,privateDrive=false;
+  t.mock.method(globalThis,"fetch",async url=>{
+    calls++;
+    return Response.json({...page(revision,[item(url.includes("cursor")?2:1)],url.includes("cursor")?null:"next"),...(privateDrive&&{driveEdits:[]})});
+  });
+  await loadSharedCatalog({cachePublic:true});
+  assert.equal(data.size,1);assert.equal(calls,2);
+  await loadSharedCatalog({cachePublic:true});assert.equal(calls,3);
+  privateDrive=true;revision++;
+  await loadSharedCatalog({cachePublic:true});assert.equal(calls,5);
+  assert.ok(![...data.values()].some(s=>s.includes('"driveEdits"')));
+});

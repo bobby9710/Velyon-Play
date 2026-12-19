@@ -15,3 +15,10 @@ test("manual artwork can fall back to that title's actual Drive thumbnail",()=>{
  assert.deepEqual(catalogArtworkSources({image:"https://example.com/poster.jpg",fallbackImage:original},"fallback"),
    ["https://example.com/poster.jpg",original,"fallback"]);
 });
+
+test("compact artwork prefers known TMDB size, retains original and leaves custom URLs intact",async()=>{
+ const {adaptiveArtwork}=await import("../../src/posterArtwork.ts");
+ const original="https://image.tmdb.org/t/p/original/picture.jpg",custom="https://example.com/original.jpg";
+ assert.deepEqual(adaptiveArtwork([original,custom],true),["https://image.tmdb.org/t/p/w342/picture.jpg",original,custom]);
+ assert.deepEqual(adaptiveArtwork([original,custom],false),[original,custom]);
+});

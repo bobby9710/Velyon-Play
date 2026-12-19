@@ -1,20 +1,45 @@
 import { apiFetch } from "./apiBase.ts";
 import { parseSharedCatalog, sharedCatalogMaxBytes, sharedCatalogSizeError, sharedCatalogUrl, type SharedCatalog } from "./sharedCatalog.ts";
-import { catalogDelta, catalogDeltaLimit, catalogProtocolHeader, catalogProtocolVersion, type CatalogPage } from "./catalogProtocol.ts";
-type Options={key?:string;signal?:AbortSignal;onPreview?:(catalog:SharedCatalog|null)=>void;cachePublic?:boolean};
+import { catalogDelta, catalogDeltaLimit, catalogProtocolHeader, catalogProtocolVersion, type CatalogPage, type CatalogKind } from "./catalogProtocol.ts";
+import {constrainedDevice} from "./performanceMode.ts";
+type Options={kind?:CatalogKind;onCapabilities?:(supported:boolean)=>void;key?:string;signal?:AbortSignal;onPreview?:(catalog:SharedCatalog|null)=>void;cachePublic?:boolean};
 type Loaded={catalog:SharedCatalog;modern:boolean};
 
-// One verified public snapshot per runtime, never persisted to disk. A fresh
-// first page is required on every load; private/admin and Kids opt out.
+// One validated public snapshot per origin/tab. Never render from storage
+// before a matching live first page; private/admin and Kids opt out.
 const cacheLimit=8*1024*1024,cacheTTL=120000;
 let publicCache:{signature:string;catalog:SharedCatalog;expires:number}|undefined;
-export function invalidateCatalogCache(){publicCache=undefined}
+const cacheKey="velyon-public-catalog-v2";
+const diskLimit=3*1024*1024;
+function readSessionCache(signature:string){
+  try{
+    const raw=sessionStorage.getItem(cacheKey);
+    if(!raw||raw.length>diskLimit)return undefined;
+    const cached=JSON.parse(raw);
+    if(typeof cached.signature!=="string"||cached.expires<=Date.now()||cached.catalog?.driveEdits!==undefined){sessionStorage.removeItem(cacheKey);return undefined;}
+    if(cached.signature!==signature)return undefined;
+    return {...cached,catalog:parseSharedCatalog(cached.catalog)} as typeof publicCache;
+  }catch{return undefined}
+}
+export function invalidateCatalogCache(){publicCache=undefined;try{sessionStorage.removeItem(cacheKey)}catch{}}
+function cacheSnapshot(signature:string,catalog:SharedCatalog,cacheBytes:number){
+  const entry={signature,catalog,expires:Date.now()+cacheTTL};
+  if(!constrainedDevice())publicCache=entry;
+  if(cacheBytes>diskLimit)return;
+  try{
+    const raw=JSON.stringify(entry);
+    if(new TextEncoder().encode(raw).byteLength<=diskLimit)sessionStorage.setItem(cacheKey,raw);
+  }catch{}
+}
 class RequestError extends Error {
   status:number;
   constructor(status:number,message:string){super(message);this.status=status}
 }
 async function request(options:Options, cursor?:string, body?:unknown){
-  const response=await apiFetch(sharedCatalogUrl+(cursor?"?cursor="+encodeURIComponent(cursor):""),{
+  const query=new URLSearchParams();
+  if(cursor)query.set("cursor",cursor);
+  if(options.kind)query.set("kind",options.kind);
+  const response=await apiFetch(sharedCatalogUrl+(query.toString()?"?"+query.toString():""),{
     signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000),cache:"no-store",
     headers:{[catalogProtocolHeader]:catalogProtocolVersion,...(options.key&&{Authorization:"Bearer "+options.key}),
       ...(body!==undefined&&{"Content-Type":"application/json"})},
@@ -32,13 +57,16 @@ async function request(options:Options, cursor?:string, body?:unknown){
 async function loadOnce(options:Options):Promise<Loaded>{
   const first=await request(options);
   // Old servers and unmigrated environments ignore the negotiation header.
-  if(first.format!==2){if(options.cachePublic)invalidateCatalogCache();return {catalog:parseSharedCatalog(first),modern:false};}
+  if(first.format!==2){options.onCapabilities?.(false);if(options.cachePublic)invalidateCatalogCache();return {catalog:parseSharedCatalog(first),modern:false};}
   const base=first as CatalogPage;
+  options.onCapabilities?.(base.scopedQueries===true);
+  if((base.scopedQueries&&base.kind!==options.kind)||(base.kind!==undefined&&base.kind!==options.kind))throw Error("Categoria do catálogo inválida.");
   const cacheable=!!options.cachePublic&&!options.key&&base.driveEdits===undefined;
-  const signature=cacheable?JSON.stringify(base):"";
+  const signature=cacheable?JSON.stringify([options.kind??null,base]):"";
   let cacheBytes=cacheable?new TextEncoder().encode(signature).byteLength:Infinity;
-  if(cacheable&&publicCache?.signature===signature&&publicCache.expires>Date.now()){
-    return {catalog:publicCache.catalog,modern:true};
+  const cached=cacheable?(publicCache??readSessionCache(signature)):undefined;
+  if(cached?.signature===signature&&cached.expires>Date.now()){
+    return {catalog:cached.catalog,modern:true};
   }
   if(cacheable)invalidateCatalogCache();
   // A validated first-page preview is for adult home browsing only; never
@@ -55,7 +83,7 @@ async function loadOnce(options:Options):Promise<Loaded>{
     if(typeof cursor!=="string"||seen.has(cursor)||seen.size>=20000)throw Error("Paginação do catálogo inválida.");
     seen.add(cursor);
     const page:CatalogPage=await request(options,cursor);
-    if(page.format!==2||page.revision!==base.revision||
+    if(page.format!==2||page.revision!==base.revision||page.kind!==base.kind||page.scopedQueries!==base.scopedQueries||
       JSON.stringify(page.settings)!==JSON.stringify(base.settings)||
       (page.driveEdits===undefined)!==(driveEdits===undefined))throw new RequestError(409,"O catálogo mudou durante o carregamento.");
     if(cacheBytes<=cacheLimit)cacheBytes+=new TextEncoder().encode(JSON.stringify(page)).byteLength;
@@ -64,12 +92,13 @@ async function loadOnce(options:Options):Promise<Loaded>{
     if(items.length>10000||(driveEdits?.length??0)>10000)throw Error("Catálogo inválido.");
     cursor=page.nextCursor;
   }
+  if(base.kind&&items.some(item=>base.kind==="episodic"?!["Série","Anime"].includes(item.kind):item.kind!==base.kind))throw Error("Categoria do catálogo inválida.");
   const catalog=parseSharedCatalog({version:1,revision:base.revision,...base.settings,items,
     ...(driveEdits!==undefined&&{driveEdits})});
   // Bound retained memory: larger catalogues still load progressively but
   // are not retained by the runtime cache after the consuming screen unmounts.
   if(cacheable&&cacheBytes<=cacheLimit&&!options.signal?.aborted)
-    publicCache={signature,catalog,expires:Date.now()+cacheTTL};
+    cacheSnapshot(signature,catalog,cacheBytes);
   return {modern:true,catalog};
 }
 export async function loadSharedCatalog(options:Options={}):Promise<Loaded>{
@@ -80,6 +109,7 @@ export async function loadSharedCatalog(options:Options={}):Promise<Loaded>{
   }
 }
 export async function saveSharedCatalog(options:Options,before:SharedCatalog,next:SharedCatalog,modern:boolean):Promise<SharedCatalog>{
+  if(options.kind)throw Error("Uma consulta por categoria não pode publicar alterações.");
   const body=modern?catalogDelta(before,next):next;
   if(new TextEncoder().encode(JSON.stringify(body)).byteLength>sharedCatalogMaxBytes)
     throw Error(modern?catalogDeltaLimit:sharedCatalogSizeError);

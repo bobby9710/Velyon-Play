@@ -5,6 +5,9 @@ on:
       - 'src/**'
       - 'scripts/tests/catalog-client.test.mjs'
       - 'tests/catalog-performance.spec.mjs'
+      - 'tests/catalog-comparison.spec.mjs'
+      - 'api/catalog-shared.ts'
+      - 'scripts/catalog-store.ts'
       - 'package*.json'
       - '.github/workflows/catalog-performance.yml'
 permissions:
@@ -12,7 +15,7 @@ permissions:
 jobs:
   performance:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,5 +25,22 @@ jobs:
       - run: node --test scripts/tests/catalog-client.test.mjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - name: Checkout exact 0.2.26 baseline (read-only)
+        uses: actions/checkout@v4
+        with:
+          ref: 73d42ca6018f160417d2d7baf13c806ed2d2c749
+          path: baseline
+          persist-credentials: false
+      - name: Build baseline
+        working-directory: baseline
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
       - name: Synthetic 10k catalog; mobile, TV and Fire Stick web simulation
         run: npx playwright test tests/catalog-performance.spec.mjs --reporter=line
+      - name: Comparative 10k cold category and 1,316 warm reload
+        run: |
+          npm --prefix baseline run preview -- --host 127.0.0.1 --port 4174 --strictPort > /tmp/velyon-baseline.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4174/ >/dev/null
+          VELYON_BASELINE_URL=http://127.0.0.1:4174 npx playwright test tests/catalog-comparison.spec.mjs --reporter=line

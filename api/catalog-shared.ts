@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { MongoAPIError, MongoClient, MongoError, MongoInvalidArgumentError, MongoNetworkError, MongoParseError, MongoServerError,
   MongoServerSelectionError, type Collection } from "mongodb";
 import { parseSharedCatalog, sharedCatalogMaxBytes, sharedCatalogSizeError, type SharedCatalog } from "../src/sharedCatalog.ts";
-import { catalogDeltaLimit, catalogLegacyLimit, catalogProtocolHeader, catalogProtocolVersion } from "../src/catalogProtocol.ts";
+import { catalogDeltaLimit, catalogLegacyLimit, catalogProtocolHeader, catalogProtocolVersion, catalogKinds, type CatalogKind } from "../src/catalogProtocol.ts";
 import { CatalogError, CatalogStore, assertLegacyFits, readStoredCatalog } from "../scripts/catalog-store.ts";
 export {readStoredCatalog};
 
@@ -115,12 +115,17 @@ export function createHandler(openCollection: (uri: string) => CatalogCollection
       if (openStore) {
         const store = openStore(uri,_id);
         const result = await store.transaction(async session => {
-          if (req.method === "POST") return store.mutate(session,next ?? body,modern && !next);
-          const showDrive=!!auth||driveVisible(req);
           const query=new URL(req.url||"/api/catalog-shared","https://localhost").searchParams;
+          if(req.method==="POST"){
+            if(query.has("kind"))throw new CatalogError(400,"Consultas por categoria não aceitam publicações.");
+            return store.mutate(session,next ?? body,modern && !next);
+          }
+          const showDrive=!!auth||driveVisible(req);
           const cursor=query.get("cursor")??undefined;
+          const kind=query.get("kind")??undefined;
+          if(kind!==undefined&&(!modern||auth||!catalogKinds.includes(kind as CatalogKind)))throw new CatalogError(400,"Categoria inválida para esta consulta.");
           if (modern) {
-            const page=await store.page(session,cursor,showDrive);
+            const page=await store.page(session,cursor,showDrive,kind as CatalogKind|undefined);
             if(page)return page;
           } else if(cursor) throw new CatalogError(400,"Cursor exige o protocolo 2.");
           const {catalog}=await store.read(session);

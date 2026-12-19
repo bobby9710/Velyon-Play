@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type {CatalogKind} from "./catalogProtocol";
 import type { SharedCatalog } from "./sharedCatalog";
 import { invalidateCatalogCache, loadSharedCatalog } from "./catalogClient";
 
-export function useSharedCatalog(privateDriveUnlocked: boolean, kids: boolean) {
+export function useSharedCatalog(privateDriveUnlocked: boolean, kids: boolean, kind?:CatalogKind) {
+  const [supportsScopes,setSupportsScopes]=useState(false);
+  const effectiveKind=supportsScopes?kind:undefined;
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<SharedCatalog | null>(null);
   const [preview, setPreview] = useState<SharedCatalog | null>(null);
   const [failed, setFailed] = useState(false);
   const generation = useRef(0);
+  const previousScope=useRef<{kind?:CatalogKind;privateDriveUnlocked:boolean;kids:boolean}|null>(null);
   const update = useCallback((next: SharedCatalog) => {
     generation.current++;
     invalidateCatalogCache();
@@ -24,21 +28,29 @@ export function useSharedCatalog(privateDriveUnlocked: boolean, kids: boolean) {
     setLoading(true);
     setFailed(false);
     setPreview(null);
-    // Do not retain a previous privilege scope or Kids approval snapshot.
-    setCatalog(null);
+    const previous=previousScope.current;
+    previousScope.current={kind:effectiveKind,privateDriveUnlocked,kids};
+    // Reuse a full snapshot only as the complete subset of a newly selected
+    // category. Never display a partial category as full, or retain privileges.
+    setCatalog(current=>current&&previous&&!previous.kind&&effectiveKind&&
+      previous.privateDriveUnlocked===privateDriveUnlocked&&previous.kids===kids?
+      {...current,items:current.items.filter(i=>effectiveKind==="episodic"?
+        i.kind==="Série"||i.kind==="Anime":i.kind===effectiveKind)}:null);
     async function load() {
       try {
         const {catalog}=await loadSharedCatalog({
-          signal:controller.signal,cachePublic:!kids&&!privateDriveUnlocked,
-          onPreview: kids||privateDriveUnlocked?undefined:next=>{if(active())setPreview(next)},
+          kind:effectiveKind,signal:controller.signal,onCapabilities:supported=>{if(active())setSupportsScopes(supported)},cachePublic:!kids&&!privateDriveUnlocked,
+          onPreview: kids||privateDriveUnlocked||effectiveKind?undefined:next=>{if(active())setPreview(next)},
         });
         if(active())setCatalog(catalog);
-      } catch {if(active())setFailed(true)}
+      } catch {if(active()){setFailed(true);setCatalog(null)}}
       finally {if(active()){setPreview(null);setLoading(false)}}
     }
     void load();
     return () => controller.abort();
-  }, [privateDriveUnlocked,kids]);
+  }, [privateDriveUnlocked,kids,effectiveKind]);
 
-  return { catalog, preview, loading, failed, update };
+  const scope=previousScope.current;
+  const matches=scope&&scope.kind===effectiveKind&&scope.kids===kids&&scope.privateDriveUnlocked===privateDriveUnlocked;
+  return {catalog:matches?catalog:null,preview:matches?preview:null,loading:loading||!matches,failed:!!matches&&failed,update};
 }

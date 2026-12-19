@@ -1,14 +1,15 @@
 import {useEffect,useState} from "react";
+import {constrainedDevice} from "./performanceMode";
 import {apiFetch,nativeAccountAvailable} from "./apiBase";
 
 const production="https://velyon-play.vercel.app";
 const thumbnailCache=new Map<string,{expires:number;job:Promise<Blob>;bytes:number}>();
-const maxThumbnailBytes=12*1024*1024;
 function trimThumbnails(){
+  const compact=constrainedDevice(),maxThumbnailBytes=(compact?4:12)*1024*1024,maxEntries=compact?8:24;
   let bytes=0;
   for(const value of thumbnailCache.values())bytes+=value.bytes;
   for(const [key,value] of thumbnailCache){
-    if(bytes<=maxThumbnailBytes&&thumbnailCache.size<=24)break;
+    if(bytes<=maxThumbnailBytes&&thumbnailCache.size<=maxEntries)break;
     thumbnailCache.delete(key);bytes-=value.bytes;
   }
 }

@@ -66,3 +66,13 @@ export function catalogArtworkSources(item:{image:string;youtubeId?:string;fallb
   }
   return [...new Set([...sources.filter(Boolean),fallback])];
 }
+
+// Only use explicitly available sizes from known artwork providers; custom URLs remain untouched.
+export function adaptiveArtwork(sources:string[],compact:boolean){
+  if(!compact)return sources;
+  return [...new Set(sources.flatMap(source=>{
+    if(/^https:\/\/image\.tmdb\.org\/t\/p\/(?:original|w780|w500)\//.test(source))
+      return [source.replace(/\/t\/p\/(?:original|w780|w500)\//,"/t/p/w342/"),source];
+    return [source];
+  }))];
+}
