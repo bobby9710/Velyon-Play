@@ -175,8 +175,11 @@ test("immersive number game uses available portrait height and protects cutout c
   const dimensions=await card.evaluate(el=>{
     const rect=el.getBoundingClientRect();
     const end=el.querySelector(".kg-feedback").getBoundingClientRect();
-    const choice=el.querySelector(".kg-choice").getBoundingClientRect();
-    return {bottomGap:rect.bottom-end.bottom,feedbackBottom:end.bottom,choiceHeight:choice.height,overflow:el.scrollWidth-el.clientWidth};
+    const choices=[...el.querySelectorAll(".kg-choice")].map(button=>button.getBoundingClientRect());
+    // The background hill deliberately extends beyond the clipped panel.
+    // Measure the interactive tiles instead of the decorative pseudo-element.
+    const overflow=Math.max(0,...choices.map(choice=>Math.max(rect.left-choice.left,choice.right-rect.right)));
+    return {bottomGap:rect.bottom-end.bottom,feedbackBottom:end.bottom,choiceHeight:choices[0].height,overflow};
   });
   expect(dimensions.bottomGap).toBeLessThan(36);
   expect(dimensions.feedbackBottom).toBeGreaterThan(740);
