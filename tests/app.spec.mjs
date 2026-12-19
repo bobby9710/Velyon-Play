@@ -317,7 +317,8 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
   const schedule = card(page, "Rede Brasil").locator(".live-schedule");
   await expect(schedule).toContainText("Programa confirmado");
   await expect(schedule).toContainText("Próximo confirmado");
-  await expect(schedule.getByRole("progressbar")).toBeVisible();
+  // Keep the programme names and times; the TV-card progress bar was removed.
+  await expect(schedule.getByRole("progressbar")).toHaveCount(0);
 });
 
 test("reproduz canais de anime no player interno mesmo com MPV disponível", async ({ page }) => {

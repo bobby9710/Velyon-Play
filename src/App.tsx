@@ -232,7 +232,7 @@ const changeInterests=(next:string[])=>{const clean=cleanInterests(next);setInte
 const fallbackDiscovery=useCallback(()=>setDiscoveryFallback(true),[]);
 const remoteWanted=!kids&&page==="Pesquisar"&&!!query.trim()&&!drive.cloudUnlocked&&!discoveryFallback&&searchKind!=="Canal";
 
-const { catalog: sharedCatalog, preview: catalogPreview, loading: loadingShared, failed: sharedFailed, update: updateSharedCatalog,supportsSearch,deferred:deferredSearch } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess, kids,
+const { catalog: sharedCatalog, preview: catalogPreview, loading: loadingShared, failed: sharedFailed, retry:retrySharedCatalog, update: updateSharedCatalog,supportsSearch,deferred:deferredSearch } = useSharedCatalog(drive.cloudUnlocked && !drive.cloudPublicAccess, kids,
   !kids&&!(drive.cloudUnlocked&&!drive.cloudPublicAccess)?(page==="Filmes"||page==="Curtas"?"Filme":page==="Séries"||page==="Animes"?"episodic":undefined):undefined,remoteWanted&&!pendingDetail&&!detail&&!playing);
 const remoteEnabled=remoteWanted&&supportsSearch;
 const remoteSearch=useDiscoverySearch(remoteEnabled,query,searchKind,fallbackDiscovery);
@@ -557,6 +557,10 @@ useEffect(() => {
   if (playing && !canOpen(playing)) setPlaying(null);
 }, [kids, items, detail, playing]);
 const detailResume=!kids&&detail?.seriesId?continuing.find(item=>item.id!==detail.id&&resumeGroup(item)===resumeGroup(detail)):undefined;
+const catalogRecovery=sharedFailed?<div className="catalog-recovery">
+  <p aria-live="polite">Não foi possível atualizar o catálogo compartilhado. Os conteúdos disponíveis continuam acessíveis.</p>
+  <button data-focusable className="secondary" onClick={retrySharedCatalog}>Tentar novamente</button>
+</div>:null;
 const detailEpisodes=detail?.seriesId?episodesFor(items,detail.seriesId):[];const showSchedule = page === "TV ao Vivo" && scheduleView;
 const cards=(data:Item[])=><div className="media-grid">{data.map(item=>{
   const channel = item.kind === "Canal";
@@ -584,7 +588,7 @@ const cards=(data:Item[])=><div className="media-grid">{data.map(item=>{
       {!showSchedule && next && <span className="media-kind">A seguir · {next.title}</span>}
       {language && <span className="media-kind">{language}</span>}
     </span>
-    {channel && showSchedule && <LiveSchedule current={current} next={next} now={now}/>}
+    {channel && showSchedule && <LiveSchedule current={current} next={next}/>}
   </button>;
   if (!channel) return card;
   return <div key={item.id} className="channel-tile">
@@ -642,7 +646,8 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
         <ProfileAvatar profile={profile}/><strong>{profileName}</strong>
       </button>
     </header>{draftPreview && <div className="catalog-preview-banner" role="status">Prévia do catálogo
-  <button data-focusable onClick={()=>setDraftPreview(null)}>Encerrar prévia</button></div>}{kids && page==="Início"?<section className="kids-home listing">
+  <button data-focusable onClick={()=>setDraftPreview(null)}>Encerrar prévia</button></div>}{page!=="Início" && !["Admin","Comunidade","Rádio","TV ao Vivo","Configurações","Shorts","Jogos","Sair do Kids","Musicais"].includes(page) && catalogRecovery}{kids && page==="Início"?<section className="kids-home listing">
+  {catalogRecovery}
   <Suspense fallback={<p role="status">Carregando Kids…</p>}><KidsWelcome resume={continuing[0]} play={item => void play(item)} favorites={() => navigate("Favoritos")}
     games={()=>navigate("Jogos")} music={kidsMusicCollections.length ? () => navigate("Musicais") : undefined}/></Suspense>
   {kidsMusicCollections.length > 0 && <div className="kids-music-shelf"><div><span className="eyebrow">PLAYLISTS APROVADAS</span><h2>Musicais</h2></div><button data-focusable className="primary" onClick={() => startMusicMix(kidsMusicMixQueue)}><Shuffle size={18}/> Tocar mix aleatório</button>{cards(kidsMusicCollections)}</div>}
@@ -659,7 +664,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
     onRotation={enabled => updateSpotlight({ ...spotlightSettings, mode: enabled ? "on" : "off" })} suspended={!!(detail || playing || open)} onPlay={item => void play(item)} onDetails={openDetail}/>
   <ResumeShelf items={resumeItems} progressOf={progressOf} play={play} fallback={iconUrl}
     refresh={() => refreshProgress(n => n + 1)}/>
-  {(loadingShared || loadingCatalog) && <LoadingPosters/>}{sharedFailed && <p className="empty" role="status">Não foi possível atualizar o catálogo compartilhado. Reabra o aplicativo para tentar novamente.</p>}
+  {(loadingShared || loadingCatalog) && <LoadingPosters/>}{catalogRecovery}
   {homeCollections&&!loadingShared&&<Suspense fallback={null}><DiscoveryInterests interests={interests} genres={discoveryGenres} onChange={changeInterests}/></Suspense>}
   {homeCollections && <HomeRows collections={homeCollections} cards={cards} open={openDetail} navigate={navigate}/> }
 </>:page==="Rádio"&&!kids?null:page==="Shorts"?<Suspense fallback={<p className="empty">Abrindo Shorts…</p>}><Shorts menuOpen={open} kidsHeader={kids?<><button data-focusable className="vs-menu" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open} onClick={()=>setOpen(!open)}><Menu size={20}/></button>
@@ -700,7 +705,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
   <SharedCatalogAdmin driveItems={driveItems} refreshDrive={drive.refresh} onUpdate={updateSharedCatalog}/>
     <CatalogEditor draft={editorDraft} setDraft={setEditorDraft} active={revisions.active} previous={revisions.previous}
       previewing={draftPreview !== null} onPreview={setDraftPreview} onApply={applyRevision} onOpenPreview={() => setPage("Filmes")}/>
-</Suspense>:matching.length?<>{loadingShared && <p role="status">Atualizando catálogo…</p>}{cards(page==="TV ao Vivo"?matching.slice(0,channelLimit):visibleMatching.slice(0,contentLimit))}{page==="TV ao Vivo"&&matching.length>channelLimit&&<button data-focusable className="secondary" onClick={()=>setChannelLimit(n=>n+48)}>Carregar mais canais</button>}{page!=="TV ao Vivo"&&(visibleMatching.length>contentLimit||page==="Pesquisar"&&remoteEnabled&&remoteSearch.hasMore)&&<button data-focusable className="secondary" disabled={page==="Pesquisar"&&remoteEnabled&&remoteSearch.loading} onClick={()=>{setContentLimit(n=>n+48);if(page==="Pesquisar"&&remoteEnabled&&remoteSearch.hasMore)void remoteSearch.loadMore()}}>Carregar mais títulos</button>}</>:<p className="empty" role="status">{page==="Pesquisar"&&remoteEnabled&&remoteSearch.loading?"Pesquisando catálogo…":loadingShared?"Carregando catálogo…":sharedFailed?"Catálogo compartilhado indisponível. Reabra o aplicativo para tentar novamente.":page==="Doramas"?"Nenhum dorama encontrado. Esta coleção reúne séries do gênero Dorama.":page==="Animes"?"Nenhum anime sob demanda disponível para este filtro.":page==="TV ao Vivo"?"Nenhum canal disponível nesta lista.":"Nenhum título disponível nesta seção."}</p>}</section>}
+</Suspense>:matching.length?<>{loadingShared && <p role="status">Atualizando catálogo…</p>}{cards(page==="TV ao Vivo"?matching.slice(0,channelLimit):visibleMatching.slice(0,contentLimit))}{page==="TV ao Vivo"&&matching.length>channelLimit&&<button data-focusable className="secondary" onClick={()=>setChannelLimit(n=>n+48)}>Carregar mais canais</button>}{page!=="TV ao Vivo"&&(visibleMatching.length>contentLimit||page==="Pesquisar"&&remoteEnabled&&remoteSearch.hasMore)&&<button data-focusable className="secondary" disabled={page==="Pesquisar"&&remoteEnabled&&remoteSearch.loading} onClick={()=>{setContentLimit(n=>n+48);if(page==="Pesquisar"&&remoteEnabled&&remoteSearch.hasMore)void remoteSearch.loadMore()}}>Carregar mais títulos</button>}</>:<p className="empty" role="status">{page==="Pesquisar"&&remoteEnabled&&remoteSearch.loading?"Pesquisando catálogo…":loadingShared?"Carregando catálogo…":sharedFailed?"Catálogo compartilhado indisponível.":page==="Doramas"?"Nenhum dorama encontrado. Esta coleção reúne séries do gênero Dorama.":page==="Animes"?"Nenhum anime sob demanda disponível para este filtro.":page==="TV ao Vivo"?"Nenhum canal disponível nesta lista.":"Nenhum título disponível nesta seção."}</p>}</section>}
 {!kids && (page === "Rádio" || radioMounted) &&
   <Suspense fallback={page === "Rádio" ? <p role="status">Carregando rádios…</p> : null}>
     <RadioScreen expanded={page === "Rádio"} onExpand={() => navigate("Rádio")}
