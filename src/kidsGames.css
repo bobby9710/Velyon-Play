@@ -82,7 +82,7 @@
 
 /* Keep the current round mounted while switching display modes. */
 .kg-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.kg-immersive{position:fixed!important;inset:0!important;z-index:10001;width:100%;max-width:none;height:100%;height:100dvh;margin:0!important;padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#161124;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;animation:none!important;transform:none!important}
+.kg-immersive{position:fixed!important;inset:0!important;z-index:10001;width:100%;max-width:none;height:100%;height:100dvh;margin:0!important;padding: max(8px,env(safe-area-inset-top),var(--velyon-games-cutout-top,0px)) max(8px,env(safe-area-inset-right),var(--velyon-music-cutout-right,0px)) max(8px,env(safe-area-inset-bottom),var(--velyon-music-cutout-bottom,0px)) max(8px,env(safe-area-inset-left),var(--velyon-music-cutout-left,0px));background:#161124;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;animation:none!important;transform:none!important}
 .kg-immersive .kg-header{position:sticky;top:0;z-index:2;padding:4px 0 8px;margin:0;background:#161124;flex-wrap:nowrap;gap:4px}
 .kg-immersive .kg-header>div:first-child{flex:1;min-width:0;flex-wrap:nowrap;gap:6px}
 .kg-immersive .kg-header .kg-secondary{white-space:nowrap;padding:8px 10px;font-size:clamp(.78rem,2.8vw,1rem);gap:5px;min-height:44px}
@@ -100,4 +100,24 @@
  .kg-immersive .kg-play[data-game=letters] .kg-choice{max-width:115px;width:100%;justify-self:center}
  .kg-immersive .kg-play .kg-prompt{padding:6px 10px}
  .kg-immersive .kg-play .kg-prompt h2{font-size:1.1rem}
+}
+
+/* Distribute the actual activity across tall screens, not just its background.
+   Natural minimum sizes allow larger rounds and short screens to scroll safely. */
+@media(orientation:portrait) and (min-height:600px){
+ .kg-immersive .kg-play{justify-content:space-between;gap:clamp(12px,2dvh,24px)}
+ .kg-immersive .kg-play>.kg-prompt{flex:1 0 auto;align-content:center;min-height:clamp(108px,19dvh,220px);padding-block:clamp(12px,2.8dvh,30px)}
+ .kg-immersive .kg-play>.kg-choices{flex:1 0 auto;align-content:center;min-height:clamp(140px,28dvh,320px)}
+ .kg-immersive .kg-play .kg-choice{min-height:clamp(120px,22dvh,225px);align-self:stretch}
+ .kg-immersive .kg-play[data-game=letters][data-age="0"] .kg-choice,
+ .kg-immersive .kg-play[data-game=letters][data-age="1"] .kg-choice{min-height:0;align-self:center}
+ .kg-immersive .kg-play[data-game=numbers] .kg-question-art .kg-sprite{width:clamp(44px,18vw,105px)}
+ .kg-immersive .kg-play[data-game=numbers] .kg-choice-label{font-size:clamp(2.6rem,10vw,5rem)}
+ .kg-immersive .kg-play>.kg-feedback{min-height:clamp(58px,9dvh,90px)}
+ .kg-immersive .kg-play>.kg-repeat,.kg-immersive .kg-play>.kg-result{flex:1 0 auto;justify-content:center;gap:clamp(15px,3dvh,32px)}
+ .kg-immersive .kg-play>.kg-memory,.kg-immersive .kg-play>.kg-puzzle-layout,.kg-immersive .kg-play>.kg-music{flex:1 0 auto;align-content:center}
+ .kg-immersive .kg-play .kg-music button{height:clamp(115px,23dvh,240px)}
+ .kg-immersive .kg-play .kg-music button:nth-child(2){height:clamp(105px,21dvh,220px)}
+ .kg-immersive .kg-play .kg-music button:nth-child(3){height:clamp(95px,19dvh,200px)}
+ .kg-immersive .kg-play .kg-music button:nth-child(4){height:clamp(85px,17dvh,180px)}
 }
