@@ -139,3 +139,56 @@ transacional. Gera 10.000 itens fictícios (fontes example.invalid), maior que
 O teste unitário mede bytes, não promete latência de produção. Testes de
 dispositivo, rede lenta, memória de TV/Fire Stick e CI real são portões antes de
 produção e ampliação real. Não alterar a versão pública nessa proposta.
+
+## GitHub Actions: operação manual de produção
+
+Workflow **Catalog production cutover (manual)**, apenas branch main, sem
+gatilho de push/deploy/PR. Configurar em Settings → Environments →
+catalog-migration (restringir a main e exigir revisor se disponível) os
+segredos de ambiente:
+- `VELYON_CATALOG_MIGRATION_URI`: URI SRV Atlas do mesmo cluster da produção,
+  com usuário temporário autorizado a ler/escrever a base velyon_play e criar
+  índices. Não reusar credenciais em argumentos, logs, commits ou chat.
+- `VELYON_CATALOG_BACKUP_KEY`: 32 bytes criptograficamente aleatórios em Base64
+  (por exemplo `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+  em computador confiável). Guardar cópia em gerenciador de senhas; o segredo
+  não poderá ser lido de volta no GitHub. Não reutilizar senha do banco.
+
+Se o Atlas bloquear a rede do runner, interromper e usar runner aprovado com IP
+fixo/privado permitido; não abrir a rede para todos os endereços. A CLI expõe
+somente diagnósticos sanitizados. O deploy Vercel permanece 0.2.26; a operação
+valida a versão e o catálogo público para confirmar o escopo.
+
+1. Pausar as importações e alterações do Admin e as aprovações da Comunidade.
+   Garantir que nenhuma URL de deploy antiga tenha permissão de gravar.
+2. Actions → workflow → Run workflow; **main**, operation=migrate, mode=plan,
+   fingerprint e confirm vazios. Simulação sem índices ou escrita no banco;
+   verifica API legada e negociada, lê snapshot consistente e cria backup AES-256-GCM.
+3. Conferir contagem, revisão e fingerprint no log da etapa Dry run. Baixar
+   o artefato criptografado, guardar privadamente com a chave em separado
+   (Actions conserva o artefato por sete dias). Testar a recuperação local:
+   `node scripts/catalog-backup-decrypt.mjs arquivo.enc.json caminho-privado.json`,
+   com a chave na variável do ambiente local; a saída não sobrescreve arquivos.
+4. Novo Run workflow: operation=migrate, mode=apply, fingerprint idêntico ao
+   plano, confirm=catalog-production. O workflow repete backup, valida que o
+   upload criptografado foi bem-sucedido e só então escreve em transação.
+   A assinatura da revisão corrente e do backup é verificada novamente dentro
+   da transação; divergências abortam. Índices podem permanecer se a transação
+   falhar. Em caso de erro pós-commit, não repetir automaticamente: manter
+   Admin/Comunidade pausados, conferir revisão e investigar. Não descartar o backup.
+5. Conferir o resultado de paridade de API antiga e remontagem de todas as
+   páginas v2, revisar Kids, prateleiras, metadados, acesso
+   via clientes anteriores e dispositivos físicos. Liberar edições só após a
+   verificação. Não ultrapassar 3 MiB enquanto houver clientes v1.
+6. Para reversão, mesmo processo com operation=rollback e novo plan/fingerprint,
+   sempre usando os dados mais recentes. Se ultrapassar 3 MiB, a reversão é
+   bloqueada; manter v2 e resolver para frente. Nenhuma restauração automática
+   de snapshot antigo.
+7. Após a operação, remover/revogar o usuário temporário e os segredos do
+   ambiente conforme política; conservar o backup criptografado e a chave
+   separadamente. Não remover a coleção legada enquanto houver necessidade
+   de rollback.
+
+O workflow não testa acesso real antes de configurar os segredos, e não é uma
+garantia de desempenho em dispositivos físicos. A pausa editorial é uma
+ação operacional, não um bloqueio automático de todas as URLs antigas.
