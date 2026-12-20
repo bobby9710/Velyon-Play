@@ -1,5 +1,6 @@
 {
   "functions": {
+    "api/guardian.ts": { "maxDuration": 30 },
     "api/storage.ts": {
       "maxDuration": 30
     },

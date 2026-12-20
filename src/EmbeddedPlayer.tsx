@@ -1,3 +1,5 @@
+import {observeLive} from "./liveHealth";
+import {officialStation} from "./officialLive";
 import {defaultCaptionsOff,type CaptionPlayer} from "./youtubeCaptions";
 import {countMusic} from "./musicHistory";
 import PlaybackLoader from "./PlaybackLoader";
@@ -95,7 +97,7 @@ export function loadYouTubeApi(): Promise<YouTubeApi> {
 }
 
 
-export default function EmbeddedPlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, onChannel, kids, musicMode=false, musicMinimized=false, autoAdvance = false, preloadOnly = false, onYoutubeReady }: {
+export default function EmbeddedPlayer({ item, episodePicker, onClose, onPrevious, onNext, nextTitle, onChannel, kids, musicMode=false, musicMinimized=false, autoAdvance = false, preloadOnly = false, onYoutubeReady, onReconnect }: {
   item: Item;
   episodePicker?: ReactNode;
   onClose: () => void;
@@ -109,6 +111,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   musicMinimized?: boolean;
   preloadOnly?: boolean;
   onYoutubeReady?: (id: string) => void;
+  onReconnect?:()=>void;
 }) {
   const [loadedFrame, setLoadedFrame] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -123,6 +126,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   preview.current = preloadOnly;
   const [needsSound, setNeedsSound] = useState(false);
   const [musicError, setMusicError] = useState(false);
+  const [liveError,setLiveError]=useState(false);
   const startPrepared = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     if (!preloadOnly) startPrepared.current?.();
@@ -176,6 +180,21 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     void setVideoDisplayMode(true);
     return () => { void setVideoDisplayMode(false); };
   }, [item.id, preloadOnly, music]);
+  useEffect(()=>{
+    if(!live||!item.youtubeId||!officialStation(item.officialLiveId))return;
+    let active=true,player:YouTubePlayer|undefined,started=false;
+    setLiveError(false);
+    const report=(state:"failed"|"offline")=>{if(active){observeLive(item.id,item.title,state);setLiveError(true);reveal()}};
+    void loadYouTubeApi().then(api=>{
+      if(!active||!iframe.current)return;
+      player=new api.Player(iframe.current,{events:{
+        onReady:()=>{},onAutoplayBlocked:()=>{},onError:()=>report("failed"),
+        onStateChange:e=>{if(!active)return;if(e.data===api.PlayerState.PLAYING){setLiveError(false);if(!started){started=true;observeLive(item.id,item.title,"playing");}}
+          if(e.data===api.PlayerState.ENDED)report("offline");}
+      }});
+    }).catch(()=>{/* iframe may still play; no claim of playback success */});
+    return()=>{active=false;player?.destroy()};
+  },[item.id,item.youtubeId,item.officialLiveId,attempt,live]);
   useEffect(() => {
     if (live || !item.youtubeId) return;
     let active = true;
@@ -304,9 +323,10 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
       {onNext && <button data-focusable aria-label="Próximo episódio" title="Próximo episódio" onClick={onNext}>{music?<SkipForward/>:"Próximo episódio"}</button>}
       {episodePicker}
       {!music && <button data-focusable aria-label={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} title={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} onClick={toggleFullscreen}>{document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"}</button>}
-      {(!music || musicError) && <button data-focusable aria-label="Recarregar vídeo" title="Recarregar vídeo" onClick={() => {setMusicError(false); setAttempt(value => value + 1)}}>{music?<RotateCw/>:"Recarregar vídeo"}</button>}
+      {(!music || musicError) && <button data-focusable aria-label="Recarregar vídeo" title="Recarregar vídeo" onClick={() => {setMusicError(false); if(onReconnect)onReconnect();else setAttempt(value => value + 1)}}>{music?<RotateCw/>:"Recarregar vídeo"}</button>}
     </header></>}
     {!preloadOnly && loadedFrame !== item.id + ":" + attempt && <PlaybackLoader/>}
+    {liveError&&<div className="official-live-error" role="status">Transmissão encerrada ou indisponível. <button data-focusable onClick={onReconnect??(()=>setAttempt(n=>n+1))}>Reconectar</button></div>}
     <iframe onLoad={() => setLoadedFrame(item.id + ":" + attempt)} tabIndex={preloadOnly ? -1 : undefined} aria-hidden={preloadOnly} key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"

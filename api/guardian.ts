@@ -1,8 +1,10 @@
+import liveChannelHandler from "../scripts/live-channels.ts";
 import { catalogAdminAuthorized } from "../scripts/catalog-admin-auth.ts";
 import { validateProbeIds } from "../src/guardian.ts";
 import { probeYoutube } from "../scripts/guardian-probe.ts";
 
 export default async function handler(req:any,res:any){
+  if(req.method==="GET"&&req.query?.station!==undefined)return liveChannelHandler(req,res);
   res.setHeader("Cache-Control","no-store");
   if(process.env.VERCEL_ENV!=="preview")return res.status(404).end();
   if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).end();}
