@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {kidsCategoryOf,kidsItems,kidsMusicalItems,kidsMusicMix,recommendKidsVideos} from "../../src/kidsCatalog.ts";
+import {kidsCategoryOf,kidsItems,kidsMusicalItems,kidsMusicMix,shuffleMusicQueue,recommendKidsVideos} from "../../src/kidsCatalog.ts";
 import {parseSharedCatalog} from "../../src/sharedCatalog.ts";
 const make=(id,extra={})=>({id:"shared-"+id,title:id,kind:"Filme",genre:"Outros",description:"Teste",image:"https://example.test/image.jpg",sourcePage:"https://example.test",stream:"https://example.test/video.mp4",license:"Teste",kidsApproved:true,...extra});
 test("Legacy catalog classifies four mutually exclusive Kids categories, with explicit override",()=>{
@@ -39,4 +39,27 @@ test("10,000 fictitious videos can rotate with no loss or repetition",()=>{
   const next=recommendKidsVideos(items,first[0].id,()=>.5,1);
   assert.equal(first.length,10000);assert.equal(new Set(first.map(i=>i.id)).size,10000);
   assert.notEqual(first[0].id,next[0].id);
+});
+
+test("Kids music excludes incidental song titles and legacy musical genre from cartoon and entertainment channels",()=>{
+  const allowed=["Bob Zoom","Bento e Totó","Palavra Cantada","Mundo Bita","Animadinhos","Patati Patatá","Bolofofos"].map((name,i)=>make("song-"+i,{kind:"Série",genre:"Animação",seriesTitle:name,seriesId:"music-"+i}));
+  const excluded=[
+    make("Masha canta uma música",{kind:"Série",genre:"Musical",seriesTitle:"Masha e o urso"}),
+    make("Canções divertidas",{kind:"Série",genre:"Animação",seriesTitle:"Peppa Pig"}),
+    make("Música do dia",{kind:"Série",genre:"Musical",seriesTitle:"Nick.Jr"}),
+    make("Adivinhe a música",{kind:"Série",genre:"Musical",seriesTitle:"Maria Clara e J.P."}),
+    make("Desafio da música",{kind:"Série",genre:"Animação",seriesTitle:"Canal desconhecido"}),
+    make("Aprendendo com música",{kind:"Série",genre:"Vídeos"})
+  ];
+  assert.deepEqual(excluded.map(kidsCategoryOf),["cartoons","cartoons","cartoons","videos","cartoons","videos"]);
+  const approvedClip=make("Canção revisada",{kind:"Série",genre:"Animação",seriesTitle:"Peppa Pig",kidsCategory:"music"});
+  const approvedGenre=make("Clipe musical",{genre:"Música"});
+  const pending=make("Não aprovado",{genre:"Musical",kidsApproved:false});
+  const input=kidsItems([], [...allowed,...excluded,approvedClip,approvedGenre,pending],new Set(),true);
+  const expected=[...allowed,approvedClip,approvedGenre];
+  assert.deepEqual(kidsMusicalItems(input),expected);
+  assert.deepEqual(kidsMusicMix(input),expected);
+  for(const random of [()=>0,()=>.5,()=>.99]) {
+    assert.deepEqual(new Set(shuffleMusicQueue(kidsMusicMix(input),random)),new Set(expected));
+  }
 });

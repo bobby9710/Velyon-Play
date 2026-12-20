@@ -38,16 +38,21 @@ export const kidsCategoryLabels: Record<KidsCategory, string> = {music:"Musicais
 export const kidsCategories = ["videos","music","cartoons","movies"] as const;
 
 const musicalNames = /\b(bob zoom|bento e toto|palavra cantada|mundo bita|animadinhos|bolofofos|galinha pintadinha|patati patata|turma do seu lobato)\b/;
-const musicalWords = /\b(musica|musicas|musical|musicais|music|cantiga|cantigas|cancao|cancoes|song|songs|karaoke|clipe musical|clipes musicais)\b/;
-const videoNames = /\b(maria clara (e|&) jp|luluca|luccas neto|manual do mundo|quintal da cultura)\b/;
+const musicalGenre = /^(musica|musicas|musical|musicais|music|cantiga|cantigas|cancao|cancoes|song|songs|karaoke|clipe musical|clipes musicais|videoclipe musical|videoclipes musicais)$/;
+const cartoonNames = /\b(masha (e o urso|and the bear)|peppa pig|nick[ .-]*(jr|junior))\b/;
+const videoNames = /\b(maria clara (e|&) j[ .-]*p|luluca|luccas neto|manual do mundo|quintal da cultura)\b/;
 
 export function kidsCategoryOf(item: Item): KidsCategory {
   if (item.kidsCategory) return item.kidsCategory;
-  const genre = normalizedKidsText(item.genre);
+  const genre = normalizedKidsText(item.genre).trim();
   const collection = normalizedKidsText(item.seriesTitle || item.title);
   const title = normalizedKidsText(item.title);
-  if (musicalNames.test(collection) || musicalWords.test(genre) || musicalWords.test(title)) return "music";
-  if (videoNames.test(collection) || /\b(videos?|vlog|canal|educativo|experimentos|desafios)\b/.test(genre)) return "videos";
+  // Known non-musical collections take precedence over legacy genre tags.
+  // A title mentioning a song is not sufficient evidence for the musical mix.
+  if (cartoonNames.test(collection)) return "cartoons";
+  if (videoNames.test(collection)) return "videos";
+  if (musicalNames.test(collection) || musicalGenre.test(genre)) return "music";
+  if (/\b(videos?|vlog|canal|educativo|experimentos|desafios)\b/.test(genre)) return "videos";
   if (item.kind === "Filme" && (/\b(filme|longa|longa-metragem)\b/.test(genre+" "+title) || (item.durationMinutes || 0) >= 40)) return "movies";
   if (/\b(animacao|desenhos?|cartoon)\b/.test(genre) || item.kind === "Anime") return "cartoons";
   if (item.youtubeId) return "videos";
