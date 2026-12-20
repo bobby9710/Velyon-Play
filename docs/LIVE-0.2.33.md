@@ -15,3 +15,17 @@ Teste em Chromium com build Velyon local, HLS real sem interceptação de mídia
 O script opt-in `node scripts/check-live-real.mjs` executa a validação em uma rede com HTTPS e Chromium disponíveis após `npm run build`. Não é incorporado à suíte CI determinística por depender de sinais externos variáveis. O teste deve medir avanço e quadros adicionais, não apenas manifesto ou iframe.
 
 Logotipos publicados nas páginas oficiais foram disponibilizados como arquivos locais, para evitar a marca genérica do Velyon e falhas de imagens externas. Fundos contrastantes preservam legibilidade. Mantidos canais preexistentes e fontes alternativas, Kids, comunidade, catálogo e dados de usuários. CNN, SBT News e Record News não são promovidos à lista oficial sem confirmação real; Discovery/History/Discovery Kids e TV Câmara Porto Alegre não foram confirmados. Não houve ampliação de fontes pagas ou alterações no MongoDB real.
+
+## Expansão de 20/12/2026 — revisão em preview
+Seis canais passam a integrar a lista oficial (quatro já existentes no catálogo geral, com IDs preservados, e dois inéditos). Fontes previamente testadas foram revalidadas.
+| Emissora | Classificação | Fonte oficial | Reprodução real Velyon |
+| --- | --- | --- | --- |
+| TV Pampa | RS, regional, notícias, variedades | https://www.tvpampa.com.br/aovivo/ | 1920×1080, +3,51 s, +106 quadros |
+| Masper TV | RS, regional, variedades | https://www.maspertv.com.br/ao-vivo/ | 1920×1080, +3,51 s, +105 quadros |
+| Rede Brasil | variedades, filmes, séries, desenhos, notícias | https://www.redebrasileiradetv.com.br/ | 1280×720, +3,51 s, +104 quadros |
+| TV Cultura | cultura/educação, desenhos, notícias | https://tvcultura.com.br/aovivo/ | 960×540, +3,50 s, +105 quadros |
+| RS Sports | esportes (não classificada como Rio Grande do Sul) | https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news | 1280×720, +3,51 s, +87 quadros |
+| Rede QDM | variedades | https://redeqdmdetelevisao.com.br/dados-pra-operadora/ | 768×432, +3,46 s, +106 quadros |
+
+Aprovados 11/11 sinais reais e imagens no build Velyon Chromium, em lotes de três; zero erros de rede na execução final. Primeiro lote simultâneo de 11 provocou erros de conexão do ambiente, então foi repetido com limite de concorrência e bloqueio apenas de imagens/fontes externas não relacionadas (sem interceptação de mídia). Logotipos locais extraídos dos sites oficiais; RS Sports usa a marca do grupo RS News Play, não uma marca inventada. A grade dos canais mistos permite múltiplos filtros sem duplicação nem promessa de programação específica a todo instante. RS Sports não é do RS apenas pelo nome. TV Litoral falhou parsing do manifesto; RS Series apresentou futebol, portanto não listado como séries; RS TV e RS News não foram incluídas por ausência de classificação e marca específicos confirmados; TV Sonata reproduziu, mas termos exigem autorização de parceiros para retransmissão, não confirmada. Não incluídas grades pagas ou fontes restritas. 
+Testes: 113 unitários/API aprovados, 2 integrações Mongo isoladas ignoradas; 3/3 E2E focados (desktop, celular, TV simulada), catálogo e build aprovados. Preservados dados reais, canais anteriores e produção. Não houve teste físico ou garantia de disponibilidade contínua.

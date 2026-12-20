@@ -1,5 +1,5 @@
 import {test,expect} from "@playwright/test";
-import {officialStations} from "../src/officialLive.ts";
+import {officialStations,channelCategories} from "../src/officialLive.ts";
 for(const mode of ["desktop","mobile","tv"]){
  test("Live: fontes oficiais confirmadas, logotipos e filtros — "+mode,async({page})=>{
   if(mode==="mobile")await page.setViewportSize({width:390,height:844});
@@ -22,11 +22,16 @@ for(const mode of ["desktop","mobile","tv"]){
   await expect(page.locator(".official-assembleia-rs img")).toHaveCSS("background-color","rgb(243, 243, 246)");
   await expect(page.locator(".official-tv-brasil img")).toHaveCSS("background-color","rgb(243, 243, 246)");
   await page.getByLabel("Categoria de canal").selectOption("Notícias");
-  await expect(page.locator(".official-channel-card")).toHaveCount(1);
-  await expect(page.locator(".official-channel-card")).toContainText("Canal Gov");
+  await expect(page.locator(".official-channel-card")).toHaveCount(officialStations.filter(s=>channelCategories({genre:s.genre,officialLiveId:s.id}).includes("Notícias")).length);
+  await expect(page.locator(".official-channel-card").filter({hasText:"Canal Gov"})).toBeVisible();
+  for(const genre of ["Filmes","Séries","Desenhos","Esportes"]){
+    await page.getByLabel("Categoria de canal").selectOption(genre);
+    await expect(page.locator(".official-channel-card")).toHaveCount(officialStations.filter(s=>channelCategories({genre:s.genre,officialLiveId:s.id}).includes(genre)).length);
+  }
   await page.getByLabel("Categoria de canal").selectOption("Todos");
   await page.locator(".official-channel-card").filter({hasText:"TV Assembleia RS"}).click();
-  await expect(page.locator(".player-overlay video")).toBeAttached();
+  // External network is intentionally blocked in this deterministic interface test.
+  await expect(page.locator(".player-overlay video").or(page.getByText("Transmissão indisponível no momento.",{exact:true}))).toBeVisible();
   await expect(page.locator(".player-overlay iframe")).toHaveCount(0);
  });
 }
