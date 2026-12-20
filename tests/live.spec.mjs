@@ -19,6 +19,8 @@ for(const mode of ["desktop","mobile","tv"]){
     await card.scrollIntoViewIfNeeded();
     await expect.poll(async()=>card.locator("img").evaluate(img=>img.complete&&img.naturalWidth>0&&img.src.includes("/assets/live/"))).toBe(true);
   }
+  await expect(page.locator(".official-assembleia-rs img")).toHaveCSS("background-color","rgb(243, 243, 246)");
+  await expect(page.locator(".official-tv-brasil img")).toHaveCSS("background-color","rgb(243, 243, 246)");
   await page.getByLabel("Categoria de canal").selectOption("Notícias");
   await expect(page.locator(".official-channel-card")).toHaveCount(1);
   await expect(page.locator(".official-channel-card")).toContainText("Canal Gov");

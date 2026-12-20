@@ -689,3 +689,5 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
 .official-channel-card .card-art{background:#161923}
 .official-assembleia-rs .card-art,.official-tv-brasil .card-art{background:#f3f3f6}
 .official-channel-card .card-art img{object-fit:contain;padding:12px}
+.media-card.channel-card.official-assembleia-rs img,
+.media-card.channel-card.official-tv-brasil img{background:#f3f3f6}
