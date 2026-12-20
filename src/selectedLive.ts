@@ -1,0 +1,43 @@
+import type {Item} from "./catalog.ts";
+export type SelectedStation = {id:string; handle:string; title:string; genre:string; kids?:true; region?:"RS"};
+const stations: [string,string,string,string,("kids"|"RS")?][] = [
+ ["discovery","@DiscoveryBR","Discovery Brasil","Documentários"],
+ ["sbt","@sbt","SBT","Variedades"],
+ ["tv-brasil-int","@tvbrasilinternacional","TV Brasil Internacional","Variedades"],
+ ["jovem-pan","@jovempannews","Jovem Pan News","Notícias"],
+ ["caze","@CazeTV","CazéTV","Esportes"],
+ ["cnn","@CNNbrasil","CNN Brasil","Notícias"],
+ ["gol","@canalgolbrasil","Canal Gol Brasil","Esportes"],
+ ["gaucha","@gaucha","Gaúcha","Notícias","RS"],
+ ["aparecida","@tvaparecida","TV Aparecida","Religioso"],
+ ["sbt-news","@SBTNews","SBT News","Notícias"],
+ ["sporty","@SportyNetBrasil","SportyNet Brasil","Esportes"],
+ ["bluey","@blueyportuguesbrasil-canal","Bluey em Português","Desenhos","kids"],
+ ["miraculous","@Miraculous_Ladybug_Brasil","Miraculous Brasil","Desenhos","kids"],
+ ["nature","@NatureTimeBrasil","Nature Time Brasil","Documentários"],
+ ["folha","@FolhaPoliticaOficial","Folha Política","Notícias"],
+ ["zigalu","@ZigaluZigalu","Zigalu","Variedades"],
+ ["gptv","@GPTV","GPTV","Variedades"],
+ ["pica-pau","@PicaPau","Pica-Pau","Desenhos","kids"],
+ ["cartoon","@BRCartoonNetworkvideos","Cartoon Network Brasil","Desenhos"],
+ ["nick","@NickelodeonEmPortugues","Nickelodeon em Português","Desenhos"],
+ ["rick-morty","@RickandMortyBrasil","Rick and Morty Brasil","Animação adulta"],
+ ["espias","@TresEspiasDemaisPortugues","Três Espiãs Demais","Desenhos","kids"],
+ ["supertoons","@supertoonstv-BR","Super Toons TV","Desenhos","kids"],
+ ["wildbrain","@WildBrainJardimzoológico","WildBrain Jardim Zoológico","Desenhos","kids"],
+ ["chicky","@OndeEstaChicky","Onde Está Chicky?","Desenhos","kids"],
+ ["leo","@LeothetruckinPortuguese","Leo, o Caminhão","Desenhos","kids"],
+ ["bebefinn","@Bebefinn_Portuguese","Bebefinn Português","Desenhos","kids"],
+ ["nick-jr","@nickjrportugues","Nick Jr. Português","Desenhos","kids"],
+ ["cancoes","@Cancoesparacriancas","Canções para Crianças","Música","kids"],
+ ["canal-uc","UCb08zJgXapidkizIaEN5EfQ","Canal selecionado","Variedades"],
+ ["peppa","@PeppaPigPortuguesOficial","Peppa Pig Português","Desenhos","kids"],
+ ["giramille","@Giramille","Giramille","Desenhos","kids"],
+ ["adrenalina","@AdrenalinaPuraTVBR","Adrenalina Pura TV","Filmes"],
+];
+export const selectedStations:readonly SelectedStation[]=stations.map(([id,handle,title,genre,flag])=>({id,handle,title,genre,...(flag==="kids"?{kids:true as const}:flag==="RS"?{region:"RS" as const}:{})}));
+export const selectedStation=(id:unknown)=>selectedStations.find(s=>s.id===id);
+export function selectedLiveItems(kids=false):Item[]{
+ return selectedStations.filter(s=>!kids||s.kids).map(s=>({id:"yt-live-"+s.id,selectedLiveId:s.id,title:s.title,kind:"Canal",genre:s.genre,description:"Busca de transmissão pública ativa no YouTube.",image:"",sourcePage:"https://www.youtube.com/"+(s.handle.startsWith("@")?encodeURI(s.handle):"channel/"+s.handle)}));
+}
+export type LiveResult={state:"live"|"offline"|"unavailable"|"limited";title?:string;channelTitle?:string;image?:string;logo?:string;videoId?:string;message?:string};

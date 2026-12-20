@@ -1,7 +1,9 @@
+import {selectedStation} from "./selectedLive";
 import type { Item } from "./catalog";
+import {officialStation} from "./officialLive";
 import channels from "../public/live-catalog.json";
 
-export type ChannelScope = "tested" | "rs" | "open" | "full" | "all";
+export type ChannelScope = "curated" | "youtube" | "tested" | "official" | "rs" | "open" | "full" | "all";
 export const liveCatalog: Item[] = channels.items.map(channel => ({ ...channel, kind: "Canal" }));
 const testedIds = new Set(channels.items.filter(channel => !("tested" in channel) || channel.tested).map(channel => channel.id));
 const regionalIds = new Set(channels.items.filter(channel => "region" in channel && channel.region === "RS")
@@ -20,10 +22,13 @@ export function channelInScope(item: Item, scope: ChannelScope, fullIds: Readonl
   if (item.kind !== "Canal" || item.demo) return false;
   switch (scope) {
     case "all": return true;
-    case "rs": return regionalIds.has(item.id) || !!item.epgId &&
+    case "youtube": return !!selectedStation(item.selectedLiveId);
+    case "curated": return !!selectedStation(item.selectedLiveId)||testedIds.has(item.id)||!!officialStation(item.officialLiveId);
+    case "official": return !!officialStation(item.officialLiveId);
+    case "rs": return selectedStation(item.selectedLiveId)?.region==="RS" || officialStation(item.officialLiveId)?.region==="RS" || regionalIds.has(item.id) || !!item.epgId &&
       regionalBroadcastIds.has(item.epgId.toLowerCase().split("@")[0]);
     case "full": return fullIds.has(item.epgId?.toLowerCase() || item.id);
     case "open": return !!item.epgId && openBroadcastIds.has(item.epgId.toLowerCase());
-    case "tested": return testedIds.has(item.id);
+    case "tested": return testedIds.has(item.id) || !!officialStation(item.officialLiveId);
   }
 }

@@ -675,3 +675,19 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
   .home-quickbar .discovery-interests:not(.expanded) .discovery-interests-toggle span {
     position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
 }
+
+/* Velyon Live — status is a recent observation, never inferred from a logo. */
+.live-source-state {display:block;font-size:.73rem;color:var(--muted,#9699aa);margin-top:.15rem}
+.live-source-state.playing {color:#75d8a1}
+.live-source-state.failed,.live-source-state.offline {color:#e6a38c}
+.live-source-state.available {color:#a8b7ff}
+.official-live-message {margin:auto;max-width:min(90%,32rem);text-align:center;display:grid;justify-items:center;gap:1rem;padding:1.5rem}
+.official-live-error {position:absolute;bottom:10%;left:50%;transform:translateX(-50%);z-index:5;background:#171928;padding:.8rem;border-radius:.6rem;text-align:center;max-width:90%}
+.official-live-error button {margin-left:.5rem}
+
+/* Verified broadcaster artwork is bundled with the application. */
+.official-channel-card .card-art{background:#161923}
+.official-assembleia-rs .card-art,.official-tv-brasil .card-art{background:#f3f3f6}
+.official-channel-card .card-art img{object-fit:contain;padding:12px}
+.media-card.channel-card.official-assembleia-rs img,
+.media-card.channel-card.official-tv-brasil img{background:#f3f3f6}

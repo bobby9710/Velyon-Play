@@ -1,3 +1,4 @@
+import {useLiveHealth,freshLive,liveLabels} from "../liveHealth";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Activity,ShieldCheck,AlertTriangle,RefreshCw,Link2} from "lucide-react";
 import {version} from "../../package.json";
@@ -82,6 +83,7 @@ export default function Guardian({catalog,adminKey}:{catalog:SharedCatalog;admin
     }catch{if(!controller.signal.aborted)setProbeMessage("Consulta indisponível. Nenhum link foi alterado.");}
     finally{if(!controller.signal.aborted)setProbeBusy(false);}
   }
+  const liveRows=freshLive(useLiveHealth());
   const alerts=playbackAlerts(central??local);
   const issues=checks.filter(c=>c.state!=="ok").length;
   return <section className="guardian" aria-label="Velyon Guardian">
@@ -96,6 +98,7 @@ export default function Guardian({catalog,adminKey}:{catalog:SharedCatalog;admin
     <section className="guardian-panel"><div className="guardian-head"><h3>Integridade do catálogo</h3><button data-focusable className="adm-btn" disabled={auditing} onClick={()=>void fullAudit()}>{auditing?"Revalidando…":"Revalidar catálogo"}</button></div>
       <p role="status">{auditState}</p><dl>{Object.entries({"IDs repetidos":audit.repeatedIds,"Episódios repetidos":audit.repeatedEpisodes,"Fontes repetidas":audit.repeatedSources,"Links inválidos":audit.invalidLinks,"Destaques ausentes":audit.missingFeatured,"Aprovados no Kids":audit.kids}).map(([label,count])=><div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl><p className="adm-muted">A auditoria verifica o snapshot validado da API, não a consistência interna das coleções MongoDB.</p>
     </section>
+    <section className="guardian-panel"><h3>TV ao Vivo — sinais recentes</h3><p className="adm-muted">Observações deste aparelho nos últimos 30 minutos. Live encontrada não confirma reprodução; nenhum canal é sondado sem solicitação.</p>{liveRows.length?<div className="guardian-table"><table><thead><tr><th>Canal</th><th>Resultado</th><th>Consulta</th></tr></thead><tbody>{liveRows.map(row=><tr key={row.id}><th>{row.title}</th><td>{liveLabels[row.state]}</td><td>{new Date(row.at).toLocaleTimeString("pt-BR")}</td></tr>)}</tbody></table></div>:<p>Nenhuma observação recente de canais.</p>}</section>
     <section className="guardian-panel"><h3>Alertas de reprodução</h3><p className="adm-muted">{central?"Amostras centrais dos últimos 7 dias.":"Amostras locais dos últimos 100 eventos; monitor central não confirmado."} Falhas repetidas indicam prioridade de investigação, não indisponibilidade comprovada.</p>
       <p>Catálogo nesta sessão: {session.successes} leituras concluídas · {session.failures} falhas</p>
       {alerts.length? <div className="guardian-table"><table><thead><tr><th>Fonte</th><th>Inícios</th><th>Falhas</th><th>Interrupções</th><th>Prioridade</th></tr></thead><tbody>{alerts.map(row=><tr key={(row.platform??"")+row.source}><th>{row.source}{central&&" · "+row.platform}</th><td>{row.starts}</td><td>{row.failures}</td><td>{row.stalls}</td><td>{row.state==="unavailable"?"Alta":"Revisar"}</td></tr>)}</tbody></table></div>:<p>Sem ocorrências registradas. Não significa que todas as fontes funcionem.</p>}

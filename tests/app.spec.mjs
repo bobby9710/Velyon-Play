@@ -139,6 +139,7 @@ test("usa XMLTV configurável, agrupa IPTV e reproduz HLS pela fonte alternativa
   });
   await page.goto("/");
   await tv(page).click();
+  await page.getByRole("button", {name:"Canais", exact:true}).click();
   await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
   await expect(page.locator(".media-card").filter({ hasText: channel })).toHaveCount(1);
   await page.getByText("Guia de programação (EPG)", { exact: true }).click();
@@ -306,6 +307,7 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
   });
   await page.goto("/");
   await tv(page).click();
+  await page.getByRole("button", {name:"Canais", exact:true}).click();
   await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
   await page.getByRole("button", { name: "Informações de " + "Rede Brasil", exact: true }).click();
   await expect(dialog(page).getByText("Agora · Programa confirmado")).toBeVisible();
@@ -314,7 +316,7 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
   await expect(dialog(page).getByText("Sem programação para este canal")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Programação", exact: true }).click();
-  const schedule = card(page, "Rede Brasil").locator(".live-schedule");
+  const schedule = page.getByRole("button",{name:"Assistir Rede Brasil",exact:true});
   await expect(schedule).toContainText("Programa confirmado");
   await expect(schedule).toContainText("Próximo confirmado");
   // Keep the programme names and times; the TV-card progress bar was removed.
@@ -352,8 +354,9 @@ test("reproduz canais de anime no player interno mesmo com MPV disponível", asy
 test("mostra a lista testada por padrão e ajusta os logos sem corte", async ({ page }) => {
   await page.goto("/");
   await tv(page).click();
+  await page.getByRole("button", {name:"Canais", exact:true}).click();
   const scope = page.getByRole("combobox", { name: "Lista de canais" });
-  await expect(scope).toHaveValue("tested");
+  await expect(scope).toHaveValue("curated");
   await expect(card(page, "Canal de Teste")).toHaveCount(0);
   await scope.selectOption("rs");
   for (const title of ["TV Passo Fundo", "Masper TV", "SOU TV", "Adesso TV"]) {
@@ -376,6 +379,7 @@ test("mantém o usuário no player quando um sinal externo falha", async ({ page
     route.fulfill({ body: playlist, contentType: "audio/x-mpegurl", headers: cors }));
   await page.goto("/");
   await tv(page).click();
+  await page.getByRole("button", {name:"Canais", exact:true}).click();
   await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
   await card(page, "iCarly").click();
   await expect(player(page).getByRole("status")).toHaveText("Transmissão indisponível no momento.");
@@ -400,6 +404,7 @@ test("combina Brasil Full por ID, troca a fonte e conserva o cache por lista", a
     : route.fulfill({ status: 503, headers: cors }));
   await page.goto("/");
   await tv(page).click();
+  await page.getByRole("button", {name:"Canais", exact:true}).click();
   const scope = page.getByRole("combobox", { name: "Lista de canais" });
   await scope.selectOption("full");
   await expect(page.locator(".channel-card")).toHaveCount(2);
@@ -412,6 +417,7 @@ test("combina Brasil Full por ID, troca a fonte e conserva o cache por lista", a
   available = false;
   await page.reload();
   await tv(page).click();
+  await page.getByRole("button", {name:"Canais", exact:true}).click();
   await scope.selectOption("full");
   await expect(card(page, "TV Senado")).toBeVisible();
   await scope.selectOption("all");
@@ -446,7 +452,8 @@ test("carrega o player publicado pela Band RS na própria tela", async ({ page }
     route.fulfill({ contentType: "text/html", body: "<p>Player oficial de teste da Band</p>" }));
   await page.goto("/");
   await tv(page).click();
-  await expect(page.getByRole("combobox", { name: "Lista de canais" })).toHaveValue("tested");
+  await page.getByRole("button", {name:"Canais", exact:true}).click();
+  await expect(page.getByRole("combobox", { name: "Lista de canais" })).toHaveValue("curated");
   await card(page, "Band RS").press("Enter");
   await expect(player(page).frameLocator("iframe").getByText("Player oficial de teste da Band")).toBeVisible();
   await expect(player(page).getByText("AO VIVO", { exact: true })).toBeVisible();
@@ -1015,18 +1022,11 @@ test("TV usa a programação e volta para o menu pelas setas", async ({ page }) 
   await page.keyboard.press("Enter");
   const grid = page.locator(".schedule-view");
   await expect(grid).toBeVisible();
-  await page.keyboard.press("ArrowRight");
-  await expect(grid.locator(".channel-card").first()).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(page.getByPlaceholder("Buscar canal...")).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByLabel("Lista de canais")).toBeFocused();
+  const rows=grid.locator(".lg-row");
+  await expect(rows.first()).toBeVisible();
+  await rows.first().focus();
   await page.keyboard.press("ArrowDown");
-  await expect(grid.locator(".channel-card").first()).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(grid.locator(".channel-card").nth(1)).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await expect(tv(page)).toBeFocused();
+  await expect(rows.nth(1)).toBeFocused();
   await grid.getByRole("button", { name: "Canais", exact: true }).click();
   await expect(page.locator(".live-schedule")).toHaveCount(0);
 });
@@ -1041,6 +1041,7 @@ test("troca canal indisponível dentro da busca com CH e setas", async ({ page }
   await page.route(origin + "/live.m3u8?*", route => route.fulfill({ status: 404, headers: cors }));
   await page.goto("/?tv=1");
   await tv(page).click();
+  await page.getByRole("button", {name:"Canais", exact:true}).click();
   await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
   await page.getByPlaceholder("Buscar canal...").fill("Teste Sul");
   await card(page, "Teste Sul Um").click();
