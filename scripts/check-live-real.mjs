@@ -16,6 +16,7 @@ try{
   try{
   await p.goto('http://127.0.0.1:4194/',{waitUntil:'domcontentloaded',timeout:20000});
   await p.getByRole('button',{name:'TV ao Vivo',exact:true}).first().click({timeout:12000});
+  await p.getByRole('button',{name:'Canais',exact:true}).click();
   await p.getByLabel('Lista de canais').selectOption('official');
   const card=p.locator('.official-channel-card').filter({hasText:s.title});await card.scrollIntoViewIfNeeded();
   const logo=await card.locator('img').evaluate(async i=>{await i.decode();return {src:i.getAttribute('src'),width:i.naturalWidth,height:i.naturalHeight}});

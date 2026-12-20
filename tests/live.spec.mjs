@@ -8,7 +8,7 @@ for(const mode of ["desktop","mobile","tv"]){
   await page.goto("/");
   if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
   await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
-  if(mode==="tv")await page.getByRole("button",{name:"Canais",exact:true}).click();
+  await page.getByRole("button",{name:"Canais",exact:true}).click();
   const scope=page.getByLabel("Lista de canais");
   await scope.selectOption("rs");
   await expect(page.locator(".media-card").filter({hasText:"TV Assembleia RS"})).toBeVisible();
