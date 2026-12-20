@@ -241,3 +241,18 @@ button.adm-stat:hover { border-color: var(--brand); }
 .adm-shelf-preview img { aspect-ratio:2/3; width:100%; max-width:140px; object-fit:cover; border-radius:8px; background:var(--panel-2); }
 .adm-shelf-preview figcaption { font-size:.78rem; overflow-wrap:anywhere; }
 @media(max-width:450px) { .adm-shelf-preview article>div {grid-template-columns:repeat(2,minmax(0,1fr));} }
+
+/* Keep every primary Admin destination visible without a horizontal scrollbar. */
+.adm-tabs[aria-label="Painel"] {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.adm-tabs[aria-label="Painel"] [role="tab"] {
+  flex: 1 1 calc((100% - 20px) / 6);
+  min-width: min(100%, 140px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-height: 44px;
+  padding-inline: 10px;
+  text-align: center;
+}
