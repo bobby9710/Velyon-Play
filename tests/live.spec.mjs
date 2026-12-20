@@ -10,8 +10,8 @@ for(const mode of ["desktop","mobile","tv"]){
   });
   if(mode==="tv")await page.addInitScript(()=>{window.tizen={}});
   await page.goto("/");
-  if(mode==="mobile")await page.getByRole("navigation",{name:"Navegação principal"}).getByRole("button",{name:"TV",exact:true}).click();
-  else await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+  if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
+  await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
   if(mode==="tv")await page.getByRole("button",{name:"Canais",exact:true}).click();
   const scope=page.getByLabel("Lista de canais");
   await scope.selectOption("rs");
