@@ -1,3 +1,4 @@
+import Guardian from "./admin/Guardian";
 import AdminPro from "./admin/AdminPro";
 import {buildBatch,type BatchPatch} from "./admin/adminCatalog";
 import KidsContentAdmin from "./admin/KidsContentAdmin";
@@ -390,11 +391,12 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           <div key={label} className="adm-stat"><strong>{value}</strong><span>{label}</span></div>)}
       </section>
       <div className="adm-tabs" role="tablist" aria-label="Painel">
-        {["Visão geral","Biblioteca","Editor","Destaques","Prateleiras","Fontes","Importar","Contribuições","Armazenamento","Metadados","Kids"].map(name =>
+        {["Visão geral","Biblioteca","Editor","Destaques","Prateleiras","Fontes","Guardian","Importar","Contribuições","Armazenamento","Metadados","Kids"].map(name =>
           <button key={name} role="tab" data-focusable aria-selected={tab === name}
             onClick={() => setTab(name)}>{name}</button>)}
       </div>
       {tab==="Visão geral"&&<AdminPro catalog={catalog} driveItems={driveItems} busy={busy} edit={editVideo} publishBatch={publishBatch} navigate={setTab}/>}
+      {tab==="Guardian"&&<Guardian catalog={catalog} adminKey={key.trim()}/>}
       {tab==="Kids"&&<section className="adm-kids" aria-label="Administração Kids">
         <div className="adm-tabs adm-kids-tabs" role="tablist" aria-label="Kids">
           {["Catálogo Kids","Adicionar conteúdo","Shorts Kids"].map(name=><button key={name} role="tab" data-focusable aria-selected={kidsTab===name} onClick={()=>setKidsTab(name)}>{name}</button>)}
