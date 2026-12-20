@@ -199,11 +199,12 @@ useEffect(() => {
   };
 }, [profile.id]);
 const [kidsProfile, setKidsProfile] = useState(() => kids ? undefined : profiles().find(profile => profile.kids === true));
+const [kidsYoutube,setKidsYoutube]=useState(kidsYoutubeAllowed);
 const nav = kids ? [
   ...NAV.filter(item => item.id === "Início"),
   { id: "Vídeos", icon: Play },
   { id: "Desenhos", icon: Sparkles },
-  { id: "TV ao Vivo", icon: Tv },
+  ...(kidsYoutube?[{ id: "TV ao Vivo", icon: Tv }]:[]),
   { id: "Filmes", icon: Clapperboard },
   { id: "Jogos", icon: Gamepad2 },
   ...NAV.filter(item => ["Shorts", "Pesquisar", "Favoritos", "Histórico"].includes(item.id)),
@@ -260,7 +261,6 @@ function applyRevision(items: Item[] | null) {
   setDraftPreview(null);
 }
 const [kidsApprovals, setKidsApprovals] = useState(readKidsApprovals);
-const [kidsYoutube,setKidsYoutube]=useState(kidsYoutubeAllowed);
  const [playbackQueue, setPlaybackQueue] = useState<Item[] | null>(null);
  const playbackQueueRef = useRef<Item[] | null>(null);
 const [approvalError, setApprovalError] = useState("");
@@ -661,10 +661,10 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
     </header>{draftPreview && <div className="catalog-preview-banner" role="status">Prévia do catálogo
   <button data-focusable onClick={()=>setDraftPreview(null)}>Encerrar prévia</button></div>}{page!=="Início" && !["Admin","Comunidade","Rádio","TV ao Vivo","Configurações","Shorts","Jogos","Sair do Kids","Musicais"].includes(page) && catalogRecovery}{kids && ["Início","Vídeos","Desenhos","Filmes"].includes(page)?<section className="kids-home listing">
   {page==="Início"&&catalogRecovery}
-  <KidsCategoryNav page={page} navigate={navigate}/>
+  <KidsCategoryNav page={page} navigate={navigate} youtube={kidsYoutube}/>
   {page==="Início"&&<Suspense fallback={<p role="status">Carregando Kids…</p>}><KidsWelcome resume={continuing[0]} play={item=>void play(item)} favorites={()=>navigate("Favoritos")} games={()=>navigate("Jogos")} music={kidsMusicCollections.length?()=>navigate("Musicais"):undefined}/></Suspense>}
   <KidsBrowse page={page} items={items} age={kidsAge(profile.id)} profileId={profile.id} loading={loadingShared} youtube={kidsYoutube} navigate={navigate} cards={cards} play={item=>void play(item)}/>
-</section>:kids&&page==="Jogos"?<Suspense fallback={<p className="empty">Abrindo Jogos…</p>}><KidsGames profileId={profile.id}/></Suspense>:kids&&page==="Musicais"?<section className="kids-home kids-musicals listing"><KidsCategoryNav page={page} navigate={navigate}/><div className="kids-welcome"><span className="kids-symbol" aria-hidden="true"><Music size={38}/></span><div><h1>Musicais</h1><p>Canções e clipes aprovados para o Kids.</p></div></div>{kidsMusicMixQueue.length>0?<><div className="kids-mix-panel"><span className="kids-mix-art" aria-hidden="true"><Music size={42}/></span><div><span className="eyebrow">MIX ALEATÓRIO</span><h2>Mix musical</h2><p>{kidsMusicMixQueue.length} vídeos · {kidsMusicCollections.length} playlists</p><button data-focusable className="primary" disabled={browserYouTubeMix && !!kidsMixPlaybackQueue[0]?.youtubeId && kidsMixReadyId !== kidsMixPlaybackQueue[0].id} onClick={()=>startMusicMix(kidsMixPlaybackQueue)}><Shuffle size={18}/> {!browserYouTubeMix || kidsMixReadyId === kidsMixPlaybackQueue[0]?.id || !kidsMixPlaybackQueue[0]?.youtubeId ? "Embaralhar e reproduzir" : "Preparando o Mix..."}</button></div></div><h2>Playlists musicais</h2>{cards(kidsMusicCollections)}</>:<p className="empty">As playlists musicais aprovadas para o Kids aparecerão aqui. No painel de importação, classifique os vídeos como musicais e marque a aprovação para o Kids.</p>}</section>:page==="Início"?<>
+</section>:kids&&page==="Jogos"?<Suspense fallback={<p className="empty">Abrindo Jogos…</p>}><KidsGames profileId={profile.id}/></Suspense>:kids&&page==="Musicais"?<section className="kids-home kids-musicals listing"><KidsCategoryNav page={page} navigate={navigate} youtube={kidsYoutube}/><div className="kids-welcome"><span className="kids-symbol" aria-hidden="true"><Music size={38}/></span><div><h1>Musicais</h1><p>Canções e clipes aprovados para o Kids.</p></div></div>{kidsMusicMixQueue.length>0?<><div className="kids-mix-panel"><span className="kids-mix-art" aria-hidden="true"><Music size={42}/></span><div><span className="eyebrow">MIX ALEATÓRIO</span><h2>Mix musical</h2><p>{kidsMusicMixQueue.length} vídeos · {kidsMusicCollections.length} playlists</p><button data-focusable className="primary" disabled={browserYouTubeMix && !!kidsMixPlaybackQueue[0]?.youtubeId && kidsMixReadyId !== kidsMixPlaybackQueue[0].id} onClick={()=>startMusicMix(kidsMixPlaybackQueue)}><Shuffle size={18}/> {!browserYouTubeMix || kidsMixReadyId === kidsMixPlaybackQueue[0]?.id || !kidsMixPlaybackQueue[0]?.youtubeId ? "Embaralhar e reproduzir" : "Preparando o Mix..."}</button></div></div><h2>Playlists musicais</h2>{cards(kidsMusicCollections)}</>:<p className="empty">As playlists musicais aprovadas para o Kids aparecerão aqui. No painel de importação, classifique os vídeos como musicais e marque a aprovação para o Kids.</p>}</section>:page==="Início"?<>
   <HomeSpotlight favorites={favorites} onFavorite={toggle} items={highlights} settings={spotlightSettings}
     onRotation={enabled => updateSpotlight({ ...spotlightSettings, mode: enabled ? "on" : "off" })} suspended={!!(detail || playing || open)} onPlay={item => void play(item)} onDetails={openDetail}/>
   <ResumeShelf items={resumeItems} progressOf={progressOf} play={play} fallback={iconUrl}
@@ -682,7 +682,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
       <h1>Shorts Kids</h1>
       <button data-focusable className="vs-immersive" aria-label={immersive?"Sair do modo imersivo":"Modo imersivo"} aria-pressed={immersive} onClick={toggleImmersive}>{immersive?<Minimize size={18}/>:<Fullscreen size={18}/>}</button>
       <button data-focusable className="vs-exit" aria-label="Sair do Kids" onClick={()=>navigate("Sair do Kids")}>Sair</button></>:undefined} profile={profile} catalog={kids?undefined:sharedCatalog?.items} savedOnly={savedShorts} upload={()=>{navigate("Comunidade");setSendShort(true)}}/></Suspense>:page==="Música"&&!kids?<Suspense fallback={<p role="status">Carregando músicas…</p>}><MusicPage progressOf={progressOf} activeId={playing?.id} opened={musicOpened} items={items.filter(isMusic)} play={startMusicMix}/></Suspense>:<section className={showSchedule ? "listing schedule-view" : "listing"}><h1>{page}</h1>{page==="Favoritos"&&!kids&&<button data-focusable className="secondary" onClick={()=>{setSavedShorts(true);setPage("Shorts")}}>Shorts salvos</button>}
-{kids&&page==="TV ao Vivo"&&<KidsCategoryNav page={page} navigate={navigate}/>}
+{kids&&page==="TV ao Vivo"&&<KidsCategoryNav page={page} navigate={navigate} youtube={kidsYoutube}/>}
 {page === "TV ao Vivo" && <div className="live-layout" role="group" aria-label="Visualização dos canais">
   <button data-focusable aria-pressed={!scheduleView} onClick={() => setScheduleView(false)}><Tv size={18}/> Canais</button>
   <button data-focusable aria-pressed={scheduleView} onClick={() => setScheduleView(true)}><Layers size={18}/> Programação</button>

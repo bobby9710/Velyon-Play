@@ -11,9 +11,9 @@ const tabs = [
   {label:"Início",icon:Home},{label:"Vídeos",icon:Play},{label:"Musicais",icon:Music},
   {label:"Desenhos",icon:Sparkles},{label:"Filmes",icon:Clapperboard},{label:"TV ao Vivo",icon:Tv},
 ];
-export function KidsCategoryNav({page,navigate}:{page:string;navigate:(page:string)=>void}){
+export function KidsCategoryNav({page,navigate,youtube}:{page:string;navigate:(page:string)=>void;youtube:boolean}){
   return <nav className="kids-category-nav" aria-label="Categorias do Kids">
-    {tabs.map(({label,icon:Icon})=><button key={label} data-focusable aria-current={page===label?"page":undefined} onClick={()=>navigate(label)}><Icon size={17}/>{label}</button>)}
+    {tabs.filter(tab=>youtube||tab.label!=="TV ao Vivo").map(({label,icon:Icon})=><button key={label} data-focusable aria-current={page===label?"page":undefined} onClick={()=>navigate(label)}><Icon size={17}/>{label}</button>)}
   </nav>;
 }
 

@@ -4,6 +4,7 @@ for(const mode of ["desktop","mobile","tv"]){
   if(mode==="mobile")await page.setViewportSize({width:390,height:844});
   if(mode==="tv")await page.addInitScript(()=>{window.tizen={}});
   await page.route("https://**",r=>r.abort());
+  await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
   let online=true;
   await page.route("**/api/music?live=1&*",r=>r.fulfill({json:online?{state:"live",videoId:"abcdefghijk",title:"Live teste"}:{state:"offline"}}));
   await page.goto("/");
@@ -12,8 +13,11 @@ for(const mode of ["desktop","mobile","tv"]){
   await page.getByLabel("Lista de canais").selectOption("youtube");
   await expect(page.locator(".lg-row")).toHaveCount(mode==="tv"?24:33);
   const cnn=page.getByRole("button",{name:"Assistir CNN Brasil",exact:true});
+  await cnn.scrollIntoViewIfNeeded();
   await cnn.focus();
-  await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=1/);
+  await expect(cnn).toBeFocused();
+  await expect(page.locator(".lg-stage h2")).toHaveText("CNN Brasil");
+  await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=1/,{timeout:10000});
   await cnn.click();
   await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/mute=0/);
   await expect(page.locator(".lg-preview iframe")).toHaveCount(0);
