@@ -20,10 +20,11 @@ test("Guardian shows health, alerts, link results and read-only catalog revalida
   await page.getByLabel("Chave de administração").fill("fixture");
   await page.getByRole("button",{name:"Abrir painel"}).click();
   await page.getByRole("tab",{name:"Guardian",exact:true}).click();
-  await expect(page.getByRole("region",{name:"Velyon Guardian"})).toBeVisible();
+  const guardian=page.getByRole("region",{name:"Velyon Guardian"});
+  await expect(guardian).toBeVisible();
   await expect(page.getByText("Versão 0.2.32 acessível")).toBeVisible();
   await expect(page.getByText("Revisão 3 acessível")).toBeVisible();
-  await expect(page.getByText("media.example.test")).toBeVisible();
+  await expect(guardian.getByText("media.example.test",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Revalidar catálogo"}).click();
   await expect(page.getByText("Revisão relida da API, sem alterações")).toBeVisible();
   await page.getByRole("checkbox",{name:"Vídeo autorizado"}).check();
