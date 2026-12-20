@@ -17,7 +17,7 @@ import { apiFetch } from "./apiBase";
 import CatalogBatchImport from "./CatalogBatchImport";
 import { cleanSynopsis } from "./catalogSynopsis";
 import type { FormEvent } from "react";
-import type { Item } from "./catalog";
+import type { Item, KidsCategory } from "./catalog";
 import { httpsUrl } from "./catalogValidation";
 import { buildHome, orderedShelves } from "./homeShelves";
 import { ArrowUp, ArrowDown } from "lucide-react";
@@ -43,6 +43,7 @@ type Draft = {
   audio: string;
   subtitles: boolean;
   kidsApproved: boolean;
+  kidsCategory?:KidsCategory;
   metadataSources?:MetadataProvider[];
 };
 
@@ -144,7 +145,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
       year: String(item.year ?? ""), duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
       season: item.season ?? 1, episode: item.episode ?? 1, audio: item.audioLanguages?.[0] || "",
       subtitles: item.subtitleLanguages?.includes("pt-BR") ?? false,
-      kidsApproved: item.kidsApproved === true, metadataSources:item.metadataSources,
+      kidsApproved: item.kidsApproved === true, kidsCategory:item.kidsCategory, metadataSources:item.metadataSources,
     } : empty);
   }
 
@@ -297,7 +298,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         durationMinutes: draft.duration ? Number(draft.duration) : undefined,
         audioLanguages: draft.audio ? [draft.audio] : undefined,
         subtitleLanguages: draft.subtitles ? ["pt-BR"] : undefined,
-        kidsApproved: draft.kidsApproved || undefined,
+        kidsApproved: draft.kidsApproved || undefined, kidsCategory:draft.kidsCategory,
         ...(episodic && { seriesId, seriesTitle, season: draft.season, episode: draft.episode }),
       };
       if (episodic && items.some(item => item.id !== selected && item.seriesId === seriesId &&
@@ -361,6 +362,16 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
     }catch(error){report((error as Error).message);return false}
   }
 
+  async function changeKidsCategory(ids:string[],category:KidsCategory|undefined){
+    if(!catalog)return false;
+    const selected=new Set(ids);
+    try{
+      const ok=await publish(catalog.items.map(item=>selected.has(item.id)?{...item,kidsCategory:category}:item));
+      if(ok)report("Categoria Kids atualizada.");
+      return ok;
+    }catch(error){report((error as Error).message);return false}
+  }
+
   function editVideo(id: string) {
     choose(id);
     setTab("Editor");
@@ -401,7 +412,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
         <div className="adm-tabs adm-kids-tabs" role="tablist" aria-label="Kids">
           {["Catálogo Kids","Adicionar conteúdo","Shorts Kids"].map(name=><button key={name} role="tab" data-focusable aria-selected={kidsTab===name} onClick={()=>setKidsTab(name)}>{name}</button>)}
         </div>
-        {kidsTab==="Catálogo Kids"&&<KidsContentAdmin items={catalog.items} busy={busy} onApproval={changeKidsApproval} onImport={()=>setKidsTab("Adicionar conteúdo")}/>}
+        {kidsTab==="Catálogo Kids"&&<KidsContentAdmin items={catalog.items} busy={busy} onApproval={changeKidsApproval} onCategory={changeKidsCategory} onImport={()=>setKidsTab("Adicionar conteúdo")}/>}
         <div hidden={kidsTab!=="Adicionar conteúdo"}>
           <div className="adm-kids-intro"><div><h3>Adicionar ao catálogo Kids</h3><small>Desenhos, filmes, séries, musicais, vídeos e canais do YouTube. Confira os conteúdos antes de publicar.</small></div><button data-focusable onClick={()=>{editVideo("");setDraft({...empty,kidsApproved:true})}}>Cadastro manual</button></div>
           <CatalogBatchImport adminKey={key.trim()} items={catalog.items} busy={busy} publish={publish} kidsMode/>

@@ -61,7 +61,8 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
         [item.seriesId, item.seriesTitle, item.epgId, item.rating].some(value => value !== undefined && !text(value)) ||
         (item.demo !== undefined && typeof item.demo !== "boolean") ||
         (item.silent !== undefined && typeof item.silent !== "boolean") ||
-        (item.kidsApproved !== undefined && typeof item.kidsApproved !== "boolean")) {
+        (item.kidsApproved !== undefined && typeof item.kidsApproved !== "boolean") ||
+        (item.kidsCategory !== undefined && !["music", "videos", "cartoons", "movies"].includes(item.kidsCategory))) {
       throw new Error("Metadados inválidos em " + item.id);
     }
     if (item.intro !== undefined && (!item.seriesId || !item.intro || !Number.isFinite(item.intro.start) ||

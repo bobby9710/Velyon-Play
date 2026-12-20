@@ -1,4 +1,5 @@
-import type { Item } from "./catalog";
+import type { Item, KidsCategory } from "./catalog";
+import {detectTopic, suggestedAges} from "./kidsTopics.ts";
 
 const approvalKey = "velyon-kids-approved-media";
 
@@ -33,19 +34,78 @@ export function kidsItems(local: Item[], shared: Item[], approvals: ReadonlySet<
 
 const normalizedKidsText = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+export const kidsCategoryLabels: Record<KidsCategory, string> = {music:"Musicais", videos:"Vídeos", cartoons:"Desenhos", movies:"Filmes"};
+export const kidsCategories = ["videos","music","cartoons","movies"] as const;
+
+const musicalNames = /\b(bob zoom|bento e toto|palavra cantada|mundo bita|animadinhos|bolofofos|galinha pintadinha|patati patata|turma do seu lobato)\b/;
+const musicalWords = /\b(musica|musicas|musical|musicais|music|cantiga|cantigas|cancao|cancoes|song|songs|karaoke|clipe musical|clipes musicais)\b/;
+const videoNames = /\b(maria clara (e|&) jp|luluca|luccas neto|manual do mundo|quintal da cultura)\b/;
+
+export function kidsCategoryOf(item: Item): KidsCategory {
+  if (item.kidsCategory) return item.kidsCategory;
+  const genre = normalizedKidsText(item.genre);
+  const collection = normalizedKidsText(item.seriesTitle || item.title);
+  const title = normalizedKidsText(item.title);
+  if (musicalNames.test(collection) || musicalWords.test(genre) || musicalWords.test(title)) return "music";
+  if (videoNames.test(collection) || /\b(videos?|vlog|canal|educativo|experimentos|desafios)\b/.test(genre)) return "videos";
+  if (item.kind === "Filme" && (/\b(filme|longa|longa-metragem)\b/.test(genre+" "+title) || (item.durationMinutes || 0) >= 40)) return "movies";
+  if (/\b(animacao|desenhos?|cartoon)\b/.test(genre) || item.kind === "Anime") return "cartoons";
+  if (item.youtubeId) return "videos";
+  return item.kind === "Filme" ? "movies" : "cartoons";
+}
+
 export function isKidsMusical(item: Item) {
-  const text = normalizedKidsText([item.genre, item.title, item.seriesTitle, ...(item.alternateTitles || [])].filter(Boolean).join(" "));
-  return /\b(musica|musicas|musical|musicais|music|cantiga|cantigas|cancao|cancoes|song|songs|karaoke|clipe musical|clipes musicais)\b/.test(text);
+  return kidsCategoryOf(item) === "music";
 }
 
 export function kidsMusicalItems(items: Item[]) {
-  const musicalSeries = new Set(items.filter(isKidsMusical).filter(item => item.seriesId).map(item => `${item.kind}:${item.seriesId}`));
   const seen = new Set<string>();
   return items.filter(item => {
-    if (seen.has(item.id) || !(isKidsMusical(item) || item.seriesId && musicalSeries.has(`${item.kind}:${item.seriesId}`))) return false;
+    if (seen.has(item.id) || !isKidsMusical(item)) return false;
     seen.add(item.id);
     return true;
   });
+}
+
+// Only call with the already-approved, profile-filtered catalog. Rotate actual
+// videos (not series cards), diversify collections, and never repeat the last
+// lead if another eligible video exists.
+export function recommendKidsVideos(items: Item[], previousLead?: string, random: () => number = Math.random, age?: number) {
+  const seen = new Set<string>();
+  const groups = new Map<string, Item[]>();
+  for (const item of items) {
+    const identity = item.youtubeId ? "yt:"+item.youtubeId : item.id;
+    if (kidsCategoryOf(item) !== "videos" || seen.has(identity)) continue;
+    seen.add(identity);
+    const key = item.seriesId || normalizedKidsText(item.seriesTitle || item.id);
+    const group = groups.get(key) || [];
+    group.push(item); groups.set(key, group);
+  }
+  const buckets = shuffleMusicQueue([...groups.values()].map(group => {
+    const scored = group.map(item => {
+      const text = [item.title,item.genre,item.seriesTitle].filter(Boolean).join(" ");
+      const topic = detectTopic(text);
+      const suitable = age !== undefined && topic && suggestedAges(text,item.seriesTitle || "",topic).includes(age);
+      return {item,score:random() + (suitable ? .35 : 0)};
+    });
+    return scored.sort((a,b)=>a.score-b.score).map(entry=>entry.item);
+  }), random);
+  const result: Item[] = [];
+  // Round-robin without repeated scans of exhausted groups.
+  let active = buckets;
+  while (active.length) {
+    const next: Item[][] = [];
+    for (const group of active) {
+      result.push(group.pop()!);
+      if (group.length) next.push(group);
+    }
+    active = next;
+  }
+  if (result.length > 1 && result[0].id === previousLead) {
+    const alternate = result.findIndex(item => item.id !== previousLead);
+    if (alternate > 0) [result[0],result[alternate]] = [result[alternate],result[0]];
+  }
+  return result;
 }
 
 export function kidsMusicMix(items: Item[]) {
@@ -60,7 +120,7 @@ export function kidsMusicMix(items: Item[]) {
     (a.season || 1) - (b.season || 1) || (a.episode || 0) - (b.episode || 0)));
 }
 
-export function shuffleMusicQueue(queue: Item[], random: () => number = Math.random) {
+export function shuffleMusicQueue<T>(queue: T[], random: () => number = Math.random) {
   const shuffled = [...queue];
   for (let index = shuffled.length - 1; index > 0; index--) {
     const target = Math.floor(random() * (index + 1));
