@@ -7,8 +7,11 @@ test("Kids categories are exclusive and individual video recommendations refresh
     make("cartoon","Desenho aprovado",{genre:"Animação",youtubeId:"bbbbbbbbbbb"}),
     make("movie","Filme aprovado",{genre:"Aventura",durationMinutes:90,youtubeId:"ccccccccccc"}),
     make("video1","Aventura no jardim",{kind:"Série",genre:"Animação",seriesId:"shared-series-video",seriesTitle:"Maria Clara e JP",season:1,episode:1,youtubeId:"ddddddddddd"}),
-    make("video2","Brincadeira divertida",{kind:"Série",genre:"Animação",seriesId:"shared-series-video",seriesTitle:"Maria Clara e JP",season:1,episode:2,youtubeId:"eeeeeeeeeee"}),
+    make("video2","Desafio da música",{kind:"Série",genre:"Musical",seriesId:"shared-series-video",seriesTitle:"Maria Clara e JP",season:1,episode:2,youtubeId:"eeeeeeeeeee"}),
     make("video3","Experiência de ciência",{kidsCategory:"videos",youtubeId:"fffffffffff"}),
+    make("peppa","Canções da Peppa",{kind:"Série",genre:"Animação",seriesId:"shared-series-peppa",seriesTitle:"Peppa Pig",season:1,episode:1,youtubeId:"hhhhhhhhhhh"}),
+    make("masha","Masha canta uma música",{kind:"Série",genre:"Musical",seriesId:"shared-series-masha",seriesTitle:"Masha e o urso",season:1,episode:1,youtubeId:"iiiiiiiiiii"}),
+    make("nick","Nick Jr musical",{kind:"Série",genre:"Animação",seriesId:"shared-series-nick",seriesTitle:"Nick Jr",season:1,episode:1,youtubeId:"jjjjjjjjjjj"}),
     make("pending","Conteúdo não aprovado",{kidsApproved:false,kidsCategory:"videos",youtubeId:"ggggggggggg"})
   ];
   await page.setViewportSize({width:393,height:852});
@@ -44,9 +47,17 @@ test("Kids categories are exclusive and individual video recommendations refresh
   await expect(home).not.toContainText("Desenho aprovado");
   await expect(home).not.toContainText("Filme aprovado");
   await expect(home).not.toContainText("Aventura no jardim");
+  await expect(home).not.toContainText("Maria Clara e JP");
+  await expect(home).not.toContainText("Peppa Pig");
+  await expect(home).not.toContainText("Masha e o urso");
+  await expect(home).not.toContainText("Nick Jr");
+  await expect(home.locator(".kids-mix-panel")).toContainText("1 vídeos · 1 playlists");
   await nav.getByRole("button",{name:"Desenhos",exact:true}).click();
   await expect(home).toContainText("Desenho aprovado");
   await expect(home).not.toContainText("Cantiga infantil");
+  await expect(home).toContainText("Peppa Pig");
+  await expect(home).toContainText("Masha e o urso");
+  await expect(home).toContainText("Nick Jr");
   await nav.getByRole("button",{name:"Filmes",exact:true}).click();
   await expect(home).toContainText("Filme aprovado");
   await expect(home).not.toContainText("Desenho aprovado");

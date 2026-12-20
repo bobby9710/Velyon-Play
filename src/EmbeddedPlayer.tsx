@@ -116,7 +116,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   const container = useRef<HTMLDivElement>(null);
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(!preloadOnly);
-  const music = musicMode || isMusic(item) || !!kids && isKidsMusical(item);
+  const music = kids ? isKidsMusical(item) : musicMode || isMusic(item);
   const musicActive = music && !preloadOnly && !musicMinimized;
   const preloadOnMount = useRef(preloadOnly);
   const preview = useRef(preloadOnly);
