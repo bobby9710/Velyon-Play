@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {selectedStations,selectedLiveItems,selectedStation} from "../../src/selectedLive.ts";
-import {validLive,resolveCurrent} from "../../api/youtube-live.ts";
+import {validLive,resolveCurrent} from "../youtube-live.ts";
 const channel="UC"+"x".repeat(22),now=Date.parse("2026-12-20T14:00:00Z");
 const make=(id="abcdefghijk",extras={})=>({id,snippet:{channelId:channel,liveBroadcastContent:"live",title:"Live atual"},status:{privacyStatus:"public",embeddable:true,madeForKids:true},liveStreamingDetails:{actualStartTime:"2026-12-20T13:00:00Z"},contentDetails:{},...extras});
 test("33 selected sources, unique and adult animation never reaches Kids",()=>{

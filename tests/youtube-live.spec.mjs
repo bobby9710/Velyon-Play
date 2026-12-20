@@ -5,7 +5,7 @@ for(const mode of ["desktop","mobile","tv"]){
   if(mode==="tv")await page.addInitScript(()=>{window.tizen={}});
   await page.route("https://**",r=>r.abort());
   let online=true;
-  await page.route("**/api/youtube-live?*",r=>r.fulfill({json:online?{state:"live",videoId:"abcdefghijk",title:"Live teste"}:{state:"offline"}}));
+  await page.route("**/api/music?live=1&*",r=>r.fulfill({json:online?{state:"live",videoId:"abcdefghijk",title:"Live teste"}:{state:"offline"}}));
   await page.goto("/");
   if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
   await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
@@ -27,7 +27,7 @@ for(const mode of ["desktop","mobile","tv"]){
 test("Kids: apenas canais infantis e sem gravados",async({page})=>{
  const kid="12345678-1234-1234-1234-123456789abc";
  await page.route("https://**",r=>r.abort());
- await page.route("**/api/youtube-live?*",r=>{expect(new URL(r.request().url()).searchParams.get("kids")).toBe("1");return r.fulfill({json:{state:"offline"}})});
+ await page.route("**/api/music?live=1&*",r=>{expect(new URL(r.request().url()).searchParams.get("kids")).toBe("1");return r.fulfill({json:{state:"offline"}})});
  await page.addInitScript(id=>{localStorage.setItem("velyon-profiles",JSON.stringify([{id,name:"Kids",kids:true}]));localStorage.setItem("velyon-active-profile",id);localStorage.setItem("velyon-kids-youtube","on");sessionStorage.setItem("velyon-profile-chosen","1")},kid);
  await page.goto("/");
  await page.getByRole("navigation",{name:"Categorias do Kids"}).getByRole("button",{name:"TV ao Vivo",exact:true}).click();

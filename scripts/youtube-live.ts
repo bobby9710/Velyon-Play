@@ -1,5 +1,5 @@
 import {MongoClient} from "mongodb";
-import {readAccount} from "../scripts/account-session.ts";
+import {readAccount} from "./account-session.ts";
 import {selectedStation,type LiveResult,type SelectedStation} from "../src/selectedLive.ts";
 
 type Cache={_id:string;channelId?:string;channelTitle?:string;logo?:string;channelUntil?:number;videoIds?:string[];searchUntil?:number;hadLive?:boolean};

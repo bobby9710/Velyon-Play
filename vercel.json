@@ -15,7 +15,7 @@
     "api/catalog-shared.ts": {
       "maxDuration": 30
     },
-    "api/youtube-live.ts": {
+    "api/music.ts": {
       "maxDuration": 30
     }
   },

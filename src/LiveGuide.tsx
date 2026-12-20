@@ -7,7 +7,7 @@ import type {LiveResult} from "./selectedLive";
 import "./live-guide.css";
 
 async function resolve(item:Item,kids:boolean,signal:AbortSignal):Promise<LiveResult>{
- const response=await apiFetch("/api/youtube-live?"+new URLSearchParams({id:item.selectedLiveId!,kids:kids?"1":"0"}),{cache:"no-store",signal});
+ const response=await apiFetch("/api/music?live=1&"+new URLSearchParams({id:item.selectedLiveId!,kids:kids?"1":"0"}),{cache:"no-store",signal});
  const data=await response.json();
  if(!response.ok||data.state!=="live")return {state:["offline","limited"].includes(data.state)?data.state:"unavailable",logo:data.logo,channelTitle:data.channelTitle,message:data.message};
  if(!/^[\w-]{11}$/.test(data.videoId))return {state:"unavailable"};
@@ -40,7 +40,7 @@ function ChannelLogo({item,logo,kids}:{item:Item;logo?:string;kids:boolean}){
  useEffect(()=>{
   if(!item.selectedLiveId||logo||!node.current)return;
   const controller=new AbortController();
-  const fetchLogo=()=>{void apiFetch("/api/youtube-live?"+new URLSearchParams({id:item.selectedLiveId!,kids:kids?"1":"0",mode:"branding"}),{signal:controller.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{if(!controller.signal.aborted&&data?.logo)setRemote(data.logo)}).catch(()=>{})};
+  const fetchLogo=()=>{void apiFetch("/api/music?live=1&"+new URLSearchParams({id:item.selectedLiveId!,kids:kids?"1":"0",mode:"branding"}),{signal:controller.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{if(!controller.signal.aborted&&data?.logo)setRemote(data.logo)}).catch(()=>{})};
   if(!("IntersectionObserver" in window)){fetchLogo();return()=>controller.abort()}
   const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();fetchLogo()}},{rootMargin:"80px"});
   observer.observe(node.current);
