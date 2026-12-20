@@ -1,10 +1,12 @@
 import {MongoClient} from "mongodb";
+import {createHmac} from "node:crypto";
 import {readAccount} from "./account-session.ts";
 import {selectedStation,type LiveResult,type SelectedStation} from "../src/selectedLive.ts";
 
 type Cache={_id:string;channelId?:string;channelTitle?:string;logo?:string;channelUntil?:number;videoIds?:string[];searchUntil?:number;hadLive?:boolean};
 type Budget={_id:string;searches:number;requests:number;expires:Date};
 let client:MongoClient|undefined;
+let budgetTTL:Promise<string>|undefined;
 const videoId=(v:unknown):v is string=>typeof v==="string"&&/^[\w-]{11}$/.test(v);
 const channelId=(v:unknown):v is string=>typeof v==="string"&&/^UC[\w-]{22}$/.test(v);
 const thumb=(v:unknown)=>typeof v==="string"&&/^https:\/\/(?:i\.ytimg\.com|yt3\.ggpht\.com|yt3\.googleusercontent\.com)\//.test(v)?v:undefined;
@@ -61,7 +63,9 @@ export async function resolveCurrent(station:SelectedStation,kids:boolean,cache:
 export default async function handler(req:any,res:any){
  res.setHeader("Cache-Control","private, no-store");
  if(req.method!=="GET")return res.status(405).end();
- if(!readAccount(req.headers.cookie))return res.status(401).json({state:"unavailable",message:"Entre na conta para verificar a transmissão."});
+ const account=readAccount(req.headers.cookie);
+ const previewAnonymous=!account&&process.env.VERCEL_ENV==="preview";
+ if(!account&&!previewAnonymous)return res.status(401).json({state:"unavailable",message:"Entre na conta para verificar a transmissão."});
  const station=selectedStation(req.query.id),kids=req.query.kids==="1";
  if(!station||kids&&!station.kids)return res.status(404).json({state:"offline"});
  const key=process.env.VELYON_YOUTUBE_API_KEY?.trim(),uri=process.env.VELYON_MONGODB_URI;
@@ -69,6 +73,18 @@ export default async function handler(req:any,res:any){
  try{
   const db=(client??=new MongoClient(uri,{serverSelectionTimeoutMS:2500,maxPoolSize:3})).db("velyon_play");
   const cache=db.collection<Cache>("youtube_live_resolution_v1"),budget=db.collection<Budget>("youtube_live_budget_v1");
+  budgetTTL??=budget.createIndex({expires:1},{expireAfterSeconds:0}).catch(()=>"");
+  // Preview can run with local profiles; expose only fixed, public channel metadata.
+  // Bound anonymous requests independently and never store the raw network address.
+  if(previewAnonymous){
+   const now=Date.now(),window=Math.floor(now/600000),branding=req.query.mode==="branding";
+   const ip=String(req.headers["x-vercel-forwarded-for"]??"unknown").split(",")[0].trim().slice(0,128);
+   const hash=createHmac("sha256",key).update(ip+":"+window).digest("hex");
+   const _id="preview:"+window+":"+hash+":"+(branding?"brand":"live");
+   await budget.updateOne({_id},{$setOnInsert:{searches:0,requests:0,expires:new Date(now+86400000)}},{upsert:true});
+   const permitted=await budget.findOneAndUpdate({_id,requests:{$lt:branding?80:40}},{$inc:{requests:1}},{returnDocument:"after"});
+   if(!permitted)return res.status(429).json({state:"limited",message:"Aguarde alguns minutos antes de verificar mais canais."});
+  }
   const result=await resolveCurrent(station,kids,cache,budget,key,fetch,Date.now(),req.query.mode==="branding");
   return res.json(result);
  }catch(e){return res.status(503).json({state:(e as Error).message==="limited"?"limited":"unavailable",message:(e as Error).message==="limited"?"Limite temporário de consultas do YouTube. Tente mais tarde.":"Não foi possível confirmar a live agora."});}
