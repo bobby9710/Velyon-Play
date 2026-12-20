@@ -684,3 +684,8 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
 .official-live-message {margin:auto;max-width:min(90%,32rem);text-align:center;display:grid;justify-items:center;gap:1rem;padding:1.5rem}
 .official-live-error {position:absolute;bottom:10%;left:50%;transform:translateX(-50%);z-index:5;background:#171928;padding:.8rem;border-radius:.6rem;text-align:center;max-width:90%}
 .official-live-error button {margin-left:.5rem}
+
+/* Verified broadcaster artwork is bundled with the application. */
+.official-channel-card .card-art{background:#161923}
+.official-assembleia-rs .card-art,.official-tv-brasil .card-art{background:#f3f3f6}
+.official-channel-card .card-art img{object-fit:contain;padding:12px}

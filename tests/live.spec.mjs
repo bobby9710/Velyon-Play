@@ -1,13 +1,9 @@
 import {test,expect} from "@playwright/test";
+import {officialStations} from "../src/officialLive.ts";
 for(const mode of ["desktop","mobile","tv"]){
- test("Live: fontes oficiais, filtros e troca de canal — "+mode,async({page})=>{
+ test("Live: fontes oficiais confirmadas, logotipos e filtros — "+mode,async({page})=>{
   if(mode==="mobile")await page.setViewportSize({width:390,height:844});
-  const calls=[];
   await page.route("https://**",r=>r.abort());
-  await page.route("**/api/guardian?station=*",r=>{
-   const station=new URL(r.request().url()).searchParams.get("station");calls.push(station);
-   return r.fulfill({json:station==="cnn-brasil"?{state:"available",videoId:"abcdefghijk",checkedAt:Date.now()}:{state:"offline",checkedAt:Date.now()}});
-  });
   if(mode==="tv")await page.addInitScript(()=>{window.tizen={}});
   await page.goto("/");
   if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
@@ -15,20 +11,20 @@ for(const mode of ["desktop","mobile","tv"]){
   if(mode==="tv")await page.getByRole("button",{name:"Canais",exact:true}).click();
   const scope=page.getByLabel("Lista de canais");
   await scope.selectOption("rs");
-  await expect(page.locator(".media-card").filter({hasText:"TV Câmara Porto Alegre"})).toBeVisible();
   await expect(page.locator(".media-card").filter({hasText:"TV Assembleia RS"})).toBeVisible();
   await scope.selectOption("official");
+  await expect(page.locator(".official-channel-card")).toHaveCount(officialStations.length);
+  for(const s of officialStations){
+    const card=page.locator(".official-channel-card").filter({hasText:s.title});
+    await card.scrollIntoViewIfNeeded();
+    await expect.poll(async()=>card.locator("img").evaluate(img=>img.complete&&img.naturalWidth>0&&img.src.includes("/assets/live/"))).toBe(true);
+  }
   await page.getByLabel("Categoria de canal").selectOption("Notícias");
-  await expect(page.locator(".media-card").filter({hasText:"CNN Brasil"})).toBeVisible();
-  await expect(page.locator(".media-card").filter({hasText:"Discovery"})).toHaveCount(0);
-  expect(calls).toEqual([]);
-  await page.locator(".media-card").filter({hasText:"CNN Brasil"}).click();
-  await expect(page.locator(".player-overlay iframe")).toHaveAttribute("src",/abcdefghijk/);
-  await page.getByRole("button",{name:"Próximo canal"}).click({force:true});
-  await expect(page.getByText("Nenhuma transmissão oficial disponível agora")).toBeVisible();
-  await expect(page.getByRole("link",{name:"Abrir fonte oficial"})).toBeVisible();
-  await page.getByRole("button",{name:"Canal anterior"}).click();
-  await expect(page.locator(".player-overlay iframe")).toHaveAttribute("src",/abcdefghijk/);
-  expect(calls).toEqual(["cnn-brasil","sbt-news","cnn-brasil"]);
+  await expect(page.locator(".official-channel-card")).toHaveCount(1);
+  await expect(page.locator(".official-channel-card")).toContainText("Canal Gov");
+  await page.getByLabel("Categoria de canal").selectOption("Todos");
+  await page.locator(".official-channel-card").filter({hasText:"TV Assembleia RS"}).click();
+  await expect(page.locator(".player-overlay video")).toBeAttached();
+  await expect(page.locator(".player-overlay iframe")).toHaveCount(0);
  });
 }

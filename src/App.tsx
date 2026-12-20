@@ -1,4 +1,3 @@
-import OfficialLivePlayer from "./OfficialLivePlayer";
 import {officialStation,withOfficialChannels,channelCategory} from "./officialLive";
 import {observeLive,useLiveHealth,freshLive,liveLabels} from "./liveHealth";
 import AccountLogoutButton from "./AccountLogoutButton";
@@ -144,7 +143,6 @@ engine.current=hls;const refresh=()=>{if(!hls)return;if(subtitleChoice.current==
 };
 void start().catch(error);
 return()=>{disposed=true;clearTimeout(timer);clearTimeout(startup);save(failed);v.removeEventListener("loadedmetadata",restore);v.removeEventListener("timeupdate",saveProgress);v.removeEventListener("ended",saveProgress);v.removeEventListener("ended",next);v.removeEventListener("playing",ready);v.removeEventListener("waiting",waiting);v.removeEventListener("error",error);v.textTracks.removeEventListener("addtrack",syncNativeTracks);v.removeEventListener("loadedmetadata",syncNativeTracks);hls?.destroy();engine.current=null;v.pause();v.removeAttribute("src");v.load()}},[item.id,live,attempt,source]);
-if(!source&&!refreshing&&officialStation(item.officialLiveId))return <OfficialLivePlayer item={item} onClose={onClose} onChannel={onChannel}/>;
 if(!source&&!refreshing&&(item.youtubeId||item.spallaLiveId))return <EmbeddedPlayer item={item} onClose={onClose} onPrevious={onPrevious} onNext={onNext} nextTitle={nextTitle} autoAdvance={autoAdvance} onChannel={onChannel}/>;
 return <div className={"player-overlay premium-player"+(live?" live-player":"")+(controlsVisible?"":" controls-hidden")} ref={frame} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} onFocus={reveal}><header><button autoFocus data-focusable onClick={onClose}><ArrowLeft/> Voltar</button><strong>{item.title}</strong>{live&&<><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" title="Canal anterior" onClick={()=>onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" title="Próximo canal" onClick={()=>onChannel?.(1)}><ChevronRight/> Próximo</button></>}<>{!live&&onPrevious&&<button data-focusable aria-label="Episódio anterior" onClick={onPrevious}><ArrowLeft/> Anterior</button>}{!live&&onNext&&<button data-focusable aria-label="Próximo episódio" onClick={onNext}>Próximo <ChevronRight/></button>}</>{episodePicker}<button data-focusable onClick={toggleFullscreen}>{document.fullscreenElement?"Sair da tela cheia":"Tela cheia"}</button><button data-focusable onClick={retry}>Reconectar</button></header>{source?<><div className="premium-stage"><video ref={ref} onVolumeChange={e=>setMuted(e.currentTarget.muted)} style={{objectFit:fit}} autoPlay playsInline onClick={()=>{if(!controlsVisible)reveal();else togglePlayback()}} onPlay={()=>{setPaused(false);setShowNext(false)}} onPause={()=>setPaused(true)} onTimeUpdate={e=>{setClock(e.currentTarget.currentTime);setResolution(e.currentTarget.videoHeight)}} onDurationChange={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}/></div>{item.intro && !live && clock >= item.intro.start && clock < item.intro.end && item.intro.end < duration &&
   <button data-focusable className="primary skip-intro" onClick={()=>{if(ref.current && item.intro) ref.current.currentTime=item.intro.end}}>Pular abertura</button>}
@@ -173,8 +171,7 @@ if(hls && (n===-1 || hls.subtitleTracks[n])) {
   {live&&<><button className="secondary" data-focusable onClick={()=>onChannel?.(-1)}><ArrowLeft/> Canal anterior</button><button className="secondary" data-focusable onClick={()=>onChannel?.(1)}>Próximo canal <ChevronRight/></button></>}
   <OfficialChannelLink item={item}/></div>}
 </section></div>}</div>}
-function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; musicMode?: boolean; musicMinimized?: boolean; preloadOnly?: boolean; onYoutubeReady?: (id: string) => void; preferOfficial?:boolean }) {
-  if(officialStation(props.item.officialLiveId)&&(props.preferOfficial||(!sourcesFor(props.item).length&&!props.item.youtubeId&&!props.item.spallaLiveId)))return <OfficialLivePlayer {...props}/>;
+function Playback(props: Parameters<typeof Player>[0] & { kids?: boolean; musicMode?: boolean; musicMinimized?: boolean; preloadOnly?: boolean; onYoutubeReady?: (id: string) => void }) {
   const preview=drivePreview(props.item.stream);
   if(preview)return <div className="player-overlay" style={{display:"flex",flexDirection:"column",background:"black"}}>
     <div style={{padding:10}}><button data-focusable className="secondary" onClick={props.onClose}><ArrowLeft/> Voltar</button> {props.item.title}
@@ -275,7 +272,7 @@ function toggleKidsApproval(item: Item) {
 }
 const liveObservations=useLiveHealth();
 const liveStatusById=useMemo(()=>new Map(freshLive(liveObservations).map(row=>[row.id,row])),[liveObservations]);
-const baseItems=useMemo(()=>withOfficialChannels(mergeCatalogs([liveCatalog,visibleCatalog,...iptvLists]),iconUrl)
+const baseItems=useMemo(()=>withOfficialChannels(mergeCatalogs([liveCatalog,visibleCatalog,...iptvLists]),import.meta.env.BASE_URL)
   .filter(item=>isCompleteTitle(item)&&(!isAnimeBroadcast(item)||sourcesFor(item).length>0)),
   [visibleCatalog,iptvLists]);
 const driveItems = useMemo(() => applyDriveEdits(drive.items, sharedCatalog?.driveEdits), [drive.items, sharedCatalog?.driveEdits]);
@@ -462,7 +459,6 @@ if(playbackQueueRef.current&&!playbackQueueRef.current.some(entry=>entry.id===it
   if (!(useMusicDock && miniPlayer)) fullscreen();
   return;
 }
-if(officialStation(item.officialLiveId)&&((page==="TV ao Vivo"&&channelScope==="official")||(!sourcesFor(item).length&&!item.youtubeId&&!item.spallaLiveId))){setDetail(null);setPlaying(item);setHistory(h=>[item.id,...h.filter(id=>id!==item.id)].slice(0,30));return;}
 if (useMusicDock || drivePreview(item.stream)) {
   setDetail(null);
   setHistory(history => [item.id, ...history.filter(id => id !== item.id)].slice(0, 30));
@@ -584,10 +580,10 @@ const cards=(data:Item[])=><div className="media-grid">{data.map(item=>{
     item.audioLanguages?.includes("pt-BR") ? "Dublado PT-BR" : item.audioLanguages?.includes("ja") ? "Áudio japonês" : "",
     item.subtitleLanguages?.includes("pt-BR") ? "Legendado PT-BR" : "",
   ].filter(Boolean).join(" · ") || (item.silent ? "Filme mudo" : "Idioma não confirmado") : "";
-  const meta = [item.demo ? "Demonstração" : item.kind, item.genre, item.year,
+  const meta = [item.demo ? "Demonstração" : item.kind, channel?channelCategory(item.genre):item.genre, item.year,
     item.kind === "Filme" && item.durationMinutes && formatDuration(item.durationMinutes),
     !language && item.year && item.audioLanguages?.includes("pt-BR") && "Dublado PT-BR"].filter(Boolean).join(" · ");
-  const card = <button data-focusable key={item.id} className={channel ? "media-card channel-card" : "media-card"}
+  const card = <button data-focusable key={item.id} className={channel ? "media-card channel-card"+(officialStation(item.officialLiveId)?" official-channel-card official-"+item.officialLiveId:"") : "media-card"}
     onClick={() => channel ? void play(item) : openDetail(item)}>
     <span className="card-art">
       <CatalogArtwork item={item} alt="" loading="lazy" decoding="async" fallback={iconUrl}/>
@@ -596,7 +592,7 @@ const cards=(data:Item[])=><div className="media-grid">{data.map(item=>{
     <span className="card-copy">
       <span className="media-title">{catalogTitle(item)}</span>
       <span className="media-kind">{meta}</span>
-      {channel&&<span className={"live-source-state "+(liveStatusById.get(item.id)?.state??"unknown")}>{liveLabels[liveStatusById.get(item.id)?.state??"unknown"]}</span>}
+      {channel&&<span className={"live-source-state "+(liveStatusById.get(item.id)?.state??"unknown")}>{liveStatusById.has(item.id)?liveLabels[liveStatusById.get(item.id)!.state]:officialStation(item.officialLiveId)?"Testado em 20/12":"Não confirmado"}</span>}
       {isEpisodeResult(item) && <span className="media-kind">{episodeCode(item)} · {item.title}</span>}
       {!showSchedule && current && <span className="media-kind card-programme">Agora · {current.title}</span>}
       {!showSchedule && next && <span className="media-kind">A seguir · {next.title}</span>}
@@ -686,8 +682,8 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
 </div>}
 {entertainment&&<div className="channel-filters"><input data-focusable aria-label="Buscar conteúdo" placeholder="Buscar título..." value={query} onChange={e=>setQuery(e.target.value)}/>{page==="Filmes" && <button data-focusable className="secondary" aria-pressed={shortOnly} onClick={()=>{setShortOnly(!shortOnly);setContentLimit(48)}}>Até 10 minutos</button>}<select data-focusable aria-label="Gênero" value={genreFilter} onChange={e=>setGenreFilter(e.target.value)}>{genres.map(g=><option key={g}>{g}</option>)}</select><select data-focusable aria-label="Ano de lançamento" value={yearFilter} onChange={e=>setYearFilter(e.target.value)}><option>Todos</option>{years.map(y=><option key={y}>{y}</option>)}</select><select data-focusable aria-label="Ordenação" value={sortOrder} onChange={e=>setSortOrder(e.target.value)}><option value="default">Destaques</option><option value="az">A–Z</option><option value="za">Z–A</option></select><span>{visibleMatching.length} títulos</span></div>}{page==="TV ao Vivo"&&<GuideSettings url={guideUrl} setUrl={setGuideUrl} status={guideStatus}/>}{page==="TV ao Vivo"&&<div className="channel-filters"><input data-focusable aria-label="Buscar canal" placeholder="Buscar canal..." value={query} onChange={e=>setQuery(e.target.value)}/><select data-focusable aria-label="Lista de canais" value={channelScope} onChange={event=>{
   setChannelScope(event.target.value as ChannelScope);setChannelGenre("Todos");
-}}><option value="tested">Canais testados</option><option value="official">Fontes oficiais · YouTube</option><option value="rs">Rio Grande do Sul</option><option value="open">Canais Abertos</option><option value="full">Brasil Full</option><option value="all">Todas as fontes</option></select>
-<select data-focusable aria-label="Categoria de canal" value={channelGenre} onChange={e=>setChannelGenre(e.target.value)}>{channelGenres.map(g=><option key={g}>{g}</option>)}</select><span>{matching.length} canais</span></div>}{page==="TV ao Vivo"&&channelScope==="official"&&<p className="channel-note">Lives públicas oficiais, quando incorporáveis. Consulte o canal para verificar o sinal; não inclui a grade integral de TV paga.</p>}{page==="TV ao Vivo"&&(channelScope==="all"||channelScope==="full")&&<p className="channel-note">A lista externa pode conter sinais fora do ar ou restritos ao player da emissora.</p>}{page==="Animes"&&<div className="anime-filters">{["Todos","Dublados","Legendados"].map(label=><button key={label} data-focusable aria-pressed={animeFilter===label} onClick={()=>setAnimeFilter(label)}>{label}{label==="Todos"?"":" PT-BR"}</button>)}</div>}{animeChannels.length>0&&<section aria-labelledby="anime-live-title" className="anime-live">
+}}><option value="tested">Canais testados</option><option value="official">Fontes oficiais testadas</option><option value="rs">Rio Grande do Sul</option><option value="open">Canais Abertos</option><option value="full">Brasil Full</option><option value="all">Todas as fontes</option></select>
+<select data-focusable aria-label="Categoria de canal" value={channelGenre} onChange={e=>setChannelGenre(e.target.value)}>{channelGenres.map(g=><option key={g}>{g}</option>)}</select><span>{matching.length} canais</span></div>}{page==="TV ao Vivo"&&channelScope==="official"&&<p className="channel-note">Sinais oficiais reproduzidos em teste real. A disponibilidade pode variar conforme a emissora.</p>}{page==="TV ao Vivo"&&(channelScope==="all"||channelScope==="full")&&<p className="channel-note">A lista externa pode conter sinais fora do ar ou restritos ao player da emissora.</p>}{page==="Animes"&&<div className="anime-filters">{["Todos","Dublados","Legendados"].map(label=><button key={label} data-focusable aria-pressed={animeFilter===label} onClick={()=>setAnimeFilter(label)}>{label}{label==="Todos"?"":" PT-BR"}</button>)}</div>}{animeChannels.length>0&&<section aria-labelledby="anime-live-title" className="anime-live">
   <h2 id="anime-live-title">Animes ao vivo</h2>{cards(animeChannels)}
 </section>}{page==="Pesquisar"&&<div className="channel-filters"><input aria-label="Pesquisar no catálogo" data-focusable autoFocus placeholder={kids ? "Buscar no Kids..." : "Buscar filmes, séries e canais..."} maxLength={120} value={query} onChange={e=>setQuery(e.target.value)}/><select data-focusable aria-label="Tipo de conteúdo" value={searchKind} onChange={e=>{setSearchKind(e.target.value as SearchKind);setContentLimit(48)}}>
   {Object.entries({Todos:"Todos", Filme:"Filmes", Série:"Séries", Anime:"Animes", ...(!kids && {Canal:"Canais ao vivo"})}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
@@ -745,7 +741,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
     previous={playbackPrevious ? () => void play(playbackPrevious) : undefined}
     next={playbackNext ? () => void play(playbackNext) : undefined}/>
 </aside>}
-<Playback preferOfficial={page==="TV ao Vivo"&&channelScope==="official"} kids={kids} musicMinimized={miniPlayer} musicMode={kids ? !!displayedPlayback&&kidsCategoryOf(displayedPlayback)==="music" : page==="Música"||!!playing&&isMusic(playing)} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
+<Playback kids={kids} musicMinimized={miniPlayer} musicMode={kids ? !!displayedPlayback&&kidsCategoryOf(displayedPlayback)==="music" : page==="Música"||!!playing&&isMusic(playing)} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
   episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&
     <button data-focusable aria-label="Minimizar música" title="Minimizar música" onClick={minimizeMusic}><Minimize2/><span className="music-control-text">Minimizar música</span></button>}
   {playing?.seriesId && episodeList.length > 1 ? <span className="music-episode-container"><ListMusic className="music-episode-icon" aria-hidden="true"/><select data-focusable aria-label="Escolher episódio"

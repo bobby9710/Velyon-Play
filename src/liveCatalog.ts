@@ -26,6 +26,6 @@ export function channelInScope(item: Item, scope: ChannelScope, fullIds: Readonl
       regionalBroadcastIds.has(item.epgId.toLowerCase().split("@")[0]);
     case "full": return fullIds.has(item.epgId?.toLowerCase() || item.id);
     case "open": return !!item.epgId && openBroadcastIds.has(item.epgId.toLowerCase());
-    case "tested": return testedIds.has(item.id);
+    case "tested": return testedIds.has(item.id) || !!officialStation(item.officialLiveId);
   }
 }
