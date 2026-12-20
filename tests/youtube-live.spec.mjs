@@ -41,3 +41,29 @@ test("Kids: apenas canais infantis e sem gravados",async({page})=>{
  await page.getByRole("button",{name:"Assistir Bluey em Português",exact:true}).click();
  await expect(page.locator(".lg-player")).toContainText("Sem live ativa confirmada");
 });
+
+test("Player: autoplay bloqueado oferece reprodução manual e confirma estado PLAYING",async({page})=>{
+ await page.addInitScript(()=>{
+  window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class {
+   constructor(frame,{events}){
+    this.events=events;this.frame=frame;
+    setTimeout(()=>{events.onReady({target:this});events.onAutoplayBlocked({target:this})},0);
+   }
+   playVideo(){if(this.manual)this.events.onStateChange({target:this,data:1})}
+   unMute(){this.manual=true}
+   mute(){}
+   destroy(){}
+  }};
+ });
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir CNN Brasil",exact:true}).click();
+ await expect(page.locator(".lg-playback-status")).toContainText("A reprodução automática foi pausada");
+ await page.getByRole("button",{name:"Reproduzir com som"}).click();
+ await expect(page.locator(".lg-playback-status")).toHaveCount(0);
+ await page.locator(".lg-player").getByRole("button",{name:"Voltar"}).click();
+});

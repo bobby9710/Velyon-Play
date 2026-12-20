@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from "react";
-import {Play,Radio,VolumeX,ArrowLeft,RefreshCw,Tv} from "lucide-react";
+import {Play,Radio,VolumeX,Volume2,ArrowLeft,RefreshCw,Tv} from "lucide-react";
 import type {Item} from "./catalog";
 import {programmesFor,type Programme} from "./epg";
 import {apiFetch} from "./apiBase";
 import type {LiveResult} from "./selectedLive";
+import {loadYouTubeApi} from "./EmbeddedPlayer";
 import "./live-guide.css";
 
 async function resolve(item:Item,kids:boolean,signal:AbortSignal):Promise<LiveResult>{
@@ -69,20 +70,40 @@ function HlsPreview({item}:{item:Item}){
  return <><video ref={video} muted autoPlay playsInline aria-label={"Prévia de "+item.title}/>{error&&<span className="lg-preview-message">Prévia indisponível</span>}</>;
 }
 function YoutubeFrame({videoId,muted,onEnd}:{videoId:string;muted:boolean;onEnd:()=>void}){
- const ref=useRef<HTMLIFrameElement>(null);
+ const ref=useRef<HTMLIFrameElement>(null),end=useRef(onEnd);
+ const player=useRef<{playVideo:()=>void;unMute:()=>void;mute?:()=>void;getPlayerState:()=>number;destroy:()=>void}|undefined>(undefined);
+ const [ready,setReady]=useState(false);
+ const [state,setState]=useState<"loading"|"playing"|"blocked"|"stalled">("loading");
+ end.current=onEnd;
  useEffect(()=>{
   const frame=ref.current;if(!frame)return;
-  const origin="https://www.youtube-nocookie.com";
-  const notify=()=>frame.contentWindow?.postMessage(JSON.stringify({event:"listening",id:"velyon-live"}),origin);
-  const listener=(e:MessageEvent)=>{
-   if(e.origin!==origin||e.source!==frame.contentWindow)return;
-   try{const data=typeof e.data==="string"?JSON.parse(e.data):e.data;if(data?.event==="onStateChange"&&data.info===0||data?.event==="onError"||data?.event==="infoDelivery"&&data.info?.playerState===0)onEnd()}catch{}
-  };
-  window.addEventListener("message",listener);frame.addEventListener("load",notify);
-  const timer=setInterval(notify,1000);
-  return()=>{clearInterval(timer);window.removeEventListener("message",listener);frame.removeEventListener("load",notify)};
- },[videoId,onEnd]);
- return <iframe ref={ref} title="Transmissão ao vivo no YouTube" src={"https://www.youtube-nocookie.com/embed/"+videoId+"?autoplay=1&mute="+(muted?"1":"0")+"&playsinline=1&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin)} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen/>;
+  let active=true;
+  setState("loading");setReady(false);
+  const timeout=window.setTimeout(()=>{if(active)setState(old=>old==="playing"?old:"stalled")},10000);
+  void loadYouTubeApi().then(api=>{
+   if(!active)return;
+   player.current=new api.Player(frame,{events:{
+    onReady:e=>{if(!active)return;player.current=e.target;setReady(true);if(muted)e.target.mute?.();e.target.playVideo()},
+    onAutoplayBlocked:()=>{if(active)setState("blocked")},
+    onError:()=>{if(active)end.current()},
+    onStateChange:e=>{
+     if(!active)return;
+     if(e.data===api.PlayerState.PLAYING){window.clearTimeout(timeout);setState("playing")}
+     else if(e.data===api.PlayerState.ENDED)end.current();
+     else if(e.data===api.PlayerState.PAUSED&&!muted)setState("blocked");
+    }
+   }});
+  }).catch(()=>{/* Keep the standard iframe available if the API cannot initialize. */});
+  return()=>{active=false;window.clearTimeout(timeout);const p=player.current;player.current=undefined;p?.destroy()};
+ },[videoId,muted]);
+ function start(){
+  if(ready&&player.current){player.current.unMute();player.current.playVideo();return}
+  // Focus the original iframe controls when the API is unavailable.
+  ref.current?.focus();
+ }
+ return <><iframe ref={ref} title="Transmissão ao vivo no YouTube" src={"https://www.youtube-nocookie.com/embed/"+videoId+"?autoplay=1&mute="+(muted?"1":"0")+"&playsinline=1&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin)} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen/>
+ {!muted&&state!=="playing"&&<div className="lg-playback-status" role="status"><span>{state==="loading"?"Conectando ao YouTube…":state==="blocked"?"A reprodução automática foi pausada.":"A transmissão foi localizada, mas o vídeo ainda não iniciou."}</span><button data-focusable onClick={start}><Volume2 size={16}/> {ready?"Reproduzir com som":"Acessar controles do YouTube"}</button></div>}
+ {muted&&state==="stalled"&&<span className="lg-preview-message">A prévia ainda não iniciou</span>}</>;
 }
 export function SelectedLivePlayer({item,kids=false,onClose,onChannel}:{item:Item;kids?:boolean;onClose:()=>void;onChannel?:(delta:number)=>void}){
  const [attempt,setAttempt]=useState(0);
