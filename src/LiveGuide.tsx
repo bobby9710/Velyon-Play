@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {Play,Radio,Volume2,ArrowLeft,RefreshCw,Tv} from "lucide-react";
+import {Volume2,ArrowLeft,RefreshCw,Tv,X} from "lucide-react";
 import type {Item} from "./catalog";
 import {programmesFor,type Programme} from "./epg";
 import {apiFetch} from "./apiBase";
@@ -132,25 +132,19 @@ const time=(n:number)=>new Date(n).toLocaleTimeString("pt-BR",{hour:"2-digit",mi
 export default function LiveGuide({items,guide,now,kids=false,disabled=false,play,grid=false}:{items:Item[];guide:Map<string,Programme[]>;now:number;kids?:boolean;disabled?:boolean;play:(i:Item)=>void;grid?:boolean}){
  const [focus,setFocus]=useState<string>(),[active,setActive]=useState<string>(),[visible,setVisible]=useState(!document.hidden),[ended,setEnded]=useState(false);
  const [details,setDetails]=useState<Record<string,LiveResult>>({});
- const section=useRef<HTMLElement>(null),stageNode=useRef<HTMLDivElement>(null),[inView,setInView]=useState(true);
+ const section=useRef<HTMLElement>(null),[inView,setInView]=useState(true);
  useEffect(()=>{const node=section.current;if(!node||!("IntersectionObserver" in window))return;const observer=new IntersectionObserver(([entry])=>setInView(entry.isIntersecting));observer.observe(node);return()=>observer.disconnect()},[]);
- useEffect(()=>{const node=stageNode.current;if(!node||!("ResizeObserver" in window))return;const update=()=>section.current?.style.setProperty("--lg-stage-height",node.offsetHeight+"px");const observer=new ResizeObserver(update);observer.observe(node);update();return()=>observer.disconnect()},[]);
  const selected=items.find(i=>i.id===focus);
  const preview=items.find(i=>i.id===active);
  useEffect(()=>{const f=()=>setVisible(!document.hidden);document.addEventListener("visibilitychange",f);return()=>document.removeEventListener("visibilitychange",f)},[]);
  useEffect(()=>{setActive(undefined);setEnded(false);if(!selected||disabled||!visible||!inView)return;const timer=setTimeout(()=>setActive(selected.id),700);return()=>clearTimeout(timer)},[selected?.id,disabled,visible,inView]);
  const live=useLive(preview,kids,!!preview&&!disabled&&visible&&inView);
  useEffect(()=>{if(preview&&live)setDetails(old=>({...old,[preview.id]:live}))},[preview?.id,live]);
- const stage=selected;
- const programmes=stage?programmesFor(guide,stage.epgId):[];
- const current=programmes.find(p=>p.start<=now&&p.stop>now);
  return <section className="lg-guide" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))setFocus(undefined)}} ref={section}>
- <div className="lg-stage" ref={stageNode}>
-  <div className="lg-stage-copy"><span className="lg-kicker"><Radio size={16}/> {kids?"TV INFANTIL":"TV AO VIVO"}</span><h2>{stage?live?.channelTitle||stage.title:"Escolha um canal"}</h2><p>{stage?(live?.state==="live"?live.title:current?.title||stage.genre):"Passe o cursor ou navegue com o controle para visualizar a prévia com som."}</p>{stage&&<button data-focusable className="primary" onClick={()=>play(stage)}><Play size={17}/> Assistir canal</button>}</div>
-  <div className="lg-preview">
-   {preview&&!disabled&&visible&&inView&&preview.id===selected?.id?(preview.selectedLiveId?(live?.state==="live"&&live.videoId&&!ended?<YoutubeFrame key={live.videoId} videoId={live.videoId} muted={false} preview onEnd={()=>setEnded(true)}/>:<span className="lg-preview-message">{ended?"Prévia encerrada":message(live)}</span>):preview.stream?<HlsPreview key={preview.id} item={preview}/>:<span className="lg-preview-message">Prévia não disponível para esta fonte</span>):<span className="lg-preview-message"><Tv size={30}/> Prévia ao selecionar</span>}
-  </div>
- </div>
+ {preview&&!disabled&&visible&&inView&&preview.id===selected?.id&&<div className="lg-preview lg-mini-preview" role="region" aria-label={"Prévia de "+preview.title}>
+   {preview.selectedLiveId?(live?.state==="live"&&live.videoId&&!ended?<YoutubeFrame key={live.videoId} videoId={live.videoId} muted={false} preview onEnd={()=>setEnded(true)}/>:<span className="lg-preview-message">{ended?"Prévia encerrada":message(live)}</span>):preview.stream?<HlsPreview key={preview.id} item={preview}/>:<span className="lg-preview-message">Prévia não disponível para esta fonte</span>}
+   <button type="button" className="lg-preview-close" aria-label="Fechar prévia do canal" data-focusable onClick={()=>setFocus(undefined)}><X size={16}/></button>
+ </div>}
  <div className={grid?"lg-grid":"lg-rows"}>
  {!grid&&<div className="lg-head"><span>CANAL</span><span>AGORA</span><span>A SEGUIR</span></div>}
  {items.map(item=>{

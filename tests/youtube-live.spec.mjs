@@ -12,11 +12,12 @@ for(const mode of ["desktop","mobile","tv"]){
   await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
   await page.getByLabel("Lista de canais").selectOption("youtube");
   await expect(page.locator(".lg-row")).toHaveCount(mode==="tv"?24:33);
+  await expect(page.locator(".lg-mini-preview")).toHaveCount(0);
   const cnn=page.getByRole("button",{name:"Assistir CNN Brasil",exact:true});
   await cnn.scrollIntoViewIfNeeded();
   await cnn.focus();
   await expect(cnn).toBeFocused();
-  await expect(page.locator(".lg-stage h2")).toHaveText("CNN Brasil");
+  await expect(page.getByRole("region",{name:"Prévia de CNN Brasil",exact:true})).toBeVisible();
   await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=0/,{timeout:10000});
   await cnn.click();
   await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/mute=0/);
@@ -79,17 +80,22 @@ for(const mode of ["desktop","mobile","tv"]){
   if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
   await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
   await page.getByLabel("Lista de canais").selectOption("youtube");
+  await expect(page.locator(".lg-mini-preview")).toHaveCount(0);
   const cnn=page.getByRole("button",{name:"Assistir CNN Brasil",exact:true});
   await cnn.focus();
   await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=0/);
+  const initial=await page.locator(".lg-mini-preview").boundingBox();
+  await expect(page.locator(".lg-stage")).toHaveCount(0);
   await page.evaluate(()=>window.scrollTo(0,document.querySelector(".lg-guide").getBoundingClientRect().top+scrollY+450));
-  await expect.poll(async()=>(await page.locator(".lg-stage").boundingBox()).y).toBeLessThan(20);
-  await expect(page.locator(".lg-stage h2")).toHaveText("CNN Brasil");
+  await expect.poll(async()=>Math.abs((await page.locator(".lg-mini-preview").boundingBox()).y-initial.y)).toBeLessThan(2);
+  await expect(page.getByRole("region",{name:"Prévia de CNN Brasil",exact:true})).toBeVisible();
   await expect(page.locator(".lg-preview iframe")).toHaveCount(1);
   await page.evaluate(()=>window.scrollBy(0,300));
-  await expect.poll(async()=>(await page.locator(".lg-stage").boundingBox()).y).toBeLessThan(20);
-  expect((await page.locator(".lg-stage").boundingBox()).y).toBeGreaterThanOrEqual(0);
+  await expect.poll(async()=>Math.abs((await page.locator(".lg-mini-preview").boundingBox()).y-initial.y)).toBeLessThan(2);
+  expect((await page.locator(".lg-mini-preview").boundingBox()).y).toBeGreaterThanOrEqual(0);
   await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=0/);
+  await page.getByRole("button",{name:"Fechar prévia do canal"}).click();
+  await expect(page.locator(".lg-mini-preview")).toHaveCount(0);
  });
 }
 
