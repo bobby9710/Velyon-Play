@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {Play,Radio,VolumeX,Volume2,ArrowLeft,RefreshCw,Tv} from "lucide-react";
+import {Play,Radio,Volume2,ArrowLeft,RefreshCw,Tv} from "lucide-react";
 import type {Item} from "./catalog";
 import {programmesFor,type Programme} from "./epg";
 import {apiFetch} from "./apiBase";
@@ -52,24 +52,37 @@ function ChannelLogo({item,logo,kids}:{item:Item;logo?:string;kids:boolean}){
  return <span ref={node} className="lg-logo">{source&&!failed?<img src={source} alt="" loading="lazy" onError={()=>setFailed(true)}/>:<span>{item.title.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}</span>}</span>;
 }
 function HlsPreview({item}:{item:Item}){
- const video=useRef<HTMLVideoElement>(null),[error,setError]=useState(false);
+ const video=useRef<HTMLVideoElement>(null),[error,setError]=useState(false),[blocked,setBlocked]=useState(false);
  useEffect(()=>{
   const node=video.current;if(!node||!item.stream)return;
   let disposed=false,engine:{destroy:()=>void}|undefined;
   const fail=()=>{if(!disposed)setError(true)};
+  const start=()=>{void node.play().catch(err=>{
+   if(disposed)return;
+   if(err?.name==="NotAllowedError"){
+    setBlocked(true);node.muted=true;
+    void node.play().catch(fail);
+   }else fail();
+  })};
+  node.muted=false;setBlocked(false);
   node.addEventListener("error",fail);
-  if(node.canPlayType("application/vnd.apple.mpegurl")||!item.stream.includes(".m3u8")){node.src=item.stream;void node.play().catch(fail);}
+  if(node.canPlayType("application/vnd.apple.mpegurl")||!item.stream.includes(".m3u8")){node.src=item.stream;start();}
   else void import("hls.js").then(({default:Hls})=>{
    if(disposed)return;if(!Hls.isSupported()){fail();return}
    const h=new Hls({maxBufferLength:5,maxMaxBufferLength:10,capLevelToPlayerSize:true,backBufferLength:0});engine=h;
    h.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)fail()});
-   h.loadSource(item.stream!);h.attachMedia(node);h.on(Hls.Events.MANIFEST_PARSED,()=>void node.play().catch(fail));
+   h.loadSource(item.stream!);h.attachMedia(node);h.on(Hls.Events.MANIFEST_PARSED,start);
   }).catch(fail);
   return()=>{disposed=true;engine?.destroy();node.removeEventListener("error",fail);node.pause();node.removeAttribute("src");node.load()};
  },[item.id,item.stream]);
- return <><video ref={video} muted autoPlay playsInline aria-label={"Prévia de "+item.title}/>{error&&<span className="lg-preview-message">Prévia indisponível</span>}</>;
+ function enableSound(){
+  const node=video.current;if(!node)return;
+  node.muted=false;
+  void node.play().then(()=>setBlocked(false)).catch(()=>{node.muted=true;setBlocked(true)});
+ }
+ return <><video ref={video} playsInline aria-label={"Prévia de "+item.title}/>{error?<span className="lg-preview-message">Prévia indisponível</span>:blocked&&<div className="lg-playback-status"><button data-focusable onClick={enableSound}><Volume2 size={16}/> Ativar som da prévia</button></div>}</>;
 }
-function YoutubeFrame({videoId,muted,onEnd}:{videoId:string;muted:boolean;onEnd:()=>void}){
+function YoutubeFrame({videoId,muted,onEnd,preview=false}:{videoId:string;muted:boolean;onEnd:()=>void;preview?:boolean}){
  const ref=useRef<HTMLIFrameElement>(null),end=useRef(onEnd);
  const player=useRef<{playVideo:()=>void;unMute:()=>void;mute?:()=>void;getPlayerState:()=>number;destroy:()=>void}|undefined>(undefined);
  const [ready,setReady]=useState(false);
@@ -83,7 +96,7 @@ function YoutubeFrame({videoId,muted,onEnd}:{videoId:string;muted:boolean;onEnd:
   void loadYouTubeApi().then(api=>{
    if(!active)return;
    player.current=new api.Player(frame,{events:{
-    onReady:e=>{if(!active)return;player.current=e.target;setReady(true);if(muted)e.target.mute?.();e.target.playVideo()},
+    onReady:e=>{if(!active)return;player.current=e.target;setReady(true);if(muted)e.target.mute?.();else if(preview)e.target.unMute();e.target.playVideo()},
     onAutoplayBlocked:()=>{if(active)setState("blocked")},
     onError:()=>{if(active)end.current()},
     onStateChange:e=>{
@@ -102,7 +115,7 @@ function YoutubeFrame({videoId,muted,onEnd}:{videoId:string;muted:boolean;onEnd:
   ref.current?.focus();
  }
  return <><iframe ref={ref} title="Transmissão ao vivo no YouTube" src={"https://www.youtube-nocookie.com/embed/"+videoId+"?autoplay=1&mute="+(muted?"1":"0")+"&playsinline=1&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin)} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen/>
- {!muted&&state!=="playing"&&<div className="lg-playback-status" role="status"><span>{state==="loading"?"Conectando ao YouTube…":state==="blocked"?"A reprodução automática foi pausada.":"A transmissão foi localizada, mas o vídeo ainda não iniciou."}</span><button data-focusable onClick={start}><Volume2 size={16}/> {ready?"Reproduzir com som":"Acessar controles do YouTube"}</button></div>}
+ {!muted&&state!=="playing"&&<div className="lg-playback-status" role="status">{!preview&&<span>{state==="loading"?"Conectando ao YouTube…":state==="blocked"?"A reprodução automática foi pausada.":"A transmissão foi localizada, mas o vídeo ainda não iniciou."}</span>}<button data-focusable onClick={start}><Volume2 size={16}/> {ready?(preview?"Ativar som da prévia":"Reproduzir com som"):(preview?"Iniciar prévia":"Acessar controles do YouTube")}</button></div>}
  {muted&&state==="stalled"&&<span className="lg-preview-message">A prévia ainda não iniciou</span>}</>;
 }
 export function SelectedLivePlayer({item,kids=false,onClose,onChannel}:{item:Item;kids?:boolean;onClose:()=>void;onChannel?:(delta:number)=>void}){
@@ -119,21 +132,23 @@ const time=(n:number)=>new Date(n).toLocaleTimeString("pt-BR",{hour:"2-digit",mi
 export default function LiveGuide({items,guide,now,kids=false,disabled=false,play,grid=false}:{items:Item[];guide:Map<string,Programme[]>;now:number;kids?:boolean;disabled?:boolean;play:(i:Item)=>void;grid?:boolean}){
  const [focus,setFocus]=useState<string>(),[active,setActive]=useState<string>(),[visible,setVisible]=useState(!document.hidden),[ended,setEnded]=useState(false);
  const [details,setDetails]=useState<Record<string,LiveResult>>({});
+ const section=useRef<HTMLElement>(null),stageNode=useRef<HTMLDivElement>(null),[inView,setInView]=useState(true);
+ useEffect(()=>{const node=section.current;if(!node||!("IntersectionObserver" in window))return;const observer=new IntersectionObserver(([entry])=>setInView(entry.isIntersecting));observer.observe(node);return()=>observer.disconnect()},[]);
+ useEffect(()=>{const node=stageNode.current;if(!node||!("ResizeObserver" in window))return;const update=()=>section.current?.style.setProperty("--lg-stage-height",node.offsetHeight+"px");const observer=new ResizeObserver(update);observer.observe(node);update();return()=>observer.disconnect()},[]);
  const selected=items.find(i=>i.id===focus);
  const preview=items.find(i=>i.id===active);
  useEffect(()=>{const f=()=>setVisible(!document.hidden);document.addEventListener("visibilitychange",f);return()=>document.removeEventListener("visibilitychange",f)},[]);
- useEffect(()=>{setActive(undefined);setEnded(false);if(!selected||disabled||!visible)return;const timer=setTimeout(()=>setActive(selected.id),700);return()=>clearTimeout(timer)},[selected?.id,disabled,visible]);
- const live=useLive(preview,kids,!!preview&&!disabled&&visible);
+ useEffect(()=>{setActive(undefined);setEnded(false);if(!selected||disabled||!visible||!inView)return;const timer=setTimeout(()=>setActive(selected.id),700);return()=>clearTimeout(timer)},[selected?.id,disabled,visible,inView]);
+ const live=useLive(preview,kids,!!preview&&!disabled&&visible&&inView);
  useEffect(()=>{if(preview&&live)setDetails(old=>({...old,[preview.id]:live}))},[preview?.id,live]);
  const stage=selected;
  const programmes=stage?programmesFor(guide,stage.epgId):[];
  const current=programmes.find(p=>p.start<=now&&p.stop>now);
- return <section className="lg-guide" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(undefined)}} onPointerLeave={()=>{if(!document.activeElement?.closest(".lg-row"))setFocus(undefined)}}>
- <div className="lg-stage">
-  <div className="lg-stage-copy"><span className="lg-kicker"><Radio size={16}/> {kids?"TV INFANTIL":"TV AO VIVO"}</span><h2>{stage?live?.channelTitle||stage.title:"Escolha um canal"}</h2><p>{stage?(live?.state==="live"?live.title:current?.title||stage.genre):"Passe o cursor ou navegue com o controle para visualizar uma prévia silenciosa."}</p>{stage&&<button data-focusable className="primary" onClick={()=>play(stage)}><Play size={17}/> Assistir canal</button>}</div>
+ return <section className="lg-guide" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))setFocus(undefined)}} ref={section}>
+ <div className="lg-stage" ref={stageNode}>
+  <div className="lg-stage-copy"><span className="lg-kicker"><Radio size={16}/> {kids?"TV INFANTIL":"TV AO VIVO"}</span><h2>{stage?live?.channelTitle||stage.title:"Escolha um canal"}</h2><p>{stage?(live?.state==="live"?live.title:current?.title||stage.genre):"Passe o cursor ou navegue com o controle para visualizar a prévia com som."}</p>{stage&&<button data-focusable className="primary" onClick={()=>play(stage)}><Play size={17}/> Assistir canal</button>}</div>
   <div className="lg-preview">
-   {preview&&!disabled&&visible&&preview.id===selected?.id?(preview.selectedLiveId?(live?.state==="live"&&live.videoId&&!ended?<YoutubeFrame key={live.videoId} videoId={live.videoId} muted onEnd={()=>setEnded(true)}/>:<span className="lg-preview-message">{ended?"Prévia encerrada":message(live)}</span>):preview.stream?<HlsPreview key={preview.id} item={preview}/>:<span className="lg-preview-message">Prévia não disponível para esta fonte</span>):<span className="lg-preview-message"><Tv size={30}/> Prévia ao selecionar</span>}
-   <span className="lg-muted"><VolumeX size={15}/> Prévia sem som</span>
+   {preview&&!disabled&&visible&&inView&&preview.id===selected?.id?(preview.selectedLiveId?(live?.state==="live"&&live.videoId&&!ended?<YoutubeFrame key={live.videoId} videoId={live.videoId} muted={false} preview onEnd={()=>setEnded(true)}/>:<span className="lg-preview-message">{ended?"Prévia encerrada":message(live)}</span>):preview.stream?<HlsPreview key={preview.id} item={preview}/>:<span className="lg-preview-message">Prévia não disponível para esta fonte</span>):<span className="lg-preview-message"><Tv size={30}/> Prévia ao selecionar</span>}
   </div>
  </div>
  <div className={grid?"lg-grid":"lg-rows"}>

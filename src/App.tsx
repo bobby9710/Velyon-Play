@@ -642,7 +642,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
       <Sparkles size={20}/><span>Kids</span>
     </button>}{!kids && <AccountLogoutButton menu className="nav-item nav-logout"/>}</nav>
   </aside>
-  <main className="main">
+  <main className={"main"+(page==="TV ao Vivo"?" main-live":"")}>
     <header className="topbar">
       <button className="mobile-menu icon-button" onClick={() => setOpen(value => !value)}
         aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded={open}><Menu size={22}/></button>

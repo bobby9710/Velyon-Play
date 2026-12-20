@@ -17,7 +17,7 @@ for(const mode of ["desktop","mobile","tv"]){
   await cnn.focus();
   await expect(cnn).toBeFocused();
   await expect(page.locator(".lg-stage h2")).toHaveText("CNN Brasil");
-  await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=1/,{timeout:10000});
+  await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=0/,{timeout:10000});
   await cnn.click();
   await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/mute=0/);
   await expect(page.locator(".lg-preview iframe")).toHaveCount(0);
@@ -66,4 +66,76 @@ test("Player: autoplay bloqueado oferece reprodução manual e confirma estado P
  await page.getByRole("button",{name:"Reproduzir com som"}).click();
  await expect(page.locator(".lg-playback-status")).toHaveCount(0);
  await page.locator(".lg-player").getByRole("button",{name:"Voltar"}).click();
+});
+
+for(const mode of ["desktop","mobile","tv"]){
+ test("Prévia acompanha a rolagem com áudio — "+mode,async({page})=>{
+  if(mode==="mobile")await page.setViewportSize({width:390,height:844});
+  if(mode==="tv")await page.addInitScript(()=>{window.tizen={}});
+  await page.route("https://**",r=>r.abort());
+  await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Prévia de teste</p>"}));
+  await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+  await page.goto("/");
+  if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
+  await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+  await page.getByLabel("Lista de canais").selectOption("youtube");
+  const cnn=page.getByRole("button",{name:"Assistir CNN Brasil",exact:true});
+  await cnn.focus();
+  await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=0/);
+  await page.evaluate(()=>window.scrollTo(0,document.querySelector(".lg-guide").getBoundingClientRect().top+scrollY+450));
+  await expect.poll(async()=>(await page.locator(".lg-stage").boundingBox()).y).toBeLessThan(20);
+  await expect(page.locator(".lg-stage h2")).toHaveText("CNN Brasil");
+  await expect(page.locator(".lg-preview iframe")).toHaveCount(1);
+  await page.evaluate(()=>window.scrollBy(0,300));
+  await expect.poll(async()=>(await page.locator(".lg-stage").boundingBox()).y).toBeLessThan(20);
+  expect((await page.locator(".lg-stage").boundingBox()).y).toBeGreaterThanOrEqual(0);
+  await expect(page.locator(".lg-preview iframe")).toHaveAttribute("src",/mute=0/);
+ });
+}
+
+test("Prévia HLS tenta áudio e permite ativá-lo quando autoplay é bloqueado",async({page})=>{
+ await page.addInitScript(()=>{
+  const canPlay=HTMLMediaElement.prototype.canPlayType;
+  HTMLMediaElement.prototype.canPlayType=function(type){return type==="application/vnd.apple.mpegurl"?"probably":canPlay.call(this,type)};
+  const src=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,"src");
+  Object.defineProperty(HTMLMediaElement.prototype,"src",{configurable:true,get:src.get,set(value){if(this.closest(".lg-preview"))this.dataset.testMediaSrc=value;else src.set.call(this,value)}});
+  const play=HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play=function(){
+   if(!this.closest(".lg-preview"))return play.call(this);
+   if(!this.muted&&!this.dataset.audioAttempt){this.dataset.audioAttempt="blocked";return Promise.reject(new DOMException("Autoplay","NotAllowedError"))}
+   return Promise.resolve();
+  };
+ });
+ await page.route("https://**",r=>r.abort());
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("official");
+ await page.getByRole("button",{name:"Assistir TV Assembleia RS",exact:true}).focus();
+ const video=page.locator(".lg-preview video");
+ await expect(video).toHaveAttribute("data-audio-attempt","blocked");
+ await expect.poll(()=>video.evaluate(el=>el.muted)).toBe(true);
+ await page.getByRole("button",{name:"Ativar som da prévia"}).click();
+ await expect.poll(()=>video.evaluate(el=>el.muted)).toBe(false);
+ await expect(page.getByRole("button",{name:"Ativar som da prévia"})).toHaveCount(0);
+});
+
+test("Prévia YouTube com áudio bloqueado oferece recuperação manual",async({page})=>{
+ await page.addInitScript(()=>{
+  window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{
+   constructor(frame,{events}){this.events=events;this.count=0;setTimeout(()=>events.onReady({target:this}),0)}
+   playVideo(){if(++this.count===1)this.events.onAutoplayBlocked({target:this});else this.events.onStateChange({target:this,data:1})}
+   unMute(){}
+   mute(){}
+   destroy(){}
+  }};
+ });
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Prévia teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir CNN Brasil",exact:true}).focus();
+ await page.getByRole("button",{name:"Ativar som da prévia"}).click();
+ await expect(page.locator(".lg-preview .lg-playback-status")).toHaveCount(0);
 });
