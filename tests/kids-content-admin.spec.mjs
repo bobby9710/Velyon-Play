@@ -61,6 +61,12 @@ test("Kids admin imports a channel, approves existing content and removes only K
   await panel.getByLabel("Situação").selectOption("pending");
   await panel.locator(".adm-kids-row").filter({hasText:entry.title}).getByRole("button",{name:"Aprovar no Kids"}).click();
   await expect.poll(()=>catalog.items[0].kidsApproved).toBe(true);
+  await panel.getByLabel("Situação").selectOption("approved");
+  await panel.getByLabel("Selecionar Desenho novo").check();
+  await panel.getByLabel("Categoria Kids",{exact:true}).selectOption("videos");
+  await panel.getByRole("button",{name:"Aplicar categoria"}).click();
+  await expect.poll(()=>catalog.items.find(item=>item.title==="Desenho novo").kidsCategory).toBe("videos");
+  expect(catalog.items.find(item=>item.title==="Desenho novo").kidsApproved).toBe(true);
   const viewer=await browser.newPage();
   try{
     await mock(viewer);

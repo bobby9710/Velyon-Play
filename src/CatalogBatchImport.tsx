@@ -1,6 +1,7 @@
 import {sameMetadataTitle,type MetadataMatch} from "./metadataSources";
 import { useState } from "react";
-import type { Item } from "./catalog";
+import type { Item, KidsCategory } from "./catalog";
+import {kidsCategories,kidsCategoryLabels} from "./kidsCatalog";
 import { canReclassifyImport, catalogImportUrl, importedEntries, importLimit, importPageSizes, type ImportPageSize, sourceKey, youtubePlaylistId, youtubeChannelInput,
   type ImportDraft, type ImportResult } from "./catalogImport";
 import { seriesName, videoSource } from "./sharedCatalog";
@@ -16,6 +17,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
   const [input, setInput] = useState("");
   const [authorization, authorize] = useState("");
   const [approveKids, setApproveKids] = useState(false);
+  const [kidsCategory,setKidsCategory]=useState<KidsCategory|"">("");
   const [drafts, setDrafts] = useState<(ImportDraft & { selected: boolean })[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
   const [next, setNext] = useState<{ link: string; page: string; pageSize?: ImportPageSize }>();
@@ -197,7 +199,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
       if (!entries.length && !updates.length && !approving.size) throw new Error("Nenhum item novo ou correção selecionado para publicar.");
       const mark = (item: Item) => (kidsMode || approveKids) ? { ...item, kidsApproved: true } : item;
       const updatedById = new Map(updates.map(item => [item.id, mark(item)]));
-      if (await publish([...items.map(item => updatedById.get(item.id) ?? (approving.has(item.id)?mark(item):item)), ...entries.map(mark)])) {
+      if (await publish([...items.map(item => updatedById.get(item.id) ?? (approving.has(item.id)?mark(item):item)), ...entries.map(item=>mark(kidsMode&&kidsCategory?{...item,kidsCategory}:item))])) {
         setApproveKids(false);
         setMessages([
           entries.length ? entries.length + (entries.length === 1 ? " item publicado." : " itens publicados.") : "",
@@ -220,6 +222,7 @@ export default function CatalogBatchImport({ adminKey, items, busy, publish, kid
         setDrafts([]);
         setMessages([]);
       }}/></label>
+    {kidsMode&&<label>Categoria dos novos conteúdos<select data-focusable disabled={disabled} value={kidsCategory} onChange={e=>setKidsCategory(e.target.value as KidsCategory|"")}><option value="">Automática (pelo título e gênero)</option>{kidsCategories.map(c=><option value={c} key={c}>{kidsCategoryLabels[c]}</option>)}</select></label>}
     {playlistInput && (kidsMode || channelInput) && <label>Vídeos por análise<select data-focusable value={pageSize} disabled={disabled || drafts.length > 0 || !!next} onChange={event => setPageSize(Number(event.target.value) as ImportPageSize)}>
       {importPageSizes.map(size => <option key={size} value={size}>{size} vídeos</option>)}
     </select></label>}

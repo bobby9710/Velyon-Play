@@ -1,0 +1,19 @@
+.guardian {display:grid;gap:18px;margin-top:16px;min-width:0}
+.guardian-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.guardian-head h2,.guardian-head h3,.guardian-grid h3 {display:flex;align-items:center;gap:8px}
+.guardian-head h2 svg,.guardian-grid h3 svg{color:var(--brand-2)}
+.guardian-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.guardian-grid article,.guardian-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;min-width:0}
+.guardian-grid article{display:grid;gap:8px;align-content:start}
+.guardian-grid strong {font-size:1.65rem;letter-spacing:-.04em}
+.guardian-grid small,.guardian-panel small{color:var(--muted)}
+.guardian-status{display:inline-flex;width:max-content;max-width:100%;font-size:.78rem;border:1px solid currentColor;border-radius:6px;padding:3px 8px;color:var(--muted)}
+.guardian-status.ok{color:var(--ok)} .guardian-status.attention{color:var(--warn)} .guardian-status.unavailable{color:var(--err)}
+.guardian-alert{display:flex;gap:8px;align-items:center;color:var(--warn);padding:12px;background:var(--panel-2);border-radius:10px}
+.guardian-panel dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.guardian-panel dl div{padding:10px;background:var(--panel-2);border-radius:8px} .guardian-panel dt{color:var(--muted);font-size:.8rem} .guardian-panel dd{margin:4px 0 0;font-weight:700}
+.guardian-table{overflow-x:auto;max-width:100%;margin-top:10px} .guardian-table table{border-collapse:collapse;width:100%;text-align:left}
+.guardian-table th,.guardian-table td{padding:10px;border-bottom:1px solid var(--line);white-space:normal;overflow-wrap:anywhere}
+.guardian-table label{display:flex;align-items:center;gap:8px}.guardian-table input{flex-shrink:0}
+@media(max-width:850px){.guardian-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.guardian-grid article,.guardian-panel{padding:12px}.guardian-panel dl{grid-template-columns:repeat(2,minmax(0,1fr))}.guardian-table th,.guardian-table td{padding:8px;font-size:.8rem}}

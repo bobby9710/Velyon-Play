@@ -20,7 +20,7 @@ export class CatalogError extends Error { status:number; constructor(status:numb
 
 const optionalStoredFields = new Set([
   "stream","youtubeId","trailerId","addedAt","year","durationMinutes","seriesId","seriesTitle",
-  "season","episode","alternateTitles","audioLanguages","subtitleLanguages","kidsApproved","metadataSources",
+  "season","episode","alternateTitles","audioLanguages","subtitleLanguages","kidsApproved","kidsCategory","metadataSources",
 ]);
 export function readStoredCatalog(stored:SharedCatalog):SharedCatalog {
   const items=stored.items.map(item=>Object.fromEntries(Object.entries(item).filter(([field,value])=>value!==null||!optionalStoredFields.has(field))));
