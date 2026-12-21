@@ -351,3 +351,41 @@ test("Pokémon TV é encontrada no filtro Animes",async({page})=>{
  await expect(page.getByRole("button",{name:"Assistir Pokémon TV — PT-BR",exact:true})).toBeVisible();
  await expect(page.locator(".lg-row")).toHaveCount(1);
 });
+
+
+test("Anime com áudio japonês ativa legenda portuguesa confirmada",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Anime",subtitleLanguage:"pt-BR"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByLabel("Categoria de canal").selectOption("Animes");
+ await page.getByRole("button",{name:"Assistir Pokémon TV — PT-BR",exact:true}).click();
+ const iframe=page.locator(".lg-player iframe");
+ await expect(iframe).toHaveAttribute("src",/cc_load_policy=1/);
+ await expect(iframe).toHaveAttribute("src",/cc_lang_pref=pt-BR/);
+});
+
+test("Falha de iniciar o YouTube permite reiniciar sem substituir live ou ignorar restrições",async({page})=>{
+ await page.clock.install();
+ await page.addInitScript(()=>{
+  window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{
+   constructor(frame,{events}){this.events=events;setTimeout(()=>{events.onReady({target:this});events.onStateChange({target:this,data:2})},0)}
+   playVideo(){} unMute(){} destroy(){} getPlayerState(){return 2} getCurrentTime(){return 0}
+  }};
+ });
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("https://www.youtube.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste padrão</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir CNN Brasil",exact:true}).click();
+ await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/abcdefghijk/);
+ await page.clock.fastForward(13000);
+ await expect(page.getByText("A transmissão foi localizada, mas o vídeo ainda não iniciou.")).toBeVisible();
+ await page.getByRole("button",{name:"Player padrão do YouTube",exact:true}).click();
+ await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/^https:\/\/www.youtube.com\/embed\/abcdefghijk/);
+});
