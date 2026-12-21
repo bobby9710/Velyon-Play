@@ -22,3 +22,18 @@ As fontes existentes continuam preservadas. A terceira URL fornecida é 404.
 As prioridades locais agora incluem cooldown de dois minutos após falha, sem
 descartar alternativas. Testes automatizados corrigidos para selecionar canais
 RS Sports por ID, não por texto parcial.
+
+## Sinal novo aprovado tecnicamente em preview
+TV LatinaSat: https://www.latinasat.com.br/ disponibiliza explicitamente seu
+link M3U8 para players IPTV. O manifesto e um segmento responderam HTTP 200
+com CORS *, FFmpeg decodificou quatro segundos (118 quadros H.264, 1280×720,
+áudio AAC estéreo), logo oficial PNG 500×382 conferida. Identidade
+TVLatinaSat.br preserva deduplicação com listas externas. A reprodução no
+player do Velyon e estabilidade em aparelhos reais ainda exigem validação.
+
+## Segunda execução
+[GitHub Actions](https://github.com/bobby9710/Velyon-Play/actions/runs/50867484942)
+também concluiu com 403 identidades. Após seguir redirecionamentos HTTPS
+verificados, 209 manifestos identificados (104 com CORS e 105 sem CORS),
+83 sem HTTPS, 30 hosts não verificados, 62 HTTP 403/404 e 19 outros erros.
+Nenhum desses números é aprovação automática de reprodução ou direitos.

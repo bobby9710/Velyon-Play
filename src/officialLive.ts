@@ -18,6 +18,7 @@ export const officialStations:readonly OfficialStation[]=[
  {id:"rs-sports-2",title:"RS Sports 2",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports2.br",stream:"https://video07.logicahost.com.br/rssports02/rssports02/playlist.m3u8",logo:"rsnews.png"},
  {id:"rs-sports-3",title:"RS Sports 3",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports3.br",stream:"https://video07.logicahost.com.br/rssports03/rssports03/playlist.m3u8",logo:"rsnews.png"},
  {id:"rs-sports-4",title:"RS Sports 4",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports4.br",stream:"https://video07.logicahost.com.br/rssports04/rssports04/playlist.m3u8",logo:"rsnews.png"},
+ {id:"latinasat",title:"TV LatinaSat",genre:"Variedades",sourcePage:"https://www.latinasat.com.br/",epgId:"TVLatinaSat.br",stream:"https://www.latinasat.com.br/hls/live/stream/index.m3u8",logo:"latinasat.png"},
  {"id":"qdm","title":"Rede QDM","genre":"Variedades","sourcePage":"https://redeqdmdetelevisao.com.br/dados-pra-operadora/","epgId":"RedeQDM.br","stream":"https://stmv1.transmissaodigital.com/redeqdm/redeqdm/playlist.m3u8","logo":"qdm.png"},
 ];
 export const officialStation=(id:unknown)=>typeof id==="string"?officialStations.find(s=>s.id===id):undefined;
