@@ -11,7 +11,7 @@ for(const mode of ["desktop","mobile","tv"]){
   if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
   await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
   await page.getByLabel("Lista de canais").selectOption("youtube");
-  await expect(page.locator(".lg-row")).toHaveCount(mode==="tv"?24:33);
+  await expect(page.locator(".lg-row")).toHaveCount(mode==="tv"?24:42);
   await expect(page.locator(".lg-mini-preview")).toHaveCount(0);
   const cnn=page.getByRole("button",{name:"Assistir CNN Brasil",exact:true});
   await cnn.scrollIntoViewIfNeeded();
@@ -323,4 +323,20 @@ test("Smart Live: bloqueio de autoplay tenta uma vez sem áudio e recupera áudi
  await page.getByRole("button",{name:"Reproduzir com som"}).click();
  await expect(page.locator(".lg-player .lg-playback-status")).toHaveCount(0);
  expect(await page.evaluate(()=>window.liveAudioEvents)).toEqual(["play-audio","play-muted","play-audio"]);
+});
+
+
+test("Canais oficiais de filmes e séries estão nas categorias corretas",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByLabel("Categoria de canal").selectOption("Filmes");
+ for(const title of ["Filmelier TV Paixão","Filmelier TV Esperança","Filmelier TV Vida Real"]){
+  await expect(page.getByRole("button",{name:"Assistir "+title,exact:true})).toBeVisible();
+ }
+ await expect(page.getByRole("button",{name:"Assistir Noverama TV",exact:true})).toHaveCount(0);
+ await page.getByLabel("Categoria de canal").selectOption("Séries");
+ await expect(page.getByRole("button",{name:"Assistir Noverama TV",exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Assistir Filmelier TV Paixão",exact:true})).toHaveCount(0);
 });
