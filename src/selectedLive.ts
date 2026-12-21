@@ -12,6 +12,12 @@ const stations: [string,string,string,string,("kids"|"RS")?][] = [
  ["aparecida","@tvaparecida","TV Aparecida","Religioso"],
  ["sbt-news","@SBTNews","SBT News","Notícias"],
  ["sporty","@SportyNetBrasil","SportyNet Brasil","Esportes"],
+ // Official public channels, not the linear subscription feeds.
+ ["goat","@canalgoatbr","Canal GOAT","Esportes"],
+ ["ge-tv","@getv","ge tv","Esportes"],
+ ["espn-public","@espnbrasil","ESPN Brasil — lives públicas","Esportes"],
+ ["tnt-sports-public","@TNTSportsBR","TNT Sports Brasil — lives públicas","Esportes"],
+ ["nsports-public","@NSPORTS_OFICIAL","N Sports — lives públicas","Esportes"],
  ["bluey","@blueyportuguesbrasil-canal","Bluey em Português","Desenhos","kids"],
  ["miraculous","@Miraculous_Ladybug_Brasil","Miraculous Brasil","Desenhos","kids"],
  ["nature","@NatureTimeBrasil","Nature Time Brasil","Documentários"],
