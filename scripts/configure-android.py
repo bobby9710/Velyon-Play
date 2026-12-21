@@ -363,26 +363,32 @@ public class MainActivity extends BridgeActivity {
  @Override public void onConfigurationChanged(Configuration configuration) {
   super.onConfigurationChanged(configuration);
   if (!"none".equals(experienceMode)) applyExperienceBars();
+  if (videoDisplayMode) applyVideoBars();
  }
  public void setLiveRemoteMode(boolean enabled) { liveRemoteMode = enabled; }
- public void setVideoDisplayMode(boolean enabled) {
+ private int videoOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+ private void applyVideoBars() {
+  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+ }
+ public void setVideoDisplayMode(boolean enabled, boolean followRotation) {
+  if (enabled && !videoDisplayMode) videoOrientation = getRequestedOrientation();
   videoDisplayMode = enabled;
   View decor = getWindow().getDecorView();
   if (enabled) {
-   setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+   setRequestedOrientation(followRotation && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) != Configuration.UI_MODE_TYPE_TELEVISION ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-   decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+   applyVideoBars();
   } else {
    decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-   setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+   setRequestedOrientation(videoOrientation);
   }
  }
  @Override public void onWindowFocusChanged(boolean hasFocus) {
   super.onWindowFocusChanged(hasFocus);
   if (hasFocus && !"none".equals(experienceMode)) applyExperienceBars();
   if (hasFocus && shortsFullscreen && !videoDisplayMode) setShortsFullscreen(true, shortsKidsEdgeToEdge);
-  if (hasFocus && videoDisplayMode) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+  if (hasFocus && videoDisplayMode) applyVideoBars();
  }
  @Override public boolean dispatchKeyEvent(KeyEvent event) {
   if (liveRemoteMode && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {

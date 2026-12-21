@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, SkipBack, SkipForward, RotateCw, Volume2 } from "lucide-react";
 import type { Item } from "./catalog";
-import { setLiveRemoteMode, setVideoDisplayMode, setExperienceMode } from "./nativePlayer";
+import { setVideoDisplayMode, setExperienceMode } from "./nativePlayer";
 import { isMusic } from "./homeShelves";
 import { isKidsMusical } from "./kidsCatalog";
 import { catalogTitle } from "./vodCatalog";
@@ -165,17 +165,12 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   const live = item.kind === "Canal";
   const swipe = useTouchSwipe(live ? () => onChannel?.(-1) : onPrevious, live ? () => onChannel?.(1) : onNext);
   useEffect(() => {
-    if (!live) return;
-    void setLiveRemoteMode(true);
-    return () => { void setLiveRemoteMode(false); };
-  }, [live, item.id]);
-  useEffect(() => {
     // Music does not need to force landscape. Avoid calling the old native
     // orientation bridge on installed APKs; the embedded player stays in-app.
-    if (preloadOnly || music) return;
+    if (preloadOnly || music || live) return;
     void setVideoDisplayMode(true);
     return () => { void setVideoDisplayMode(false); };
-  }, [item.id, preloadOnly, music]);
+  }, [item.id, preloadOnly, music, live]);
   useEffect(() => {
     if (live || !item.youtubeId) return;
     let active = true;

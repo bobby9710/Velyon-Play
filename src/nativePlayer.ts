@@ -10,6 +10,7 @@ const player = registerPlugin<{
   setLiveRemoteMode(options: { enabled: boolean }): Promise<void>;
   setExperienceMode(options: { mode: "music"|"games"|"none" }): Promise<void>;
   setVideoDisplayMode(options: { enabled: boolean }): Promise<void>;
+  setLiveDisplayMode(options: { enabled: boolean }): Promise<void>;
   setShortsGestureRegion(options: { enabled: boolean; left?:number; top?:number; right?:number; bottom?:number }): Promise<void>;
   setShortsVolumeSync(options: { enabled: boolean }): Promise<void>;
   setShortsFullscreen(options: { enabled: boolean; kidsEdgeToEdge?: boolean }): Promise<void>;
@@ -23,6 +24,12 @@ export async function setLiveRemoteMode(enabled: boolean) {
 export async function setVideoDisplayMode(enabled: boolean) {
   if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return;
   try { await player.setVideoDisplayMode({ enabled }); } catch { /* Older APKs do not expose this bridge method. */ }
+}
+
+/** New bridge keeps auto-rotation enabled; older APKs retain their default orientation. */
+export async function setLiveDisplayMode(enabled: boolean) {
+  if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return;
+  try { await player.setLiveDisplayMode({ enabled }); } catch { /* Older APK: keep the full-viewport web player without forcing landscape. */ }
 }
 
 export async function nativePlay(id: string, title: string, urls: string[], live = false, canPrevious = false, canNext = false): Promise<NativeResult> {

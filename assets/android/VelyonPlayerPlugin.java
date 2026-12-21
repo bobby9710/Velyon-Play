@@ -23,10 +23,23 @@ public class VelyonPlayerPlugin extends Plugin {
         // orientation calls must execute on Android's main UI thread.
         getActivity().runOnUiThread(() -> {
             try {
-                if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setVideoDisplayMode(enabled);
+                if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setVideoDisplayMode(enabled, false);
                 call.resolve();
             } catch (RuntimeException failure) {
                 call.reject("Não foi possível alterar a orientação do player.", failure);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setLiveDisplayMode(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (getActivity() instanceof MainActivity) ((MainActivity) getActivity()).setVideoDisplayMode(enabled, true);
+                call.resolve();
+            } catch (RuntimeException failure) {
+                call.reject("Não foi possível configurar a tela do canal.", failure);
             }
         });
     }

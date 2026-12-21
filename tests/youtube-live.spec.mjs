@@ -145,3 +145,59 @@ test("Prévia YouTube com áudio bloqueado oferece recuperação manual",async({
  await page.getByRole("button",{name:"Ativar som da prévia"}).click();
  await expect(page.locator(".lg-preview .lg-playback-status")).toHaveCount(0);
 });
+
+test("Canal YouTube ocupa toda a tela, mantém sessão ao girar e sai do fullscreen",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ // Track the browser request without allowing its window resize to interfere
+ // with simulated physical portrait/landscape viewports.
+ await page.addInitScript(()=>{
+  window.fullscreenRequests=0;
+  Element.prototype.requestFullscreen=function(){window.fullscreenRequests++;Object.defineProperty(document,"fullscreenElement",{configurable:true,value:this});return Promise.resolve()};
+  document.exitFullscreen=()=>{Object.defineProperty(document,"fullscreenElement",{configurable:true,value:null});return Promise.resolve()};
+ });
+ await page.goto("/");
+ await page.getByRole("button",{name:"Abrir menu"}).click();
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ const cnn=page.getByRole("button",{name:"Assistir CNN Brasil",exact:true});
+ await cnn.focus();
+ await expect(page.locator(".lg-preview iframe")).toBeVisible();
+ expect(await page.evaluate(()=>window.fullscreenRequests)).toBe(0);
+ await cnn.click();
+ const frame=page.locator(".lg-player iframe");
+ await expect(frame).toBeVisible();
+ expect(await page.evaluate(()=>window.fullscreenRequests)).toBe(1);
+ await frame.evaluate(el=>el.dataset.rotationTest="same");
+ for(const size of [{width:390,height:844},{width:844,height:390},{width:390,height:844}]){
+  await page.setViewportSize(size);
+  await expect.poll(async()=>{const b=await frame.boundingBox();return [Math.round(b.width),Math.round(b.height),Math.round(b.x),Math.round(b.y)]}).toEqual([size.width,size.height,0,0]);
+  await expect(frame).toHaveAttribute("data-rotation-test","same");
+ }
+ await page.locator(".lg-player").getByRole("button",{name:"Voltar"}).click();
+ await expect(page.locator(".lg-player")).toHaveCount(0);
+ expect(await page.evaluate(()=>document.fullscreenElement)).toBe(null);
+});
+
+test("Canal HLS abre em tela cheia, sem ampliar a prévia",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.addInitScript(()=>{
+  window.fullscreenRequests=0;
+  Element.prototype.requestFullscreen=function(){window.fullscreenRequests++;return Promise.reject(new DOMException("Fullscreen bloqueado","NotAllowedError"))};
+ });
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("official");
+ const station=page.getByRole("button",{name:"Assistir TV Assembleia RS",exact:true});
+ await station.focus();
+ await expect(page.locator(".lg-mini-preview")).toBeVisible();
+ expect(await page.evaluate(()=>window.fullscreenRequests)).toBe(0);
+ await station.click();
+ const overlay=page.locator(".player-overlay");
+ await expect(overlay).toBeVisible();
+ expect(await page.evaluate(()=>window.fullscreenRequests)).toBe(1);
+ await page.setViewportSize({width:844,height:390});
+ await expect.poll(async()=>{const b=await overlay.boundingBox();return [Math.round(b.width),Math.round(b.height)]}).toEqual([844,390]);
+});

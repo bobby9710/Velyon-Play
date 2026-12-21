@@ -33,7 +33,7 @@ import { readRevisions, saveRevisions } from "./catalogRevisions";
 import { useSharedCatalog } from "./useSharedCatalog";
 import NextEpisodePrompt from "./NextEpisodePrompt";
 import{Gamepad2,Scissors,Globe,SlidersHorizontal,Home,Tv,Radio,Music,Clapperboard,Layers,Search,Heart,History,Settings,Play,Shuffle,Info,ChevronRight,X,Menu,ArrowLeft,Sparkles}from"lucide-react";
-import type Hls from"hls.js";import {sourcesFor,episodesFor,sourceWorked,sourceFailed} from "./sources";import {mergeCatalogs} from "./mergeCatalogs";import {usePlaybackSource} from "./usePlaybackSource";import SamsungPlayer,{samsungAvailable} from "./SamsungPlayer";import {initTV,remoteKey,tvPlatform} from "./tvPlatform";import {Pause,RotateCcw,RotateCw,Maximize,Volume2,VolumeX} from "lucide-react";import {nativePlay} from "./nativePlayer";import { useTouchSwipe } from "./useTouchSwipe";import {App as NativeApp} from "@capacitor/app";import {Capacitor} from "@capacitor/core";import{type Item}from"./catalog";import {useCatalog} from "./remoteCatalog";import {useLivePlaylists} from "./useLivePlaylists";import {useGuide,GuideSettings,programmesFor} from "./epg";
+import type Hls from"hls.js";import {sourcesFor,episodesFor,sourceWorked,sourceFailed} from "./sources";import {mergeCatalogs} from "./mergeCatalogs";import {usePlaybackSource} from "./usePlaybackSource";import SamsungPlayer,{samsungAvailable} from "./SamsungPlayer";import {initTV,remoteKey,tvPlatform} from "./tvPlatform";import {Pause,RotateCcw,RotateCw,Maximize,Volume2,VolumeX} from "lucide-react";import {nativePlay,setLiveRemoteMode,setLiveDisplayMode} from "./nativePlayer";import { useTouchSwipe } from "./useTouchSwipe";import {App as NativeApp} from "@capacitor/app";import {Capacitor} from "@capacitor/core";import{type Item}from"./catalog";import {useCatalog} from "./remoteCatalog";import {useLivePlaylists} from "./useLivePlaylists";import {useGuide,GuideSettings,programmesFor} from "./epg";
 import {channelInScope,liveCatalog,type ChannelScope} from "./liveCatalog";
 import {isAnimeBroadcast} from "./iptv";
 import {catalogTitle, isCompleteTitle} from "./vodCatalog";
@@ -233,6 +233,18 @@ useEffect(()=>{if(page==="Shorts"||page==="Jogos"){floating.current?.close();set
 const {items:catalogItems,loading:loadingCatalog,status:catalogStatus,refresh:refreshCatalog}=useCatalog();const {lists:iptvLists,refresh:refreshIPTV,status:iptvStatus}=useLivePlaylists(!Capacitor.isNativePlatform() || page === "TV ao Vivo" || page === "Animes");
 const drive = useDriveCatalog();
 const [playing,setPlaying]=useState<Item|null>(null);
+const livePlaying=playing?.kind==="Canal";
+useEffect(()=>{
+  if(!livePlaying)return;
+  void setLiveRemoteMode(true);
+  void setLiveDisplayMode(true);
+  const desktop=(window as Window & {__TAURI__?:{core:{invoke:<T>(cmd:string,args:Record<string,boolean>)=>Promise<T>}}}).__TAURI__;
+  const entered=desktop?.core.invoke<boolean>("channel_fullscreen",{enabled:true}).catch(()=>true);
+  return()=>{
+    void setLiveRemoteMode(false);void setLiveDisplayMode(false);
+    void entered?.then(previous=>{if(!previous)void desktop?.core.invoke("channel_fullscreen",{enabled:false}).catch(()=>{})});
+  };
+},[livePlaying]);
 const [detail,setDetail]=useState<Item|null>(null);
 const [query,setQuery]=useState("");
 const [searchKind,setSearchKind]=useState<SearchKind>("Todos");
@@ -443,14 +455,15 @@ useEffect(()=>{
   return()=>window.removeEventListener("velyon-account-state",refresh);
 },[kids,profile.id,refreshSyncedProfile]);
 async function play(item:Item,restart=false){if(nativeBusy.current||!canOpen(item))return;
-if(item.selectedLiveId){if(!playing&&!detail)focusOrigin.current=document.activeElement as HTMLElement;playbackQueueRef.current=null;setPlaybackQueue(null);if(radioMounted)flushSync(()=>setRadioMounted(false));floating.current?.close();setMusicMinimized(false);setDetail(null);setPlaying(item);return;}
+const fullscreen = () => {if(!Capacitor.isNativePlatform()&&!((window as Window & {__TAURI__?:unknown}).__TAURI__)){try{if(!document.fullscreenElement)void document.documentElement.requestFullscreen?.().catch(()=>{})}catch{}}};
+if(item.selectedLiveId){fullscreen();if(!playing&&!detail)focusOrigin.current=document.activeElement as HTMLElement;playbackQueueRef.current=null;setPlaybackQueue(null);if(radioMounted)flushSync(()=>setRadioMounted(false));floating.current?.close();setMusicMinimized(false);setDetail(null);setPlaying(item);return;}
 if(!kids && item.seriesId)try{localStorage.removeItem(profileKey(dismissalKey(item)))}catch{}
 if (radioMounted) flushSync(() => setRadioMounted(false));
 floating.current?.close();
 const useMusicDock = !kids && isMusic(item) && !samsungAvailable();
 if (!useMusicDock) setMusicMinimized(false);
 const embeddedVod = !!item.youtubeId && !item.driveId && item.kind !== "Canal" && !sourcesFor(item).length;
-const fullscreen = () => {if(!Capacitor.isNativePlatform()&&!((window as Window & {__TAURI__?:unknown}).__TAURI__)){try{if(!document.fullscreenElement)void document.documentElement.requestFullscreen?.().catch(()=>{})}catch{}}};
+
 if (!embeddedVod && !(useMusicDock && miniPlayer)) fullscreen();
 if(playbackQueueRef.current&&!playbackQueueRef.current.some(entry=>entry.id===item.id)){playbackQueueRef.current=null;setPlaybackQueue(null)}if(!playing&&!detail)focusOrigin.current=document.activeElement as HTMLElement;if(restart){try{localStorage.removeItem(profileKey("velyon-progress-" + item.id))}catch{}refreshProgress(n=>n+1)}if (embeddedVod) {
   // Commit the visible iframe and issue the audio/play commands before fullscreen consumes activation.
