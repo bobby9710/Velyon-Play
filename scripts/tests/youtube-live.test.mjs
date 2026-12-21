@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {selectedStations,selectedLiveItems,selectedStation} from "../../src/selectedLive.ts";
-import {validLive,resolveCurrent} from "../youtube-live.ts";
+import {validLive,resolveCurrent,portugueseCaption} from "../youtube-live.ts";
 const channel="UC"+"x".repeat(22),now=Date.parse("2026-12-20T14:00:00Z");
 const make=(id="abcdefghijk",extras={})=>({id,snippet:{channelId:channel,liveBroadcastContent:"live",title:"Live atual"},status:{privacyStatus:"public",embeddable:true,madeForKids:true},liveStreamingDetails:{actualStartTime:"2026-12-20T13:00:00Z"},contentDetails:{},...extras});
 test("43 selected sources, unique and adult animation never reaches Kids",()=>{
@@ -103,4 +103,32 @@ test("fixed channel identities invalidate mismatched cached handles and reject w
  };
  assert.equal((await resolveCurrent(station,false,cache,budget,"test",request,now)).videoId,"zyxwvutsrqp");
  assert.equal(lookups,1);
+});
+
+
+test("Japanese audio requires a serving manually supplied Portuguese caption track for that exact live",async()=>{
+ const station=selectedStation("pokemon-tv-br");
+ assert.equal(station.allowJapanesePortugueseCaptions,true);
+ const track=(language,more={})=>({snippet:{videoId:"abcdefghijk",language,status:"serving",isDraft:false,trackKind:"standard",...more}});
+ assert.equal(portugueseCaption([track("pt-BR")],"abcdefghijk"),"pt-BR");
+ assert.equal(portugueseCaption([track("pt")],"abcdefghijk"),"pt");
+ for(const t of [track("en"),track("pt-BR",{isDraft:true}),track("pt-BR",{status:"failed"}),track("pt-BR",{trackKind:"ASR"}),track("pt-BR",{videoId:"zyxwvutsrqp"})])assert.equal(portugueseCaption([t],"abcdefghijk"),undefined);
+ let entry=null,mode="pt-BR",captionCalls=0;
+ const cache={findOne:async()=>entry,updateOne:async(_,v)=>{entry={...entry,...v.$set}}};
+ const budget={updateOne:async()=>{},findOneAndUpdate:async()=>({})};
+ const request=async url=>{
+  const path=url.pathname.split("/").pop();
+  if(path==="channels")return Response.json({items:[{id:station.handle,snippet:{title:"Pokémon TV"}}]});
+  if(path==="search")return Response.json({items:[{id:{videoId:"abcdefghijk"}}]});
+  if(path==="captions"){captionCalls++;return Response.json({items:[track(mode)]})}
+  const v=make();v.snippet.channelId=station.handle;v.snippet.defaultAudioLanguage="ja";v.contentDetails.caption="true";
+  return Response.json({items:[v]});
+ };
+ const a=await resolveCurrent(station,false,cache,budget,"test",request,now);
+ assert.equal(a.state,"live");assert.equal(a.subtitleLanguage,"pt-BR");
+ assert.equal((await resolveCurrent(station,false,cache,budget,"test",request,now)).subtitleLanguage,"pt-BR");
+ assert.equal(captionCalls,1);
+ entry=null;mode="en";
+ assert.equal((await resolveCurrent(station,false,cache,budget,"test",request,now)).state,"offline");
+ assert.equal(selectedStation("nick").handle,"UCMryAHWeLf3TxDyDxSWs4AQ");
 });
