@@ -15,7 +15,7 @@ for(const mode of ["desktop","mobile","tv"]){
   await scope.selectOption("official");
   await expect(page.locator(".official-channel-card")).toHaveCount(officialStations.length);
   for(const s of officialStations){
-    const card=page.locator(".official-channel-card").filter({hasText:s.title});
+    const card=page.locator(".official-channel-card.official-"+s.id);
     await card.scrollIntoViewIfNeeded();
     await expect.poll(async()=>card.locator("img").evaluate(img=>img.complete&&img.naturalWidth>0&&img.src.includes("/assets/live/"))).toBe(true);
   }

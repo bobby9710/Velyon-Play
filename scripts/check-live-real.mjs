@@ -18,7 +18,7 @@ try{
   await p.getByRole('button',{name:'TV ao Vivo',exact:true}).first().click({timeout:12000});
   await p.getByRole('button',{name:'Canais',exact:true}).click();
   await p.getByLabel('Lista de canais').selectOption('official');
-  const card=p.locator('.official-channel-card').filter({hasText:s.title});await card.scrollIntoViewIfNeeded();
+  const card=p.locator('.official-channel-card.official-'+s.id);await card.scrollIntoViewIfNeeded();
   const logo=await card.locator('img').evaluate(async i=>{await i.decode();return {src:i.getAttribute('src'),width:i.naturalWidth,height:i.naturalHeight}});
   await card.click({timeout:8000});
   const v=p.locator('.player-overlay video');await v.waitFor({timeout:15000});
