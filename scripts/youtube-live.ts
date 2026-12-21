@@ -10,9 +10,10 @@ let budgetTTL:Promise<string>|undefined;
 const videoId=(v:unknown):v is string=>typeof v==="string"&&/^[\w-]{11}$/.test(v);
 const channelId=(v:unknown):v is string=>typeof v==="string"&&/^UC[\w-]{22}$/.test(v);
 const thumb=(v:unknown)=>typeof v==="string"&&/^https:\/\/(?:i\.ytimg\.com|yt3\.ggpht\.com|yt3\.googleusercontent\.com)\//.test(v)?v:undefined;
-export function validLive(v:any,channel:string,kids:boolean,now=Date.now()){
+export function validLive(v:any,channel:string,kids:boolean,now=Date.now(),audioLanguage?:SelectedStation["audioLanguage"]){
  const live=v?.liveStreamingDetails, status=v?.status, region=v?.contentDetails?.regionRestriction;
  return videoId(v?.id)&&v.snippet?.channelId===channel&&v.snippet?.liveBroadcastContent==="live"&&
+  (!audioLanguage||String(v.snippet?.defaultAudioLanguage??"").toLowerCase()===audioLanguage.toLowerCase())&&
   status?.privacyStatus==="public"&&status.embeddable===true&&Number.isFinite(Date.parse(live?.actualStartTime))&&Date.parse(live.actualStartTime)<=now&&!live.actualEndTime&&
   (!region?.allowed||region.allowed.includes("BR"))&&!region?.blocked?.includes("BR")&&
   (!kids||(status.madeForKids===true&&v.contentDetails?.contentRating?.ytRating!=="ytAgeRestricted"));
@@ -37,17 +38,17 @@ export async function resolveCurrent(station:SelectedStation,kids:boolean,cache:
  }
  const cacheId=station.id+(kids?":kids":":general");
  let entry:Cache=(await cache.findOne({_id:cacheId}))??{_id:cacheId};
- if(!entry.channelUntil||entry.channelUntil<=now||!channelId(entry.channelId)){
+ if(!entry.channelUntil||entry.channelUntil<=now||!channelId(entry.channelId)||(channelId(station.handle)&&entry.channelId!==station.handle)){
   const found=await call("channels",{part:"snippet",...(station.handle.startsWith("@")?{forHandle:station.handle}:{id:station.handle})});
   const c=found[0];
-  if(!channelId(c?.id))return {state:"unavailable",message:"Canal não localizado no YouTube."};
+  if(!channelId(c?.id)||(channelId(station.handle)&&c.id!==station.handle))return {state:"unavailable",message:"Canal não localizado no YouTube."};
   entry={_id:cacheId,channelId:c.id,channelTitle:c.snippet?.title,logo:thumb(c.snippet?.thumbnails?.high?.url)??thumb(c.snippet?.thumbnails?.medium?.url)??thumb(c.snippet?.thumbnails?.default?.url),channelUntil:now+86400000};
   const {_id,...metadata}=entry;
   await cache.updateOne({_id},{$set:metadata},{upsert:true});
  }
  const info={channelTitle:entry.channelTitle,logo:entry.logo};
  if(branding)return {state:"offline",...info};
- const inspect=async(ids:string[])=>ids.length? (await call("videos",{part:"snippet,status,liveStreamingDetails,contentDetails",id:ids.join(",")})).find((v:any)=>validLive(v,entry.channelId!,kids,now)):undefined;
+ const inspect=async(ids:string[])=>ids.length? (await call("videos",{part:"snippet,status,liveStreamingDetails,contentDetails",id:ids.join(",")})).find((v:any)=>validLive(v,entry.channelId!,kids,now,station.audioLanguage)):undefined;
  const result=(v:any):LiveResult=>({state:"live",...info,videoId:v.id,title:v.snippet.title,image:thumb(v.snippet.thumbnails?.high?.url??v.snippet.thumbnails?.medium?.url)});
  // Revalidate cached IDs on every request. Never trust search results or replay a past stream.
  const ids=(entry.videoIds??[]).filter(videoId);

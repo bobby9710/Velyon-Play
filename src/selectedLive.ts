@@ -1,5 +1,5 @@
 import type {Item} from "./catalog.ts";
-export type SelectedStation = {id:string; handle:string; title:string; genre:string; kids?:true; region?:"RS"};
+export type SelectedStation = {id:string; handle:string; title:string; genre:string; kids?:true; region?:"RS"; audioLanguage?:"pt-BR"};
 const stations: [string,string,string,string,("kids"|"RS")?][] = [
  ["discovery","@DiscoveryBR","Discovery Brasil","Documentários"],
  ["sbt","@sbt","SBT","Variedades"],
@@ -17,7 +17,7 @@ const stations: [string,string,string,string,("kids"|"RS")?][] = [
  ["ge-tv","@getv","ge tv","Esportes"],
  ["espn-public","@espnbrasil","ESPN Brasil — lives públicas","Esportes"],
  ["tnt-sports-public","@TNTSportsBR","TNT Sports Brasil — lives públicas","Esportes"],
- ["nsports-public","@NSPORTS_OFICIAL","N Sports — lives públicas","Esportes"],
+ ["nsports-public","UCf9WJPpsh5BHDY-OeISgIqA","N Sports — lives públicas","Esportes"],
  ["bluey","@blueyportuguesbrasil-canal","Bluey em Português","Desenhos","kids"],
  ["miraculous","@Miraculous_Ladybug_Brasil","Miraculous Brasil","Desenhos","kids"],
  ["nature","@NatureTimeBrasil","Nature Time Brasil","Documentários"],
@@ -45,8 +45,9 @@ const stations: [string,string,string,string,("kids"|"RS")?][] = [
  ["filmelier-esperanca","UCMvVBK7AzvgnKaL_6xQISyw","Filmelier TV Esperança","Filmes"],
  ["filmelier-vida-real","UClV6H-y8_Pn-hJpQK1Mg3zQ","Filmelier TV Vida Real","Filmes;Documentários"],
  ["noverama","UCTszm6wt7uLhkiPmvThkbAA","Noverama TV","Séries"],
+ ["pokemon-tv-br","UC8wrbl5viYtQmRUgdFdf4ew","Pokémon TV — PT-BR","Animes"],
 ];
-export const selectedStations:readonly SelectedStation[]=stations.map(([id,handle,title,genre,flag])=>({id,handle,title,genre,...(flag==="kids"?{kids:true as const}:flag==="RS"?{region:"RS" as const}:{})}));
+export const selectedStations:readonly SelectedStation[]=stations.map(([id,handle,title,genre,flag])=>({id,handle,title,genre,...(flag==="kids"?{kids:true as const}:flag==="RS"?{region:"RS" as const}:{}),...(id==="pokemon-tv-br"?{audioLanguage:"pt-BR" as const}:{})}));
 export const selectedStation=(id:unknown)=>selectedStations.find(s=>s.id===id);
 export function selectedLiveItems(kids=false):Item[]{
  return selectedStations.filter(s=>!kids||s.kids).map(s=>({id:"yt-live-"+s.id,selectedLiveId:s.id,title:s.title,kind:"Canal",genre:s.genre,description:"Busca de transmissão pública ativa no YouTube.",image:"",sourcePage:"https://www.youtube.com/"+(s.handle.startsWith("@")?encodeURI(s.handle):"channel/"+s.handle)}));

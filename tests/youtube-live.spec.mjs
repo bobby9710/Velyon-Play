@@ -11,7 +11,7 @@ for(const mode of ["desktop","mobile","tv"]){
   if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
   await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
   await page.getByLabel("Lista de canais").selectOption("youtube");
-  await expect(page.locator(".lg-row")).toHaveCount(mode==="tv"?24:42);
+  await expect(page.locator(".lg-row")).toHaveCount(mode==="tv"?24:43);
   await expect(page.locator(".lg-mini-preview")).toHaveCount(0);
   const cnn=page.getByRole("button",{name:"Assistir CNN Brasil",exact:true});
   await cnn.scrollIntoViewIfNeeded();
@@ -339,4 +339,15 @@ test("Canais oficiais de filmes e séries estão nas categorias corretas",async(
  await page.getByLabel("Categoria de canal").selectOption("Séries");
  await expect(page.getByRole("button",{name:"Assistir Noverama TV",exact:true})).toBeVisible();
  await expect(page.getByRole("button",{name:"Assistir Filmelier TV Paixão",exact:true})).toHaveCount(0);
+});
+
+
+test("Pokémon TV é encontrada no filtro Animes",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByLabel("Categoria de canal").selectOption("Animes");
+ await expect(page.getByRole("button",{name:"Assistir Pokémon TV — PT-BR",exact:true})).toBeVisible();
+ await expect(page.locator(".lg-row")).toHaveCount(1);
 });
