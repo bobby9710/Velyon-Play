@@ -326,7 +326,7 @@ test("carrega a grade padrão e associa somente canais confirmados", async ({ pa
 test("reproduz canais de anime no player interno mesmo com MPV disponível", async ({ page }) => {
   await page.addInitScript(() => {
     window.velyonMpvCalls = 0;
-    window.__TAURI__ = { core: { invoke: async () => { window.velyonMpvCalls++; return 0; } } };
+    window.__TAURI__ = { core: { invoke: async command => { if(command==="desktop_play")window.velyonMpvCalls++; return command==="channel_fullscreen"?false:0; } } };
   });
   const playlist = [
     "#EXTM3U",

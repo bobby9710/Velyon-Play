@@ -29,7 +29,7 @@ export async function setVideoDisplayMode(enabled: boolean) {
 /** New bridge keeps auto-rotation enabled; older APKs retain their default orientation. */
 export async function setLiveDisplayMode(enabled: boolean) {
   if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer")) return;
-  try { await player.setLiveDisplayMode({ enabled }); } catch { /* Older APK: keep the full-viewport web player without forcing landscape. */ }
+  try { await player.setLiveDisplayMode({ enabled }); } catch { /* Legacy APK: keep immersive landscape until the new sensor-aware bridge is installed. */ await setVideoDisplayMode(enabled); }
 }
 
 export async function nativePlay(id: string, title: string, urls: string[], live = false, canPrevious = false, canNext = false): Promise<NativeResult> {

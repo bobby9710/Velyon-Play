@@ -201,3 +201,79 @@ test("Canal HLS abre em tela cheia, sem ampliar a prévia",async({page})=>{
  await page.setViewportSize({width:844,height:390});
  await expect.poll(async()=>{const b=await overlay.boundingBox();return [Math.round(b.width),Math.round(b.height)]}).toEqual([844,390]);
 });
+
+test("Android celular mantém uma sessão imersiva ao mudar canais e ignora gestos repetidos",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>{
+  window.androidBridge={};window.liveBridgeCalls=[];
+  window.Capacitor={PluginHeaders:[{name:"VelyonPlayer",methods:["play","setLiveRemoteMode","setVideoDisplayMode","setLiveDisplayMode"].map(name=>({name,rtype:"promise"}))}],nativePromise:async(plugin,method,options)=>{window.liveBridgeCalls.push({method,options});return {}}};
+ });
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"Abrir menu"}).click();
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("official");
+ await page.getByRole("button",{name:"Assistir TV Assembleia RS",exact:true}).click();
+ const shell=page.locator(".live-session-shell");
+ await expect(shell).toBeVisible();
+ const first=await shell.locator("header strong").textContent();
+ await shell.evaluate(el=>el.dataset.persist="ok");
+ await expect.poll(()=>page.evaluate(()=>window.liveBridgeCalls.filter(x=>x.method==="setLiveDisplayMode"&&x.options.enabled).length)).toBe(1);
+ await page.setViewportSize({width:844,height:390});
+ await expect.poll(()=>shell.boundingBox()).toMatchObject({x:0,y:0,width:844,height:390});
+ await expect.poll(()=>shell.locator("header").evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(75);
+ await page.evaluate(()=>{window.dispatchEvent(new CustomEvent("velyon-live-swipe",{detail:1}));window.dispatchEvent(new CustomEvent("velyon-live-swipe",{detail:1}))});
+ await expect(shell.locator("header strong")).not.toHaveText(first);
+ const second=await shell.locator("header strong").textContent();
+ await expect(shell).toHaveAttribute("data-persist","ok");
+ await page.waitForTimeout(350);
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent("velyon-live-swipe",{detail:-1})));
+ await expect(shell.locator("header strong")).toHaveText(first);
+ expect(second).not.toBe(first);
+ expect(await page.evaluate(()=>window.liveBridgeCalls.filter(x=>x.method==="play").length)).toBe(0);
+ expect(await page.evaluate(()=>window.liveBridgeCalls.filter(x=>x.method==="setLiveDisplayMode").map(x=>x.options.enabled))).toEqual([true]);
+ await shell.getByRole("button",{name:"Voltar",exact:true}).click();
+ await expect(shell).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>window.liveBridgeCalls.filter(x=>x.method==="setLiveDisplayMode").map(x=>x.options.enabled))).toEqual([true,false]);
+ // Mixed sources: the official Band embed and the next direct channel must
+ // change inside the very same fullscreen shell.
+ await page.getByLabel("Lista de canais").selectOption("curated");
+ await page.getByRole("button",{name:"Assistir Band RS",exact:true}).click();
+ await expect(shell.locator("header strong")).toHaveText("Band RS");
+ await shell.evaluate(el=>el.dataset.persist="mixed");
+ await page.waitForTimeout(350);
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent("velyon-live-swipe",{detail:1})));
+ await expect(shell.locator("header strong")).toHaveText("TVE RS");
+ await expect(shell).toHaveAttribute("data-persist","mixed");
+ expect(await page.evaluate(()=>window.liveBridgeCalls.filter(x=>x.method==="play").length)).toBe(0);
+ expect(await page.evaluate(()=>window.liveBridgeCalls.filter(x=>x.method==="setLiveDisplayMode").map(x=>x.options.enabled))).toEqual([true,false,true]);
+});
+
+test("Swipe lateral no player YouTube muda exatamente um canal sem fechar a tela cheia",async({browser})=>{
+ const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ await page.addInitScript(()=>{window.fullRequests=0;Element.prototype.requestFullscreen=function(){window.fullRequests++;Object.defineProperty(document,"fullscreenElement",{configurable:true,value:this});return Promise.resolve()}});
+ await page.goto("/");
+ await page.getByRole("button",{name:"Abrir menu"}).click();
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir CNN Brasil",exact:true}).click();
+ const shell=page.locator(".live-session-shell");
+ await expect(shell.locator("iframe")).toBeVisible();
+ await shell.evaluate(el=>el.dataset.persist="ok");
+ const next=await page.locator(".lg-row").evaluateAll(rows=>{const i=rows.findIndex(el=>el.getAttribute("aria-label")==="Assistir CNN Brasil");return rows[i+1]?.getAttribute("aria-label")?.replace("Assistir ","")});
+ expect(next).toBeTruthy();
+ const cdp=await page.context().newCDPSession(page);
+ await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:365,y:420}]});
+ await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:180,y:421}]});
+ await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+ await cdp.detach();
+ await expect(shell.locator("header strong")).toHaveText(next);
+ await expect(shell).toHaveAttribute("data-persist","ok");
+ expect(await page.evaluate(()=>window.fullRequests)).toBe(1);
+ await page.close();
+});

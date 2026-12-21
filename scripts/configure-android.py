@@ -67,6 +67,9 @@ import android.webkit.WebView;
 import java.io.File;
 public class MainActivity extends BridgeActivity {
  private boolean liveRemoteMode = false;
+ private boolean liveGestureTracking = false, liveGestureCaptured = false;
+ private float liveStartX, liveStartY;
+ private long liveStartAt;
  private boolean videoDisplayMode = false;
  private String experienceMode = "none";
  private int experienceOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
@@ -226,6 +229,39 @@ public class MainActivity extends BridgeActivity {
  }
  @Override public boolean dispatchTouchEvent(MotionEvent event) {
   int action = event.getActionMasked();
+  if (liveRemoteMode && getBridge() != null && getBridge().getWebView() != null) {
+   WebView web = getBridge().getWebView();
+   if (action == MotionEvent.ACTION_DOWN) {
+    int[] location = new int[2]; web.getLocationOnScreen(location);
+    float y = (event.getRawY() - location[1]) / Math.max(1, web.getHeight());
+    liveGestureTracking = y >= 0.22f && y <= 0.75f;
+    liveGestureCaptured = false;
+    liveStartX = event.getRawX(); liveStartY = event.getRawY(); liveStartAt = event.getEventTime();
+   }
+   if (event.getPointerCount() > 1 || action == MotionEvent.ACTION_CANCEL) {
+    liveGestureTracking = false;
+    if (liveGestureCaptured) { if(action == MotionEvent.ACTION_CANCEL) liveGestureCaptured=false; return true; }
+   }
+   if (liveGestureTracking && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)) {
+    float dx = event.getRawX()-liveStartX, dy = event.getRawY()-liveStartY;
+    float density = getResources().getDisplayMetrics().density;
+    if (!liveGestureCaptured && Math.abs(dy) > 24*density && Math.abs(dy) > Math.abs(dx)*1.25f) liveGestureTracking=false;
+    if (!liveGestureCaptured && liveGestureTracking && LiveSwipe.direction(dx,dy,48*density,event.getEventTime()-liveStartAt)!=0) {
+     liveGestureCaptured=true;
+     MotionEvent cancel=MotionEvent.obtain(event);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
+    }
+    if (action==MotionEvent.ACTION_UP && liveGestureCaptured) {
+     int step=LiveSwipe.direction(dx,dy,64*density,event.getEventTime()-liveStartAt);
+     if (step!=0) shortsEvent("velyon-live-swipe",step);
+     liveGestureTracking=false;liveGestureCaptured=false;return true;
+    }
+   }
+   if (liveGestureCaptured) {
+    if(action==MotionEvent.ACTION_UP){liveGestureTracking=false;liveGestureCaptured=false;}
+    return true;
+   }
+   if(action==MotionEvent.ACTION_UP)liveGestureTracking=false;
+  }
   if (action == MotionEvent.ACTION_DOWN) {
    if ("music".equals(experienceMode)) shortsEvent("velyon-music-touch", 0);
    shortsTracking = false; shortsCaptured = false;
@@ -365,21 +401,27 @@ public class MainActivity extends BridgeActivity {
   if (!"none".equals(experienceMode)) applyExperienceBars();
   if (videoDisplayMode) applyVideoBars();
  }
- public void setLiveRemoteMode(boolean enabled) { liveRemoteMode = enabled; }
+ public void setLiveRemoteMode(boolean enabled) { liveRemoteMode = enabled; if(!enabled){liveGestureTracking=false;liveGestureCaptured=false;} }
  private int videoOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+ private int videoPreviousUiFlags;
  private void applyVideoBars() {
-  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+  if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController()!=null) {
+   WindowInsetsController controller=getWindow().getInsetsController();
+   controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+   controller.hide(WindowInsets.Type.systemBars());
+  } else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
  }
  public void setVideoDisplayMode(boolean enabled, boolean followRotation) {
-  if (enabled && !videoDisplayMode) videoOrientation = getRequestedOrientation();
+  if (enabled && !videoDisplayMode) {videoOrientation = getRequestedOrientation();videoPreviousUiFlags=getWindow().getDecorView().getSystemUiVisibility();}
   videoDisplayMode = enabled;
   View decor = getWindow().getDecorView();
   if (enabled) {
-   setRequestedOrientation(followRotation && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) != Configuration.UI_MODE_TYPE_TELEVISION ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+   setRequestedOrientation(followRotation && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) != Configuration.UI_MODE_TYPE_TELEVISION ? ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
    applyVideoBars();
   } else {
-   decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+   if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController()!=null) getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
+   decor.setSystemUiVisibility(videoPreviousUiFlags);
    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
    setRequestedOrientation(videoOrientation);
   }

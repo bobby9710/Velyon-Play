@@ -3,7 +3,7 @@ import {countMusic} from "./musicHistory";
 import PlaybackLoader from "./PlaybackLoader";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, SkipBack, SkipForward, RotateCw, Volume2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, SkipBack, SkipForward, RotateCw, Volume2, Maximize } from "lucide-react";
 import type { Item } from "./catalog";
 import { setVideoDisplayMode, setExperienceMode } from "./nativePlayer";
 import { isMusic } from "./homeShelves";
@@ -283,7 +283,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   }
 
   function toggleFullscreen() {
-    const node = container.current;
+    const node = live ? document.documentElement : container.current;
     if (document.fullscreenElement) { void document.exitFullscreen().catch(() => setFallbackFullscreen(false)); return; }
     if (node?.requestFullscreen) void node.requestFullscreen().then(() => setFallbackFullscreen(false)).catch(() => setFallbackFullscreen(value => !value));
     else setFallbackFullscreen(value => !value);
@@ -291,20 +291,20 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
 
   return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${music ? " embedded-music" : ""}${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}${preloadOnly ? " embedded-preload" : ""}`}>
     {!preloadOnly && <><div className="embedded-swipe-zone embedded-swipe-prev" aria-hidden="true"/><div className="embedded-swipe-zone embedded-swipe-next" aria-hidden="true"/><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header className={music?"music-player-controls":undefined} aria-label={music?"Controles da música":undefined}>
-      <button data-focusable autoFocus aria-label="Voltar" title="Voltar" onClick={onClose}><ArrowLeft/>{!music&&" Voltar"}</button>
+      <button data-focusable autoFocus aria-label="Voltar" title="Voltar" onClick={onClose}><ArrowLeft/>{!music&&<span className="live-control-text"> Voltar</span>}</button>
       {!music&&<strong title={item.title}>{catalogTitle(item)}</strong>}
       {needsSound && <button data-focusable aria-label="Reproduzir com som" title="Reproduzir com som" onClick={enableSound}>{music?<Volume2/>:"Reproduzir com som"}</button>}
-      {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/> Anterior</button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}>Próximo <ChevronRight/></button></>}
+      {live && <><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" onClick={() => onChannel?.(-1)}><ArrowLeft/><span className="live-control-text"> Anterior</span></button><button className="channel-skip" data-focusable aria-label="Próximo canal" onClick={() => onChannel?.(1)}><span className="live-control-text">Próximo </span><ChevronRight/></button></>}
 {onPrevious && <button data-focusable aria-label="Episódio anterior" title="Episódio anterior" onClick={onPrevious}>{music?<SkipBack/>:"Episódio anterior"}</button>}
       {onNext && <button data-focusable aria-label="Próximo episódio" title="Próximo episódio" onClick={onNext}>{music?<SkipForward/>:"Próximo episódio"}</button>}
       {episodePicker}
-      {!music && <button data-focusable aria-label={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} title={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} onClick={toggleFullscreen}>{document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"}</button>}
-      {(!music || musicError) && <button data-focusable aria-label="Recarregar vídeo" title="Recarregar vídeo" onClick={() => {setMusicError(false); setAttempt(value => value + 1)}}>{music?<RotateCw/>:"Recarregar vídeo"}</button>}
+      {!music && <button data-focusable aria-label={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} title={document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"} onClick={toggleFullscreen}>{live?<><Maximize size={17}/><span className="live-control-text">{document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"}</span></>:document.fullscreenElement||fallbackFullscreen?"Sair da tela cheia":"Tela cheia"}</button>}
+      {(!music || musicError) && <button data-focusable aria-label="Recarregar vídeo" title="Recarregar vídeo" onClick={() => {setMusicError(false); setAttempt(value => value + 1)}}>{music||live?<><RotateCw size={17}/>{live&&<span className="live-control-text">Recarregar</span>}</>:"Recarregar vídeo"}</button>}
     </header></>}
     {!preloadOnly && loadedFrame !== item.id + ":" + attempt && <PlaybackLoader/>}
     <iframe onLoad={() => setLoadedFrame(item.id + ":" + attempt)} tabIndex={preloadOnly ? -1 : undefined} aria-hidden={preloadOnly} key={attempt} ref={iframe} onPointerEnter={reveal} title={item.title}
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
-      allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen src={source.href} />
+      allow={live?"autoplay; encrypted-media; picture-in-picture":"fullscreen; autoplay; encrypted-media; picture-in-picture"} allowFullScreen={!live} src={source.href} />
   </div>;
 }

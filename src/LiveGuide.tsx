@@ -1,11 +1,12 @@
 import {useEffect,useRef,useState} from "react";
-import {Volume2,ArrowLeft,RefreshCw,Tv,X} from "lucide-react";
+import {Volume2,ArrowLeft,ChevronRight,RefreshCw,Tv,X} from "lucide-react";
 import type {Item} from "./catalog";
 import {programmesFor,type Programme} from "./epg";
 import {apiFetch} from "./apiBase";
 import type {LiveResult} from "./selectedLive";
 import {loadYouTubeApi} from "./EmbeddedPlayer";
 import "./live-guide.css";
+import {useTouchSwipe} from "./useTouchSwipe";
 
 async function resolve(item:Item,kids:boolean,signal:AbortSignal):Promise<LiveResult>{
  const response=await apiFetch("/api/music?live=1&"+new URLSearchParams({id:item.selectedLiveId!,kids:kids?"1":"0"}),{cache:"no-store",signal});
@@ -114,7 +115,7 @@ function YoutubeFrame({videoId,muted,onEnd,preview=false}:{videoId:string;muted:
   // Focus the original iframe controls when the API is unavailable.
   ref.current?.focus();
  }
- return <><iframe ref={ref} title="Transmissão ao vivo no YouTube" src={"https://www.youtube-nocookie.com/embed/"+videoId+"?autoplay=1&mute="+(muted?"1":"0")+"&playsinline=1&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin)} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen/>
+ return <><iframe ref={ref} title="Transmissão ao vivo no YouTube" src={"https://www.youtube-nocookie.com/embed/"+videoId+"?autoplay=1&mute="+(muted?"1":"0")+"&playsinline=1&fs=0&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin)} allow="autoplay; encrypted-media; picture-in-picture"/>
  {!muted&&state!=="playing"&&<div className="lg-playback-status" role="status">{!preview&&<span>{state==="loading"?"Conectando ao YouTube…":state==="blocked"?"A reprodução automática foi pausada.":"A transmissão foi localizada, mas o vídeo ainda não iniciou."}</span>}<button data-focusable onClick={start}><Volume2 size={16}/> {ready?(preview?"Ativar som da prévia":"Reproduzir com som"):(preview?"Iniciar prévia":"Acessar controles do YouTube")}</button></div>}
  {muted&&state==="stalled"&&<span className="lg-preview-message">A prévia ainda não iniciou</span>}</>;
 }
@@ -124,7 +125,8 @@ export function SelectedLivePlayer({item,kids=false,onClose,onChannel}:{item:Ite
 }
 function LiveSession({item,kids,onClose,onChannel,retry}:{item:Item;kids:boolean;onClose:()=>void;onChannel?:(delta:number)=>void;retry:()=>void}){
  const result=useLive(item,kids,true),[ended,setEnded]=useState(false);
- return <div className="player-overlay lg-player"><header><button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button><strong>{item.title}</strong>{onChannel&&<><button data-focusable onClick={()=>onChannel(-1)}>Anterior</button><button data-focusable onClick={()=>onChannel(1)}>Próximo</button></>}</header>
+ const swipe=useTouchSwipe(()=>onChannel?.(-1),()=>onChannel?.(1));
+ return <div className="player-overlay lg-player" {...swipe}><div className="live-iframe-swipe live-iframe-swipe-left" aria-hidden="true"/><div className="live-iframe-swipe live-iframe-swipe-right" aria-hidden="true"/><header><button data-focusable autoFocus aria-label="Voltar" onClick={onClose}><ArrowLeft/><span className="live-control-text"> Voltar</span></button><strong>{item.title}</strong>{onChannel&&<><button data-focusable aria-label="Canal anterior" onClick={()=>onChannel(-1)}><ArrowLeft/><span className="live-control-text"> Anterior</span></button><button data-focusable aria-label="Próximo canal" onClick={()=>onChannel(1)}><ChevronRight/><span className="live-control-text"> Próximo</span></button></>}</header>
  {result?.state==="live"&&result.videoId&&!ended?<YoutubeFrame key={result.videoId} videoId={result.videoId} muted={false} onEnd={()=>setEnded(true)}/>:<div className="lg-player-empty"><Tv size={44}/><h2>{ended?"Transmissão encerrada ou indisponível":message(result)}</h2><button data-focusable className="secondary" onClick={retry}><RefreshCw size={17}/> Buscar live atual</button></div>}
  </div>;
 }

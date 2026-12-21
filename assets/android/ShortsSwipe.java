@@ -12,3 +12,13 @@ final class ShortsSwipe {
         return classify(dx, dy, threshold) == VERTICAL ? (dy < 0 ? 1 : -1) : 0;
     }
 }
+
+
+/** Exactly one deliberate horizontal gesture; reject taps, diagonals and slow drags. */
+final class LiveSwipe {
+ private LiveSwipe() {}
+ static int direction(float dx,float dy,float threshold,long elapsed) {
+  if(elapsed<0 || elapsed>900 || Math.abs(dx)<threshold || Math.abs(dx)<=Math.abs(dy)*1.35f)return 0;
+  return dx<0?1:-1;
+ }
+}

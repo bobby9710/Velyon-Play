@@ -691,3 +691,27 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
 .official-channel-card .card-art img{object-fit:contain;padding:12px}
 .media-card.channel-card.official-assembleia-rs img,
 .media-card.channel-card.official-tv-brasil img{background:#f3f3f6}
+
+/* One live session stays above the guide while the selected source changes. */
+.live-session-shell{position:fixed;inset:0;z-index:20;background:#000;overflow:hidden}
+.live-session-shell .player-overlay{touch-action:pan-y}
+.live-iframe-swipe{display:none}
+@media(pointer:coarse){
+ .live-iframe-swipe{display:block;position:absolute;top:22%;bottom:25%;width:18%;z-index:2;touch-action:pan-y}
+ .live-iframe-swipe-left{left:0}.live-iframe-swipe-right{right:0}
+}
+@media(max-width:760px),(orientation:landscape) and (max-height:550px){
+ html:not(.smart-tv) .live-session-shell .live-control-text{display:none}
+ html:not(.smart-tv) .live-session-shell .player-overlay>header{display:flex;flex-wrap:nowrap;gap:5px;padding:5px max(8px,env(safe-area-inset-right)) 12px max(8px,env(safe-area-inset-left));background:linear-gradient(#080811aa,transparent);align-items:center}
+ html:not(.smart-tv) .live-session-shell .player-overlay>header strong{order:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+ html:not(.smart-tv) .live-session-shell .player-overlay>header button{flex:none;min-width:36px;min-height:36px;padding:6px!important;margin:0!important;justify-content:center;border-radius:8px;font-size:11px}
+ html:not(.smart-tv) .live-session-shell .player-overlay>header button svg{width:16px;height:16px}
+ html:not(.smart-tv) .live-session-shell .live-label{display:none}
+ html:not(.smart-tv) .live-session-shell .premium-controls{padding:18px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:linear-gradient(transparent,#090911b5)}
+ html:not(.smart-tv) .live-session-shell .premium-tools{gap:4px;justify-content:center;flex-wrap:wrap;margin-top:0;font-size:11px}
+ html:not(.smart-tv) .live-session-shell .premium-tools button,html:not(.smart-tv) .live-session-shell .premium-tools select{width:auto;min-width:36px;min-height:36px;padding:5px 7px;border-radius:8px;font-size:11px}
+ html:not(.smart-tv) .live-session-shell .premium-tools button svg{width:16px;height:16px}
+ html:not(.smart-tv) .live-session-shell .premium-tools>span{font-size:10px}
+ html:not(.smart-tv) .live-session-shell .lg-playback-status{font-size:11px;padding:4px;gap:4px}
+ html:not(.smart-tv) .live-session-shell .lg-playback-status button{font-size:11px;min-height:36px;padding:4px 8px}
+}
