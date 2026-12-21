@@ -41,7 +41,7 @@ export async function resolveCurrent(station:SelectedStation,kids:boolean,cache:
   const found=await call("channels",{part:"snippet",...(station.handle.startsWith("@")?{forHandle:station.handle}:{id:station.handle})});
   const c=found[0];
   if(!channelId(c?.id))return {state:"unavailable",message:"Canal não localizado no YouTube."};
-  entry={_id:cacheId,channelId:c.id,channelTitle:c.snippet?.title,logo:thumb(c.snippet?.thumbnails?.medium?.url??c.snippet?.thumbnails?.default?.url),channelUntil:now+86400000};
+  entry={_id:cacheId,channelId:c.id,channelTitle:c.snippet?.title,logo:thumb(c.snippet?.thumbnails?.high?.url)??thumb(c.snippet?.thumbnails?.medium?.url)??thumb(c.snippet?.thumbnails?.default?.url),channelUntil:now+86400000};
   const {_id,...metadata}=entry;
   await cache.updateOne({_id},{$set:metadata},{upsert:true});
  }

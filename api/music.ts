@@ -1,3 +1,4 @@
+import channelLogos from "../scripts/channel-logos.ts";
 import youtubeLive from "../scripts/youtube-live.ts";
 import { readAccount } from "../scripts/account-session.ts";
 import { createHash } from "node:crypto";
@@ -36,6 +37,7 @@ export async function lookup(q:string, key:string, request = fetch, fresh=false)
 }
 
 export default async function handler(req:any,res:any) {
+  if(req.query.channelLogos==="1")return channelLogos(req,res);
   if(req.query.live==="1")return youtubeLive(req,res);
   res.setHeader("Cache-Control","private, no-store");
   if(req.method !== "GET") return res.status(405).end();

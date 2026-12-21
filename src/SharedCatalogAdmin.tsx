@@ -52,7 +52,7 @@ const empty: Draft = {
   year: "", duration: "", series: "", season: 1, episode: 1, audio: "", subtitles: false, kidsApproved: false,
 };
 
-export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive }: { driveItems: Item[]; refreshDrive: (force: boolean) => Promise<void>; onUpdate: (catalog: SharedCatalog) => void }) {
+export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive, epgSettings }: { epgSettings?: React.ReactNode; driveItems: Item[]; refreshDrive: (force: boolean) => Promise<void>; onUpdate: (catalog: SharedCatalog) => void }) {
   const [tab, setTab] = useState("Biblioteca");
   const [kidsTab,setKidsTab]=useState("Catálogo Kids");
   const [key, setKey] = useState("");
@@ -402,11 +402,12 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive 
           <div key={label} className="adm-stat"><strong>{value}</strong><span>{label}</span></div>)}
       </section>
       <div className="adm-tabs" role="tablist" aria-label="Painel">
-        {["Visão geral","Biblioteca","Editor","Destaques","Prateleiras","Fontes","Guardian","Importar","Contribuições","Armazenamento","Metadados","Kids"].map(name =>
+        {["Visão geral","Biblioteca","Editor","Destaques","Prateleiras","Fontes","TV ao Vivo","Guardian","Importar","Contribuições","Armazenamento","Metadados","Kids"].map(name =>
           <button key={name} role="tab" data-focusable aria-selected={tab === name}
             onClick={() => setTab(name)}>{name}</button>)}
       </div>
       {tab==="Visão geral"&&<AdminPro catalog={catalog} driveItems={driveItems} busy={busy} edit={editVideo} publishBatch={publishBatch} navigate={setTab}/>}
+      {tab==="TV ao Vivo"&&<section className="adm-live-settings"><h3>TV ao Vivo</h3>{epgSettings}<p>Os logotipos são buscados automaticamente pelas fontes de metadados e pelo YouTube.</p></section>}
       {tab==="Guardian"&&<Guardian catalog={catalog} adminKey={key.trim()}/>}
       {tab==="Kids"&&<section className="adm-kids" aria-label="Administração Kids">
         <div className="adm-tabs adm-kids-tabs" role="tablist" aria-label="Kids">

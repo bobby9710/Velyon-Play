@@ -1,3 +1,4 @@
+import {ChannelArtwork,logoKey,type ChannelLogos} from "./channelLogos";
 import {useEffect,useRef,useState} from "react";
 import {Volume2,ArrowLeft,ChevronRight,RefreshCw,Tv,X,Maximize} from "lucide-react";
 import type {Item} from "./catalog";
@@ -35,8 +36,7 @@ function useLive(item:Item|undefined,kids:boolean,enabled:boolean,delay=0){
 function message(result?:LiveResult){
  return !result?"Verificando transmissão…":"Canal indisponível no momento.";
 }
-function ChannelLogo({item,logo,kids}:{item:Item;logo?:string;kids:boolean}){
- const [failed,setFailed]=useState(false);
+function ChannelLogo({item,logo,kids,logos}:{item:Item;logo?:string;kids:boolean;logos?:string[]}){
  const [remote,setRemote]=useState<string>();
  const node=useRef<HTMLSpanElement>(null);
  useEffect(()=>{
@@ -48,9 +48,7 @@ function ChannelLogo({item,logo,kids}:{item:Item;logo?:string;kids:boolean}){
   observer.observe(node.current);
   return()=>{observer.disconnect();controller.abort()};
  },[item.id,logo,kids]);
- const source=logo||remote||item.image;
- useEffect(()=>setFailed(false),[source]);
- return <span ref={node} className="lg-logo">{source&&!failed?<img src={source} alt="" loading="lazy" onError={()=>setFailed(true)}/>:<span>{item.title.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}</span>}</span>;
+ return <span ref={node} className="lg-logo">{logo||remote||item.image||logos?.length?<ChannelArtwork item={item} logos={logos} remote={logo||remote}/>:<span>{item.title.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()}</span>}</span>;
 }
 function HlsPreview({item}:{item:Item}){
  const video=useRef<HTMLVideoElement>(null),[error,setError]=useState(false),[blocked,setBlocked]=useState(false);
@@ -131,7 +129,7 @@ function LiveSession({item,kids,onClose,onChannel,retry}:{item:Item;kids:boolean
  </div>;
 }
 const time=(n:number)=>new Date(n).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
-export default function LiveGuide({items,guide,now,kids=false,disabled=false,play,grid=false}:{items:Item[];guide:Map<string,Programme[]>;now:number;kids?:boolean;disabled?:boolean;play:(i:Item)=>void;grid?:boolean}){
+export default function LiveGuide({items,guide,now,kids=false,disabled=false,play,grid=false,logos={}}:{logos?:ChannelLogos;items:Item[];guide:Map<string,Programme[]>;now:number;kids?:boolean;disabled?:boolean;play:(i:Item)=>void;grid?:boolean}){
  const [focus,setFocus]=useState<string>(),[active,setActive]=useState<string>(),[visible,setVisible]=useState(!document.hidden),[ended,setEnded]=useState(false);
  const [details,setDetails]=useState<Record<string,LiveResult>>({});
  const section=useRef<HTMLElement>(null),[inView,setInView]=useState(true);
@@ -152,7 +150,7 @@ export default function LiveGuide({items,guide,now,kids=false,disabled=false,pla
  {items.map(item=>{
   const p=programmesFor(guide,item.epgId).filter(p=>p.stop>now),current=p.find(p=>p.start<=now),next=p.filter(p=>p.start>now).slice(0,2),info=details[item.id];
   return <button key={item.id} data-focusable className={"lg-row"+(selected?.id===item.id?" lg-focused":"")} onPointerMove={event=>{if(event.pointerType==="mouse")setFocus(item.id)}} onFocus={()=>setFocus(item.id)} onClick={()=>play(item)} aria-label={"Assistir "+item.title}>
-   <span className="lg-channel"><ChannelLogo item={item} logo={info?.logo} kids={kids}/><span><strong>{info?.channelTitle||item.title}</strong><small>{item.genre}</small></span></span>
+   <span className="lg-channel"><ChannelLogo item={item} logo={info?.logo} kids={kids} logos={logos[logoKey(item)??""]}/><span><strong>{info?.channelTitle||item.title}</strong><small>{item.genre}</small></span></span>
    <span className="lg-now"><strong>{info?.state==="live"?info.title:current?.title??(item.selectedLiveId?"Live no YouTube":"Transmissão")}</strong><small>{item.selectedLiveId?(info?.state==="live"?"● Live na última consulta":info?message(info):"Verificar disponibilidade ao selecionar"):current?time(current.start)+" – "+time(current.stop):"Grade não disponível"}</small>{current&&<span className="lg-progress"><span style={{width:Math.max(0,Math.min(100,(now-current.start)/(current.stop-current.start)*100))+"%"}}/></span>}</span>
    {!grid&&<span className="lg-next">{next.length?next.map(n=><span key={n.start}><strong>{n.title}</strong><small>{time(n.start)}</small></span>):<small>Sem programação futura informada</small>}</span>}
   </button>

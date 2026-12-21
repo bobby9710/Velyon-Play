@@ -38,3 +38,51 @@
  .lg-player>header button{padding:4px 7px;gap:4px;min-height:36px}
  .lg-player>header strong{font-size:13px}
 }
+
+/* TV browser: one compact toolbar, a clean EPG grid and legible logos. */
+.live-browser-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.live-search-row,.live-filter-row{display:flex;align-items:center;gap:8px;min-width:0}
+.live-search-row{flex:1;min-width:260px}
+.live-filter-row{flex:0 1 auto}
+.live-browser-toolbar input,.live-browser-toolbar select{min-width:0;color:inherit;background:#171923;border:1px solid #343448;border-radius:10px;padding:10px 12px;font:inherit;min-height:42px}
+.live-browser-toolbar input{flex:1;width:100%}
+.live-browser-toolbar select{max-width:220px}
+.live-browser-toolbar .live-layout{flex:none;margin:0;padding:3px;gap:3px;border-radius:10px}
+.live-browser-toolbar .live-layout button{min-height:36px;padding:0 10px;font-size:13px}
+.live-filter-count{font-size:12px;color:#b8b2cb;white-space:nowrap}
+.live-browser .lg-guide{margin-top:10px;gap:10px}
+.live-browser .lg-row{min-height:78px;border-radius:10px!important}
+.live-browser .lg-channel{gap:12px;background:#1a1c29}
+.live-browser .lg-logo{width:76px;height:54px;border-radius:8px;background:#e9eaf0;padding:5px;box-sizing:border-box}
+.live-browser .lg-logo img{width:100%;height:100%;object-fit:contain;background:transparent}
+.live-browser .lg-logo>span{color:#423463}
+.live-browser .media-grid .channel-card .card-art{background:#202331;aspect-ratio:16/9}
+.live-browser .media-grid .channel-card .card-art img{object-fit:contain;padding:12px;box-sizing:border-box}
+.live-browser .media-grid .channel-card{border-radius:12px}
+.smart-tv .live-browser-toolbar input,.smart-tv .live-browser-toolbar select{min-height:48px;font-size:16px}
+.smart-tv .live-browser .lg-logo{width:88px;height:62px}
+.smart-tv .live-browser .lg-row{min-height:92px}
+@media(max-width:760px){
+ .live-browser>h1{font-size:clamp(23px,6vw,30px);margin:0 0 10px}
+ .live-browser-toolbar{display:grid;gap:6px;margin-bottom:8px}
+ .live-search-row,.live-filter-row{width:100%;min-width:0;gap:6px}
+ .live-browser-toolbar input,.live-browser-toolbar select{font-size:12px;min-height:36px;padding:7px 8px}
+ .live-browser-toolbar .live-layout{gap:2px;padding:2px}
+ .live-browser-toolbar .live-layout button{min-height:32px;min-width:34px;padding:0 8px;justify-content:center}
+ .live-browser-toolbar .live-layout button span{display:none}
+ .live-filter-row select{flex:1;max-width:none;width:0}
+ .live-filter-count{font-size:10px}
+ .live-browser .channel-note{font-size:11px;margin:0 0 8px}
+ .live-browser .lg-guide{margin:6px 0 16px}
+ .live-browser .lg-head{padding:0 8px;font-size:10px}
+ .live-browser .lg-row{min-height:70px;gap:2px;grid-template-columns:minmax(130px,1.1fr) minmax(0,1fr)}
+ .live-browser .lg-channel{flex-direction:row;align-items:center;padding:7px;gap:7px}
+ .live-browser .lg-logo{width:44px;height:38px;padding:3px}
+ .live-browser .lg-row strong{font-size:12px}
+ .live-browser .lg-row small{font-size:10px}
+ .live-browser .lg-now{padding:7px}
+ .live-browser .lg-grid .lg-row{grid-template-columns:1fr}
+ .live-browser .lg-grid .lg-channel{min-height:52px}
+ .live-browser .media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .live-browser .media-grid .channel-card .card-art img{padding:8px}
+}
