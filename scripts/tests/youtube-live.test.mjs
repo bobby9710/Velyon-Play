@@ -4,8 +4,8 @@ import {selectedStations,selectedLiveItems,selectedStation} from "../../src/sele
 import {validLive,resolveCurrent} from "../youtube-live.ts";
 const channel="UC"+"x".repeat(22),now=Date.parse("2026-12-20T14:00:00Z");
 const make=(id="abcdefghijk",extras={})=>({id,snippet:{channelId:channel,liveBroadcastContent:"live",title:"Live atual"},status:{privacyStatus:"public",embeddable:true,madeForKids:true},liveStreamingDetails:{actualStartTime:"2026-12-20T13:00:00Z"},contentDetails:{},...extras});
-test("38 selected sources, unique and adult animation never reaches Kids",()=>{
- assert.equal(selectedStations.length,38);assert.equal(new Set(selectedStations.map(s=>s.handle)).size,38);
+test("42 selected sources, unique and adult animation never reaches Kids",()=>{
+ assert.equal(selectedStations.length,42);assert.equal(new Set(selectedStations.map(s=>s.handle)).size,42);
  assert.ok(selectedLiveItems(true).some(i=>i.selectedLiveId==="bluey"));
  for(const id of ["rick-morty","gptv","zigalu","canal-uc","cnn"])assert.ok(!selectedLiveItems(true).some(i=>i.selectedLiveId===id));
 });
@@ -45,4 +45,26 @@ test("sports stations use official public YouTube identities and stay out of Kid
   assert.ok(!selectedLiveItems(true).some(i=>i.selectedLiveId===id));
  }
  for(const id of ["espn-public","tnt-sports-public","nsports-public"])assert.match(selectedStation(id).title,/lives públicas/);
+});
+
+
+test("licensed entertainment stations resolve their exact channel identity without exposing them in Kids",()=>{
+ const expected={
+  "filmelier-paixao":["UC8Rp9cdiYFjG-l8aRRBNoew","Filmes"],
+  "filmelier-esperanca":["UCMvVBK7AzvgnKaL_6xQISyw","Filmes"],
+  "filmelier-vida-real":["UClV6H-y8_Pn-hJpQK1Mg3zQ","Filmes;Documentários"],
+  "noverama":["UCTszm6wt7uLhkiPmvThkbAA","Séries"],
+ };
+ assert.equal(new Set(selectedStations.map(s=>s.id)).size,selectedStations.length);
+ for(const [id,[handle,genre]] of Object.entries(expected)){
+  const station=selectedStation(id);
+  assert.equal(station.handle,handle);
+  assert.match(handle,/^UC[\w-]{22}$/);
+  assert.equal(station.genre,genre);
+  assert.equal(station.kids,undefined);
+  const item=selectedLiveItems().find(i=>i.selectedLiveId===id);
+  assert.equal(item.sourcePage,"https://www.youtube.com/channel/"+handle);
+  assert.equal(item.stream,undefined);
+  assert.ok(!selectedLiveItems(true).some(i=>i.selectedLiveId===id));
+ }
 });

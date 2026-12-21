@@ -40,6 +40,11 @@ const stations: [string,string,string,string,("kids"|"RS")?][] = [
  ["peppa","@PeppaPigPortuguesOficial","Peppa Pig Português","Desenhos","kids"],
  ["giramille","@Giramille","Giramille","Desenhos","kids"],
  ["adrenalina","@AdrenalinaPuraTVBR","Adrenalina Pura TV","Filmes"],
+ // SOFA DGTL's public linear channels in Portuguese. Resolve each current live, never a recorded video.
+ ["filmelier-paixao","UC8Rp9cdiYFjG-l8aRRBNoew","Filmelier TV Paixão","Filmes"],
+ ["filmelier-esperanca","UCMvVBK7AzvgnKaL_6xQISyw","Filmelier TV Esperança","Filmes"],
+ ["filmelier-vida-real","UClV6H-y8_Pn-hJpQK1Mg3zQ","Filmelier TV Vida Real","Filmes;Documentários"],
+ ["noverama","UCTszm6wt7uLhkiPmvThkbAA","Noverama TV","Séries"],
 ];
 export const selectedStations:readonly SelectedStation[]=stations.map(([id,handle,title,genre,flag])=>({id,handle,title,genre,...(flag==="kids"?{kids:true as const}:flag==="RS"?{region:"RS" as const}:{})}));
 export const selectedStation=(id:unknown)=>selectedStations.find(s=>s.id===id);
