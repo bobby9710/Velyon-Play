@@ -15,7 +15,7 @@ async function resolve(item:Item,kids:boolean,signal:AbortSignal):Promise<LiveRe
  const data=await response.json();
  if(!response.ok||data.state!=="live")return {state:["offline","limited"].includes(data.state)?data.state:"unavailable",logo:data.logo,channelTitle:data.channelTitle,message:data.message};
  if(!/^[\w-]{11}$/.test(data.videoId))return {state:"unavailable"};
- return data;
+ return {...data,subtitleLanguage:["pt","pt-BR","pt-PT"].includes(data.subtitleLanguage)?data.subtitleLanguage:undefined};
 }
 function useLive(item:Item|undefined,kids:boolean,enabled:boolean,delay=0){
  const [value,setValue]=useState<{id:string;result:LiveResult}>();
@@ -94,54 +94,72 @@ function MultiSourcePreview({item,onUnavailable}:{item:Item;onUnavailable?:()=>v
  if(!stream)return <span className="lg-preview-message">Prévia indisponível</span>;
  return <HlsPreview key={stream} item={{...item,stream}} onUnavailable={()=>{if(index+1<urls.current.length)setIndex(i=>i+1);else if(onUnavailable)onUnavailable()}}/>;
 }
-function YoutubeFrame({videoId,muted,onEnd,preview=false}:{videoId:string;muted:boolean;onEnd:()=>void;preview?:boolean}){
+type YoutubeFrameProps={videoId:string;muted:boolean;onEnd:()=>void;preview?:boolean;kids?:boolean;subtitleLanguage?:LiveResult["subtitleLanguage"]};
+function YoutubeFrame(props:YoutubeFrameProps){
+ const [standard,setStandard]=useState(false),[attempt,setAttempt]=useState(0);
+ return <YoutubeFrameInstance key={String(standard)+":"+attempt} {...props} standard={standard}
+  onRetry={()=>setAttempt(a=>a+1)} onStandard={!standard&&!props.preview&&!props.kids?()=>setStandard(true):undefined}/>;
+}
+function YoutubeFrameInstance({videoId,muted,onEnd,preview=false,subtitleLanguage,standard,onRetry,onStandard}:YoutubeFrameProps&{standard:boolean;onRetry:()=>void;onStandard?:()=>void}){
  const ref=useRef<HTMLIFrameElement>(null),end=useRef(onEnd);
- type LivePlayer={playVideo:()=>void;unMute:()=>void;mute?:()=>void;isMuted?:()=>boolean;getVolume?:()=>number;setVolume?:(n:number)=>void;getPlayerState:()=>number;destroy:()=>void};
+ type LivePlayer={playVideo:()=>void;unMute:()=>void;mute?:()=>void;isMuted?:()=>boolean;getVolume?:()=>number;setVolume?:(n:number)=>void;getPlayerState:()=>number;getCurrentTime?:()=>number;destroy:()=>void};
  const player=useRef<LivePlayer|undefined>(undefined);
- const userRequested=useRef(false);
- const mutedFallback=useRef(false);
- const [ready,setReady]=useState(false);
- const [needsSound,setNeedsSound]=useState(false);
- const [state,setState]=useState<"loading"|"playing"|"blocked"|"stalled">("loading");
+ const userRequested=useRef(false),mutedFallback=useRef(false),everPlayed=useRef(false);
+ const [ready,setReady]=useState(false),[needsSound,setNeedsSound]=useState(false);
+ const [manual,setManual]=useState(false),[errorCode,setErrorCode]=useState<number>();
+ const [state,setState]=useState<"loading"|"playing"|"blocked"|"stalled"|"paused">("loading");
  end.current=onEnd;
  useEffect(()=>{
   const frame=ref.current;if(!frame)return;
-  let active=true;
-  let timeout:number|undefined;
-  mutedFallback.current=false;userRequested.current=false;
-  setState("loading");setReady(false);setNeedsSound(false);
-  const armTimeout=()=>{window.clearTimeout(timeout);timeout=window.setTimeout(()=>{if(active)setState(old=>old==="playing"?old:"stalled")},12000)};
+  let active=true,timeout:number|undefined,lastProgress=performance.now(),lastTime:number|undefined;
+  mutedFallback.current=false;userRequested.current=false;everPlayed.current=false;
+  const armTimeout=()=>{window.clearTimeout(timeout);timeout=window.setTimeout(()=>{if(active)setState(old=>old==="playing"||old==="paused"?old:"stalled")},12000)};
   armTimeout();
+  // The official API can emit PLAYING even before the media clock advances.
+  // Check actual progress while playing/buffering and avoid watchdogs on intentional pause.
+  const watchdog=window.setInterval(()=>{
+   const p=player.current;
+   if(!active||!p?.getCurrentTime||document.hidden)return;
+   try{
+    const status=p.getPlayerState(),time=p.getCurrentTime();
+    if(status===2&&everPlayed.current){lastProgress=performance.now();return}
+    if(Number.isFinite(time)&&(lastTime===undefined||Math.abs(time-lastTime)>0.05)){lastTime=time;lastProgress=performance.now()}
+    else if((status===1||status===3)&&performance.now()-lastProgress>15000)setState("stalled");
+   }catch{/* unavailable API: native controls stay accessible */}
+  },2000);
   void loadYouTubeApi().then(api=>{
    if(!active)return;
    player.current=new api.Player(frame,{events:{
     onReady:e=>{
      if(!active)return;player.current=e.target;setReady(true);
      if(muted)e.target.mute?.();
-     // The iframe starts with audio enabled. Do not unmute/seek during startup:
-     // an asynchronous API callback does not carry the original user gesture.
      e.target.playVideo();
     },
     onAutoplayBlocked:e=>{
      if(!active)return;
      setState("blocked");
      if(!muted&&!userRequested.current&&!mutedFallback.current&&e.target.mute){
-      mutedFallback.current=true;setNeedsSound(true);
-      e.target.mute();e.target.playVideo();
-     }
+      mutedFallback.current=true;setNeedsSound(true);e.target.mute();e.target.playVideo();
+     }else if(userRequested.current)setManual(true);
     },
-    onError:()=>{if(active)end.current()},
+    onError:e=>{
+     if(!active)return;window.clearTimeout(timeout);
+     // Respect removed, private or explicitly non-embeddable broadcasts.
+     if([100,101,150].includes(e.data)){end.current();return}
+     setErrorCode(e.data);setState("stalled");
+    },
     onStateChange:e=>{
      if(!active)return;
      if(e.data===api.PlayerState.PLAYING){
-      window.clearTimeout(timeout);setState("playing");
+      window.clearTimeout(timeout);lastProgress=performance.now();everPlayed.current=true;setState("playing");setManual(false);setErrorCode(undefined);
       setNeedsSound(!muted&&(e.target.isMuted?.()??mutedFallback.current));
      }else if(e.data===api.PlayerState.ENDED)end.current();
-     else if(e.data===api.PlayerState.PAUSED&&!muted)setState("blocked");
+     else if(e.data===api.PlayerState.PAUSED&&everPlayed.current){window.clearTimeout(timeout);setState("paused")}
+     // A startup PAUSED alone is not proof of autoplay blocking.
     }
    }});
   }).catch(()=>{if(active)setState("stalled")});
-  return()=>{active=false;window.clearTimeout(timeout);const p=player.current;player.current=undefined;p?.destroy()};
+  return()=>{active=false;window.clearTimeout(timeout);window.clearInterval(watchdog);const p=player.current;player.current=undefined;p?.destroy()};
  },[videoId,muted]);
  function start(){
   userRequested.current=true;
@@ -150,14 +168,19 @@ function YoutubeFrame({videoId,muted,onEnd,preview=false}:{videoId:string;muted:
    mutedFallback.current=false;
    p.unMute();if(p.getVolume?.()===0)p.setVolume?.(50);
    p.playVideo();
-   // Do not report success until PLAYING / the actual mute state is observed.
    if(p.getPlayerState?.()===1){setState("playing");setNeedsSound(p.isMuted?.()??false)}
    return;
   }
-  ref.current?.focus();
+  setManual(true);ref.current?.focus();
  }
- return <><iframe ref={ref} title="Transmissão ao vivo no YouTube" src={"https://www.youtube-nocookie.com/embed/"+videoId+"?autoplay=1&mute="+(muted?"1":"0")+"&playsinline=1&fs=0&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin)} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"/>
- {!muted&&(state!=="playing"||needsSound)&&<div className="lg-playback-status" role="status">{!preview&&<span>{needsSound&&state==="playing"?"Transmissão iniciada sem som.":state==="loading"?"Conectando ao YouTube…":state==="blocked"?"A reprodução automática foi pausada.":"A transmissão foi localizada, mas o vídeo ainda não iniciou."}</span>}<button data-focusable onClick={start}><Volume2 size={16}/> {ready?(preview?"Ativar som da prévia":"Reproduzir com som"):(preview?"Iniciar prévia":"Acessar controles do YouTube")}</button></div>}
+ const params=new URLSearchParams({autoplay:"1",mute:muted?"1":"0",playsinline:"1",fs:"0",rel:"0",enablejsapi:"1",origin:location.origin,hl:"pt-BR",...(subtitleLanguage?{cc_load_policy:"1",cc_lang_pref:subtitleLanguage}:{})});
+ return <><iframe ref={ref} title="Transmissão ao vivo no YouTube" src={`https://${standard?"www.youtube.com":"www.youtube-nocookie.com"}/embed/${videoId}?${params}`} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"/>
+ {!muted&&((state!=="playing"&&state!=="paused")||needsSound)&&<div className="lg-playback-status" role="status">
+ {!preview&&<span>{errorCode===153?"O YouTube não reconheceu a origem do player.":needsSound&&state==="playing"?"Transmissão iniciada sem som.":state==="loading"?"Conectando ao YouTube…":manual?"Toque no botão de reprodução dentro do YouTube.":state==="blocked"?"A reprodução automática foi pausada.":"A transmissão foi localizada, mas o vídeo ainda não iniciou."}</span>}
+ {!manual&&<button data-focusable onClick={start}><Volume2 size={16}/> {ready?(preview?"Ativar som da prévia":"Reproduzir com som"):(preview?"Iniciar prévia":"Acessar controles do YouTube")}</button>}
+ {(state==="stalled"||manual)&&<button data-focusable onClick={onRetry}><RefreshCw size={16}/> Tentar novamente</button>}
+ {state==="stalled"&&!errorCode&&onStandard&&<button data-focusable onClick={onStandard}>Player padrão do YouTube</button>}
+ </div>}
  {muted&&state==="stalled"&&<span className="lg-preview-message">A prévia ainda não iniciou</span>}</>;
 }
 export function SelectedLivePlayer({item,kids=false,onClose,onChannel}:{item:Item;kids?:boolean;onClose:()=>void;onChannel?:(delta:number)=>void}){
@@ -168,7 +191,7 @@ function LiveSession({item,kids,onClose,onChannel,retry}:{item:Item;kids:boolean
  const result=useLive(item,kids,true),[ended,setEnded]=useState(false);
  const swipe=useTouchSwipe(()=>onChannel?.(-1),()=>onChannel?.(1));
  return <div className="player-overlay lg-player" {...swipe}><div className="live-iframe-swipe live-iframe-swipe-left" aria-hidden="true"/><div className="live-iframe-swipe live-iframe-swipe-right" aria-hidden="true"/><header><button data-focusable autoFocus aria-label="Voltar" onClick={onClose}><ArrowLeft/><span className="live-control-text"> Voltar</span></button><strong>{item.title}</strong>{onChannel&&<><button data-focusable aria-label="Canal anterior" onClick={()=>onChannel(-1)}><ArrowLeft/><span className="live-control-text"> Anterior</span></button><button data-focusable aria-label="Próximo canal" onClick={()=>onChannel(1)}><ChevronRight/><span className="live-control-text"> Próximo</span></button></>}<button data-focusable aria-label="Tela cheia" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});else void document.documentElement.requestFullscreen?.().catch(()=>{})}}><Maximize size={17}/></button><button data-focusable aria-label="Reconectar" onClick={retry}><RefreshCw size={17}/></button></header>
- {result?.state==="live"&&result.videoId&&!ended?<YoutubeFrame key={result.videoId} videoId={result.videoId} muted={false} onEnd={()=>setEnded(true)}/>:<div className="lg-player-empty"><Tv size={44}/><h2 role="status">{ended?"Canal indisponível no momento.":message(result)}</h2>{(ended||result)&&<button data-focusable className="secondary" onClick={retry}><RefreshCw size={17}/> Tentar novamente</button>}</div>}
+ {result?.state==="live"&&result.videoId&&!ended?<YoutubeFrame key={result.videoId} videoId={result.videoId} subtitleLanguage={result.subtitleLanguage} kids={kids} muted={false} onEnd={()=>setEnded(true)}/>:<div className="lg-player-empty"><Tv size={44}/><h2 role="status">{ended?"Canal indisponível no momento.":message(result)}</h2>{(ended||result)&&<button data-focusable className="secondary" onClick={retry}><RefreshCw size={17}/> Tentar novamente</button>}</div>}
  </div>;
 }
 const time=(n:number)=>new Date(n).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -187,7 +210,7 @@ export default function LiveGuide({items,guide,now,kids=false,disabled=false,pla
  useEffect(()=>{if(preview&&live)setDetails(old=>({...old,[preview.id]:live}))},[preview?.id,live]);
  return <section className="lg-guide" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))setFocus(undefined)}} ref={section}>
  {preview&&!disabled&&visible&&inView&&preview.id===selected?.id&&<div className="lg-preview lg-mini-preview" role="region" aria-label={"Prévia de "+preview.title}>
-   {direct?<MultiSourcePreview key={direct.id} item={direct} onUnavailable={()=>setFailedDirect(direct.id)}/>:preview.selectedLiveId?(live?.state==="live"&&live.videoId&&!ended?<YoutubeFrame key={live.videoId} videoId={live.videoId} muted={false} preview onEnd={()=>setEnded(true)}/>:<span className="lg-preview-message">{ended?"Prévia encerrada":message(live)}</span>):preview.stream?<MultiSourcePreview key={preview.id} item={preview}/>:<span className="lg-preview-message">Prévia não disponível para esta fonte</span>}
+   {direct?<MultiSourcePreview key={direct.id} item={direct} onUnavailable={()=>setFailedDirect(direct.id)}/>:preview.selectedLiveId?(live?.state==="live"&&live.videoId&&!ended?<YoutubeFrame key={live.videoId} videoId={live.videoId} subtitleLanguage={live.subtitleLanguage} kids={kids} muted={false} preview onEnd={()=>setEnded(true)}/>:<span className="lg-preview-message">{ended?"Prévia encerrada":message(live)}</span>):preview.stream?<MultiSourcePreview key={preview.id} item={preview}/>:<span className="lg-preview-message">Prévia não disponível para esta fonte</span>}
    <button type="button" className="lg-preview-close" aria-label="Fechar prévia do canal" data-focusable onClick={()=>setFocus(undefined)}><X size={16}/></button>
  </div>}
  <div className={grid?"lg-grid":"lg-rows"}>
