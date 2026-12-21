@@ -42,3 +42,14 @@ test("mixed genres from curated IPTV entries match each independent guide filter
  assert.deepEqual(channelCategories({genre:"Filmes; Séries"}),["Filmes","Séries"]);
  assert.deepEqual(channelCategories({genre:"Filmes; Filmes"}),["Filmes"]);
 });
+
+test("ISTV alternate retains existing identity and primary, never creates a duplicate",()=>{
+ const istv={...base,id:"iptv-istv",title:"ISTV",epgId:"ISTV.br@SD"};
+ const alternative="https://video10.logicahost.com.br/redeistv/redeistv/playlist.m3u8";
+ const output=withOfficialChannels([istv]);
+ assert.equal(output.length,officialStations.length+1);
+ assert.deepEqual(output[0],{...istv,sources:[...istv.sources,alternative]});
+ assert.deepEqual(withOfficialChannels(output)[0],output[0]);
+ assert.equal(withOfficialChannels([]).some(i=>i.epgId==="ISTV.br"),false);
+ assert.deepEqual(withOfficialChannels([{...istv,stream:alternative}])[0].sources,istv.sources);
+});

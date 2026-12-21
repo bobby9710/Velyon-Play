@@ -38,6 +38,14 @@ export function withOfficialChannels(items:Item[],assetBase="/"):Item[]{
    };
    if(index>=0)result[index]=official;else result.push(official);
  }
+ // First-party ISTV live player publishes this independent HLS endpoint.
+ // Keep the existing IPTV channel identity, primary URL, logo and preferences.
+ const istvIndex=result.findIndex(i=>i.kind==="Canal"&&epgKey(i.epgId)==="istv.br");
+ if(istvIndex>=0){
+   const channel=result[istvIndex];
+   const alternative="https://video10.logicahost.com.br/redeistv/redeistv/playlist.m3u8";
+   result[istvIndex]={...channel,sources:[...new Set([...(channel.sources??[]),alternative])].filter(url=>url!==channel.stream)};
+ }
  return result;
 }
 export function channelCategory(genre:string){
