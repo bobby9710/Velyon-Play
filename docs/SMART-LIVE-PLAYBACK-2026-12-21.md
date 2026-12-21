@@ -23,3 +23,15 @@ canais preexistentes e só inclui a fonte com identidade/hash correspondente.
 Não importa novamente nem altera a seleção padrão. Três candidatos ausentes
 das listas configuradas (CINDIE, IMPD TV Worldwide, Rede Impacto Gospel)
 não serão importados de um índice global sem confirmar a fonte autorizada.
+
+## Reauditoria e preview
+[Segunda execução de reprodução](https://github.com/bobby9710/Velyon-Play/actions/runs/50871158802)
+novamente 93 decodificados, 6 retidos, 5 falhas. TV Curuçá passou nesta rodada
+mas havia falhado antes; TV+Pet passou na primeira e falhou na segunda.
+86 dos 87 registros do filtro tiveram a mesma impressão digital e reprodução
+confirmadas nas duas rodadas. TV+Pet retirada do filtro de amostras validadas
+(continua na lista externa original); TV Curuçá aguarda confirmação adicional.
+Preview c86a29a Ready, filtro apresentou 87 antes desta correção, TV Passo
+Fundo reproduziu 1920×1080, LatinaSat 1280×720, ambos com tempo avançando,
+readyState 4, áudio não silenciado. Isso não confirma 86 canais no player,
+nem garante retransmissão de sinal terceiro ou idioma de todas as atrações.
