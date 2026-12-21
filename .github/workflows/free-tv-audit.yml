@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Decode the confirmed first-party ISTV source twice
+      - name: Decode the confirmed first-party sources twice
         run: |
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python3 scripts/audit-free-tv-source.py

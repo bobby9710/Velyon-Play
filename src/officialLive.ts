@@ -38,13 +38,17 @@ export function withOfficialChannels(items:Item[],assetBase="/"):Item[]{
    };
    if(index>=0)result[index]=official;else result.push(official);
  }
- // First-party ISTV live player publishes this independent HLS endpoint.
- // Keep the existing IPTV channel identity, primary URL, logo and preferences.
- const istvIndex=result.findIndex(i=>i.kind==="Canal"&&epgKey(i.epgId)==="istv.br");
- if(istvIndex>=0){
-   const channel=result[istvIndex];
-   const alternative="https://video10.logicahost.com.br/redeistv/redeistv/playlist.m3u8";
-   result[istvIndex]={...channel,sources:[...new Set([...(channel.sources??[]),alternative])].filter(url=>url!==channel.stream)};
+ // These public HLS URLs are explicitly published in the broadcasters' own live players.
+ // Preserve existing IPTV IDs, primary URL, logo and preferences; no new duplicate cards.
+ const alternatives:Readonly<Record<string,string>>={
+   "istv.br":"https://video10.logicahost.com.br/redeistv/redeistv/playlist.m3u8",
+   "combrasil.br":"https://br5093.streamingdevideo.com.br/abc/abc/playlist.m3u8",
+ };
+ for(let index=0;index<result.length;index++){
+   const channel=result[index];
+   const identity=epgKey(channel.epgId);
+   const alternative=channel.kind==="Canal"&&identity?alternatives[identity]:undefined;
+   if(alternative)result[index]={...channel,sources:[...new Set([...(channel.sources??[]),alternative])].filter(url=>url!==channel.stream)};
  }
  return result;
 }

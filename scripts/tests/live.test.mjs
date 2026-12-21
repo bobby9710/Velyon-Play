@@ -53,3 +53,12 @@ test("ISTV alternate retains existing identity and primary, never creates a dupl
  assert.equal(withOfficialChannels([]).some(i=>i.epgId==="ISTV.br"),false);
  assert.deepEqual(withOfficialChannels([{...istv,stream:alternative}])[0].sources,istv.sources);
 });
+
+test("COM Brasil fallback uses canonical ID only and preserves unrelated regional feeds",()=>{
+ const com={...base,id:"com",title:"COM Brasil",epgId:"COMBrasil.br@HD"};
+ const regional={...com,id:"com-regional",epgId:"COMBrasil.br@RS"};
+ const output=withOfficialChannels([com,regional]);
+ assert.equal(output.length,officialStations.length+2);
+ assert.deepEqual(output[0],{...com,sources:[...com.sources,"https://br5093.streamingdevideo.com.br/abc/abc/playlist.m3u8"]});
+ assert.deepEqual(output[1],regional);
+});
