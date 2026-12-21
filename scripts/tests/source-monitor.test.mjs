@@ -20,3 +20,9 @@ test("central monitor rejects URLs, oversized batches and invalid measurements",
   assert.throws(() => validateTelemetry(Array(17).fill(sample)));
   assert.throws(() => validateTelemetry([{...sample,milliseconds:-1}]));
 });
+test("source-specific telemetry does not mix two URLs at the same hostname or leak URLs",()=>{
+ const events=validateTelemetry([{source:"media.example.com",platform:"Web",kind:"início",channel:"channel.br",sourceId:"a"},{source:"media.example.com",platform:"Web",kind:"falha",channel:"channel.br",sourceId:"b"}]);
+ const result=summarizeSources(events);
+ assert.equal(result.length,2);assert.equal(result[0].starts,1);assert.equal(result[1].failures,1);
+ assert.throws(()=>validateTelemetry([{...events[0],sourceId:"https://private"}]));
+});

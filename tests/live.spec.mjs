@@ -56,3 +56,14 @@ test("TV compact filters and automatic high quality logo safely fall back",async
  await page.getByRole("button",{name:"Canais",exact:true}).click();
  await expect(page.locator(".official-channel-card").filter({hasText:"TVE RS"}).locator("img")).toHaveAttribute("src","https://logos.test/tve-hd.svg");
 });
+
+test("audited IPTV scope only shows the source fingerprint confirmed by the audit",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://iptv-org.github.io/iptv/countries/br.m3u",r=>r.fulfill({contentType:"text/plain",body:'#EXTM3U\n#EXTINF:-1 tvg-id="TVPetropolis.br@HD",TV Petropolis altered\nhttps://unknown.test/changed.m3u8\n#EXTINF:-1 tvg-id="TVLatinaSat.br@HD",TV LatinaSat\nhttps://www.latinasat.com.br/hls/live/stream/index.m3u8'}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByRole("button",{name:"Canais",exact:true}).click();
+ await page.getByLabel("Lista de canais").selectOption("audited");
+ await expect(page.locator(".official-latinasat")).toBeVisible();
+ await expect(page.locator(".media-card").filter({hasText:"TV Petropolis altered"})).toHaveCount(0);
+});

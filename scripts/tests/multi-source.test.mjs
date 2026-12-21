@@ -34,3 +34,19 @@ test("revisiting a live channel deprioritizes recently failed sources, but never
  assert.deepEqual(new Set(sourcesFor(item,"web")),new Set([item.stream,...item.sources]));
  resetLiveSource(item.id);assert.equal(sourcesFor(item,"web")[0],item.stream);
 });
+
+import {replaceLivePriorities,validateLivePriorities,editLivePriority} from "../../src/sharedLivePriority.ts";
+import {sourceKey} from "../../src/sourcePreference.ts";
+test("shared priority uses current members only and never defeats recent failure",()=>{
+ const item={...card("shared-priority","Canal.br@HD","https://a.test/live"),sources:["https://b.test/live"]};
+ try{
+  replaceLivePriorities({revision:1,rows:[{channel:"canal.br",sourceId:sourceKey(item.sources[0])}]});
+  assert.equal(sourcesFor(item,"web")[0],item.sources[0]);
+  sourceFailed(item.id,"web",item.sources[0]); assert.equal(sourcesFor(item,"web")[0],item.stream);
+  resetLiveSource(item.id);
+  assert.equal(sourcesFor({...item,sources:[]},"web")[0],item.stream);
+  assert.throws(()=>validateLivePriorities({revision:1,rows:[{channel:"https://private",sourceId:"abc"}]}));
+  assert.throws(()=>validateLivePriorities({revision:1,rows:[{channel:"canal.br",sourceId:"abc"},{channel:"canal.br",sourceId:"def"}]}));
+  assert.deepEqual(editLivePriority({revision:1,rows:[{channel:"canal.br",sourceId:"abc"}]},"canal.br"),{revision:1,rows:[]});
+ }finally{replaceLivePriorities({revision:0,rows:[]});resetLiveSource(item.id)}
+});

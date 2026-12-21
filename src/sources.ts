@@ -1,6 +1,7 @@
 import type { Item } from "./catalog";
 import { isAnimeBroadcast } from "./iptv.ts";
 import {httpsUrl} from "./catalogValidation.ts";
+import {sharedPreferredSource} from "./sharedLivePriority.ts";
 import {rememberedLiveSource,rememberLiveSource,forgetLiveSource} from "./sourcePreference.ts";
 
 type Engine = "web" | "samsung" | "android" | "desktop";
@@ -25,7 +26,8 @@ export function sourcesFor(item: Item, engine?: Engine): string[] {
   const last = engine && (preferred.get(key) || (item.kind==="Canal" ? rememberedLiveSource(key,all) : undefined));
   const healthy = engine && item.kind === "Canal" ? all.filter(url => !recentlyFailed(key, url)) : all;
   const primary = healthy.length ? healthy : all;
-  const first = last && primary.includes(last) ? last : primary[0];
+  const shared = item.kind === "Canal" ? sharedPreferredSource(item,primary) : undefined;
+  const first = shared || (last && primary.includes(last) ? last : primary[0]);
   if (!first) return [];
   const seen = new Set([new URL(first).hostname]);
   const independent = [first];

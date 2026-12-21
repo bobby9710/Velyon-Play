@@ -69,6 +69,16 @@ def decode(data,fmt):
             if f.returncode or frames<10 or duration<500000: raise ProbeError("decode_failed")
             return {"status":"decoded","frames":frames,"seconds":round(duration/1000000,2),"resolution":f"{v.get('width',0)}x{v.get('height',0)}","video":v.get("codec_name"),"audio":a.get("codec_name"),"audio_language":a.get("tags",{}).get("language","unknown"),"subtitles":[x.get("tags",{}).get("language","unknown") for x in streams if x.get("codec_type")=="subtitle"]}
         except (subprocess.TimeoutExpired,ValueError,OSError): raise ProbeError("decode_error")
+def fingerprint(url):
+    # Same compact key as the player; no stream addresses in reports.
+    h=2166136261
+    raw=url.encode("utf-16-le")
+    for i in range(0,len(raw),2):
+        h=((h^int.from_bytes(raw[i:i+2],"little"))*16777619)&0xffffffff
+    alphabet="0123456789abcdefghijklmnopqrstuvwxyz"; result=""
+    while h:
+        h,r=divmod(h,36);result=alphabet[r]+result
+    return result or "0"
 def test(key,urls):
     if key in RIGHTS_HOLD: return {"channel":key,"status":"rights_hold"}
     candidates=sorted(u for u in urls if u.startswith("https://"))
@@ -84,7 +94,7 @@ def test(key,urls):
             fmt="mov" if init else "mpegts"
             # Force a specific demuxer; never allow nested network fetches by FFmpeg.
             if not init and (not data or data[0]!=0x47): raise ProbeError("unsupported_media_format")
-            return {"channel":key,**decode(data,fmt)}
+            return {"channel":key,"sourceId":fingerprint(url),**decode(data,fmt)}
         except ProbeError as e: last=str(e)
         except Exception: last="unexpected_probe_error"
     return {"channel":key,"status":last}
