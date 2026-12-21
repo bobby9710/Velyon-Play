@@ -31,7 +31,7 @@ for(const mode of ["desktop","mobile","tv"]){
   await page.getByLabel("Categoria de canal").selectOption("Todos");
   await page.locator(".official-channel-card").filter({hasText:"TV Assembleia RS"}).click();
   // External network is intentionally blocked in this deterministic interface test.
-  await expect(page.locator(".player-overlay video").or(page.getByText("Transmissão indisponível no momento.",{exact:true}))).toBeVisible();
+  await expect(page.locator(".player-overlay video").or(page.getByText("Canal indisponível no momento.",{exact:true}))).toBeVisible();
   await expect(page.locator(".player-overlay iframe")).toHaveCount(0);
  });
 }

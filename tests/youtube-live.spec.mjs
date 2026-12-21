@@ -25,8 +25,11 @@ for(const mode of ["desktop","mobile","tv"]){
   await page.locator(".lg-player").getByRole("button",{name:"Voltar"}).click();
   online=false;
   await cnn.click();
-  await expect(page.locator(".lg-player")).toContainText("Sem live ativa confirmada");
+  await expect(page.locator(".lg-player")).toContainText("Canal indisponível no momento.");
   await expect(page.locator(".lg-player iframe")).toHaveCount(0);
+  online=true;
+  await page.locator(".lg-player").getByRole("button",{name:"Tentar novamente"}).click();
+  await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/abcdefghijk/);
  });
 }
 test("Kids: apenas canais infantis e sem gravados",async({page})=>{
@@ -40,7 +43,7 @@ test("Kids: apenas canais infantis e sem gravados",async({page})=>{
  await expect(page.locator(".lg-rows")).not.toContainText("Rick and Morty");
  await expect(page.locator(".lg-rows")).not.toContainText("CNN Brasil");
  await page.getByRole("button",{name:"Assistir Bluey em Português",exact:true}).click();
- await expect(page.locator(".lg-player")).toContainText("Sem live ativa confirmada");
+ await expect(page.locator(".lg-player")).toContainText("Canal indisponível no momento.");
 });
 
 test("Player: autoplay bloqueado oferece reprodução manual e confirma estado PLAYING",async({page})=>{

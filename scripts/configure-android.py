@@ -404,7 +404,9 @@ public class MainActivity extends BridgeActivity {
  public void setLiveRemoteMode(boolean enabled) { liveRemoteMode = enabled; if(!enabled){liveGestureTracking=false;liveGestureCaptured=false;} }
  private int videoOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
  private int videoPreviousUiFlags;
+ private boolean videoOwnsEdgeToEdge = false;
  private void applyVideoBars() {
+  if (videoOwnsEdgeToEdge) updateExperienceCutoutInsets();
   if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController()!=null) {
    WindowInsetsController controller=getWindow().getInsetsController();
    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
@@ -413,6 +415,7 @@ public class MainActivity extends BridgeActivity {
  }
  public void setVideoDisplayMode(boolean enabled, boolean followRotation) {
   if (enabled && !videoDisplayMode) {videoOrientation = getRequestedOrientation();videoPreviousUiFlags=getWindow().getDecorView().getSystemUiVisibility();}
+  if (enabled && followRotation && !videoDisplayMode && !experienceEdgeToEdge) {videoOwnsEdgeToEdge=true;setExperienceEdgeToEdge(true);}
   videoDisplayMode = enabled;
   View decor = getWindow().getDecorView();
   if (enabled) {
@@ -424,6 +427,7 @@ public class MainActivity extends BridgeActivity {
    decor.setSystemUiVisibility(videoPreviousUiFlags);
    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
    setRequestedOrientation(videoOrientation);
+   if (videoOwnsEdgeToEdge) {videoOwnsEdgeToEdge=false;setExperienceEdgeToEdge(false);}
   }
  }
  @Override public void onWindowFocusChanged(boolean hasFocus) {

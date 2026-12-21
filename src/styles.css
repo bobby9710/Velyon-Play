@@ -715,3 +715,28 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
  html:not(.smart-tv) .live-session-shell .lg-playback-status{font-size:11px;padding:4px;gap:4px}
  html:not(.smart-tv) .live-session-shell .lg-playback-status button{font-size:11px;min-height:36px;padding:4px 8px}
 }
+
+/* Live video fills the viewport; only interactive chrome respects cutouts. */
+.live-session-shell .premium-stage video{object-fit:cover}
+.live-session-shell .player-overlay>header{
+ padding-left:max(8px,env(safe-area-inset-left),var(--velyon-music-cutout-left,0px));
+ padding-right:max(8px,env(safe-area-inset-right),var(--velyon-music-cutout-right,0px));
+ padding-top:max(5px,env(safe-area-inset-top),var(--velyon-games-cutout-top,0px));
+}
+.live-session-shell .premium-controls,.live-session-shell .lg-playback-status{
+ padding-left:max(8px,env(safe-area-inset-left),var(--velyon-music-cutout-left,0px));
+ padding-right:max(8px,env(safe-area-inset-right),var(--velyon-music-cutout-right,0px));
+ padding-bottom:max(6px,env(safe-area-inset-bottom),var(--velyon-music-cutout-bottom,0px));
+}
+@media(max-width:760px),(orientation:landscape) and (max-height:550px){
+ html:not(.smart-tv) .live-session-shell .player-overlay>header{
+  padding-left:max(8px,env(safe-area-inset-left),var(--velyon-music-cutout-left,0px));
+  padding-right:max(8px,env(safe-area-inset-right),var(--velyon-music-cutout-right,0px));
+  padding-top:max(5px,env(safe-area-inset-top),var(--velyon-games-cutout-top,0px));
+ }
+ html:not(.smart-tv) .live-session-shell .premium-controls,html:not(.smart-tv) .live-session-shell .lg-playback-status{
+  padding-left:max(8px,env(safe-area-inset-left),var(--velyon-music-cutout-left,0px));
+  padding-right:max(8px,env(safe-area-inset-right),var(--velyon-music-cutout-right,0px));
+  padding-bottom:max(6px,env(safe-area-inset-bottom),var(--velyon-music-cutout-bottom,0px));
+ }
+}

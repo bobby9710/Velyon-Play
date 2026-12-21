@@ -345,6 +345,14 @@ test("reproduz canais de anime no player interno mesmo com MPV disponível", asy
   await expect(live.getByRole("button", { name: /^One Piece BR/ })).toBeVisible();
   await live.getByRole("button", { name: /^Naruto Brazil/ }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
+  await expect(media(page)).toHaveCSS("object-fit", "cover");
+  await expect(player(page).getByRole("button", {name:"Proporção da imagem"})).toHaveCount(0);
+  for (const size of [{width:390,height:844},{width:844,height:390}]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => media(page).boundingBox()).toMatchObject({x:0,y:0,...size});
+    await expect(media(page)).toHaveCSS("object-fit","cover");
+  }
+  await page.setViewportSize({width:1280,height:720});
   expect(await page.evaluate(() => window.velyonMpvCalls)).toBe(0);
   await player(page).getByRole("button", { name: "Voltar" }).click();
   await page.getByRole("button", { name: "Dublados PT-BR" }).click();
@@ -382,7 +390,7 @@ test("mantém o usuário no player quando um sinal externo falha", async ({ page
   await page.getByRole("button", {name:"Canais", exact:true}).click();
   await page.getByRole("combobox", { name: "Lista de canais" }).selectOption("all");
   await card(page, "iCarly").click();
-  await expect(player(page).getByRole("status")).toHaveText("Transmissão indisponível no momento.");
+  await expect(player(page).getByRole("status")).toHaveText("Canal indisponível no momento.");
   await expect(player(page).getByRole("link")).toHaveCount(0);
   await expect(player(page).getByRole("button", { name: "Tentar novamente" })).toBeVisible();
 });
@@ -1132,6 +1140,7 @@ test("player no celular oculta controles, troca episódio por gesto e acompanha 
   await card(page, "Série de Teste").click();
   await dialog(page).getByRole("button", {name:"Assistir", exact:true}).click();
   await page.setViewportSize({width:390,height:844});
+  await expect(media(page)).toHaveCSS("object-fit","contain");
   await expect(player(page)).toHaveClass(/controls-hidden/, {timeout:6500});
 
   const cdp = await page.context().newCDPSession(page);

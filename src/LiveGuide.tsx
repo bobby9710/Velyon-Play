@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {Volume2,ArrowLeft,ChevronRight,RefreshCw,Tv,X} from "lucide-react";
+import {Volume2,ArrowLeft,ChevronRight,RefreshCw,Tv,X,Maximize} from "lucide-react";
 import type {Item} from "./catalog";
 import {programmesFor,type Programme} from "./epg";
 import {apiFetch} from "./apiBase";
@@ -33,7 +33,7 @@ function useLive(item:Item|undefined,kids:boolean,enabled:boolean,delay=0){
  return enabled&&value?.id===item?.id?value?.result:undefined;
 }
 function message(result?:LiveResult){
- return !result?"Verificando transmissão…":result.message??(result.state==="offline"?"Sem live ativa confirmada neste momento.":result.state==="limited"?"Limite de consultas atingido. Tente mais tarde.":"Não foi possível confirmar a transmissão.");
+ return !result?"Verificando transmissão…":"Canal indisponível no momento.";
 }
 function ChannelLogo({item,logo,kids}:{item:Item;logo?:string;kids:boolean}){
  const [failed,setFailed]=useState(false);
@@ -126,8 +126,8 @@ export function SelectedLivePlayer({item,kids=false,onClose,onChannel}:{item:Ite
 function LiveSession({item,kids,onClose,onChannel,retry}:{item:Item;kids:boolean;onClose:()=>void;onChannel?:(delta:number)=>void;retry:()=>void}){
  const result=useLive(item,kids,true),[ended,setEnded]=useState(false);
  const swipe=useTouchSwipe(()=>onChannel?.(-1),()=>onChannel?.(1));
- return <div className="player-overlay lg-player" {...swipe}><div className="live-iframe-swipe live-iframe-swipe-left" aria-hidden="true"/><div className="live-iframe-swipe live-iframe-swipe-right" aria-hidden="true"/><header><button data-focusable autoFocus aria-label="Voltar" onClick={onClose}><ArrowLeft/><span className="live-control-text"> Voltar</span></button><strong>{item.title}</strong>{onChannel&&<><button data-focusable aria-label="Canal anterior" onClick={()=>onChannel(-1)}><ArrowLeft/><span className="live-control-text"> Anterior</span></button><button data-focusable aria-label="Próximo canal" onClick={()=>onChannel(1)}><ChevronRight/><span className="live-control-text"> Próximo</span></button></>}</header>
- {result?.state==="live"&&result.videoId&&!ended?<YoutubeFrame key={result.videoId} videoId={result.videoId} muted={false} onEnd={()=>setEnded(true)}/>:<div className="lg-player-empty"><Tv size={44}/><h2>{ended?"Transmissão encerrada ou indisponível":message(result)}</h2><button data-focusable className="secondary" onClick={retry}><RefreshCw size={17}/> Buscar live atual</button></div>}
+ return <div className="player-overlay lg-player" {...swipe}><div className="live-iframe-swipe live-iframe-swipe-left" aria-hidden="true"/><div className="live-iframe-swipe live-iframe-swipe-right" aria-hidden="true"/><header><button data-focusable autoFocus aria-label="Voltar" onClick={onClose}><ArrowLeft/><span className="live-control-text"> Voltar</span></button><strong>{item.title}</strong>{onChannel&&<><button data-focusable aria-label="Canal anterior" onClick={()=>onChannel(-1)}><ArrowLeft/><span className="live-control-text"> Anterior</span></button><button data-focusable aria-label="Próximo canal" onClick={()=>onChannel(1)}><ChevronRight/><span className="live-control-text"> Próximo</span></button></>}<button data-focusable aria-label="Tela cheia" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});else void document.documentElement.requestFullscreen?.().catch(()=>{})}}><Maximize size={17}/></button><button data-focusable aria-label="Reconectar" onClick={retry}><RefreshCw size={17}/></button></header>
+ {result?.state==="live"&&result.videoId&&!ended?<YoutubeFrame key={result.videoId} videoId={result.videoId} muted={false} onEnd={()=>setEnded(true)}/>:<div className="lg-player-empty"><Tv size={44}/><h2 role="status">{ended?"Canal indisponível no momento.":message(result)}</h2>{(ended||result)&&<button data-focusable className="secondary" onClick={retry}><RefreshCw size={17}/> Tentar novamente</button>}</div>}
  </div>;
 }
 const time=(n:number)=>new Date(n).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
