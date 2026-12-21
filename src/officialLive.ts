@@ -53,5 +53,5 @@ export function channelCategory(genre:string){
 
 // Mixed schedules can appear in more than one TV filter, without duplicating cards.
 export function channelCategories(item:Pick<Item,"genre"|"officialLiveId">){
- return [...new Set([channelCategory(item.genre),...(officialStation(item.officialLiveId)?.categories??[])])];
+ return [...new Set([...item.genre.split(";").map(channelCategory),...(officialStation(item.officialLiveId)?.categories??[])])];
 }

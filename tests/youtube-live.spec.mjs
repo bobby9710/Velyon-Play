@@ -295,3 +295,32 @@ test("Smart Live: direct player is preferred, then one fallback to current YouTu
  await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/abcdefghijk/,{timeout:20000});
  await expect(page.locator(".premium-player video")).toHaveCount(0);
 });
+
+test("Smart Live: bloqueio de autoplay tenta uma vez sem áudio e recupera áudio por gesto",async({page})=>{
+ await page.addInitScript(()=>{
+  window.liveAudioEvents=[];
+  window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class {
+   constructor(frame,{events}){this.events=events;this.silent=false;this.volume=0;this.state=-1;setTimeout(()=>events.onReady({target:this}),0)}
+   playVideo(){window.liveAudioEvents.push(this.silent?"play-muted":"play-audio");if(!this.silent&&this.volume===0){this.events.onAutoplayBlocked({target:this});return}this.state=1;this.events.onStateChange({target:this,data:1})}
+   mute(){this.silent=true}
+   unMute(){this.silent=false}
+   isMuted(){return this.silent}
+   getVolume(){return this.volume}
+   setVolume(n){this.volume=n}
+   getPlayerState(){return this.state}
+   destroy(){}
+  }};
+ });
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir CNN Brasil",exact:true}).click();
+ await expect(page.locator(".lg-player .lg-playback-status")).toContainText("Transmissão iniciada sem som");
+ expect(await page.evaluate(()=>window.liveAudioEvents)).toEqual(["play-audio","play-muted"]);
+ await page.getByRole("button",{name:"Reproduzir com som"}).click();
+ await expect(page.locator(".lg-player .lg-playback-status")).toHaveCount(0);
+ expect(await page.evaluate(()=>window.liveAudioEvents)).toEqual(["play-audio","play-muted","play-audio"]);
+});

@@ -86,38 +86,68 @@ function HlsPreview({item,onUnavailable}:{item:Item;onUnavailable?:()=>void}){
 }
 function YoutubeFrame({videoId,muted,onEnd,preview=false}:{videoId:string;muted:boolean;onEnd:()=>void;preview?:boolean}){
  const ref=useRef<HTMLIFrameElement>(null),end=useRef(onEnd);
- const player=useRef<{playVideo:()=>void;unMute:()=>void;mute?:()=>void;getPlayerState:()=>number;destroy:()=>void}|undefined>(undefined);
+ type LivePlayer={playVideo:()=>void;unMute:()=>void;mute?:()=>void;isMuted?:()=>boolean;getVolume?:()=>number;setVolume?:(n:number)=>void;getPlayerState:()=>number;destroy:()=>void};
+ const player=useRef<LivePlayer|undefined>(undefined);
+ const userRequested=useRef(false);
+ const mutedFallback=useRef(false);
  const [ready,setReady]=useState(false);
+ const [needsSound,setNeedsSound]=useState(false);
  const [state,setState]=useState<"loading"|"playing"|"blocked"|"stalled">("loading");
  end.current=onEnd;
  useEffect(()=>{
   const frame=ref.current;if(!frame)return;
   let active=true;
-  setState("loading");setReady(false);
-  const timeout=window.setTimeout(()=>{if(active)setState(old=>old==="playing"?old:"stalled")},10000);
+  let timeout:number|undefined;
+  mutedFallback.current=false;userRequested.current=false;
+  setState("loading");setReady(false);setNeedsSound(false);
+  const armTimeout=()=>{window.clearTimeout(timeout);timeout=window.setTimeout(()=>{if(active)setState(old=>old==="playing"?old:"stalled")},12000)};
+  armTimeout();
   void loadYouTubeApi().then(api=>{
    if(!active)return;
    player.current=new api.Player(frame,{events:{
-    onReady:e=>{if(!active)return;player.current=e.target;setReady(true);if(muted)e.target.mute?.();else if(preview)e.target.unMute();e.target.playVideo()},
-    onAutoplayBlocked:()=>{if(active)setState("blocked")},
+    onReady:e=>{
+     if(!active)return;player.current=e.target;setReady(true);
+     if(muted)e.target.mute?.();
+     // The iframe starts with audio enabled. Do not unmute/seek during startup:
+     // an asynchronous API callback does not carry the original user gesture.
+     e.target.playVideo();
+    },
+    onAutoplayBlocked:e=>{
+     if(!active)return;
+     setState("blocked");
+     if(!muted&&!userRequested.current&&!mutedFallback.current&&e.target.mute){
+      mutedFallback.current=true;setNeedsSound(true);
+      e.target.mute();e.target.playVideo();
+     }
+    },
     onError:()=>{if(active)end.current()},
     onStateChange:e=>{
      if(!active)return;
-     if(e.data===api.PlayerState.PLAYING){window.clearTimeout(timeout);setState("playing")}
-     else if(e.data===api.PlayerState.ENDED)end.current();
+     if(e.data===api.PlayerState.PLAYING){
+      window.clearTimeout(timeout);setState("playing");
+      setNeedsSound(!muted&&(e.target.isMuted?.()??mutedFallback.current));
+     }else if(e.data===api.PlayerState.ENDED)end.current();
      else if(e.data===api.PlayerState.PAUSED&&!muted)setState("blocked");
     }
    }});
-  }).catch(()=>{/* Keep the standard iframe available if the API cannot initialize. */});
+  }).catch(()=>{if(active)setState("stalled")});
   return()=>{active=false;window.clearTimeout(timeout);const p=player.current;player.current=undefined;p?.destroy()};
  },[videoId,muted]);
  function start(){
-  if(ready&&player.current){player.current.unMute();player.current.playVideo();return}
-  // Focus the original iframe controls when the API is unavailable.
+  userRequested.current=true;
+  const p=player.current;
+  if(ready&&p){
+   mutedFallback.current=false;
+   p.unMute();if(p.getVolume?.()===0)p.setVolume?.(50);
+   p.playVideo();
+   // Do not report success until PLAYING / the actual mute state is observed.
+   if(p.getPlayerState?.()===1){setState("playing");setNeedsSound(p.isMuted?.()??false)}
+   return;
+  }
   ref.current?.focus();
  }
- return <><iframe ref={ref} title="Transmissão ao vivo no YouTube" src={"https://www.youtube-nocookie.com/embed/"+videoId+"?autoplay=1&mute="+(muted?"1":"0")+"&playsinline=1&fs=0&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin)} allow="autoplay; encrypted-media; picture-in-picture"/>
- {!muted&&state!=="playing"&&<div className="lg-playback-status" role="status">{!preview&&<span>{state==="loading"?"Conectando ao YouTube…":state==="blocked"?"A reprodução automática foi pausada.":"A transmissão foi localizada, mas o vídeo ainda não iniciou."}</span>}<button data-focusable onClick={start}><Volume2 size={16}/> {ready?(preview?"Ativar som da prévia":"Reproduzir com som"):(preview?"Iniciar prévia":"Acessar controles do YouTube")}</button></div>}
+ return <><iframe ref={ref} title="Transmissão ao vivo no YouTube" src={"https://www.youtube-nocookie.com/embed/"+videoId+"?autoplay=1&mute="+(muted?"1":"0")+"&playsinline=1&fs=0&rel=0&enablejsapi=1&origin="+encodeURIComponent(location.origin)} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"/>
+ {!muted&&(state!=="playing"||needsSound)&&<div className="lg-playback-status" role="status">{!preview&&<span>{needsSound&&state==="playing"?"Transmissão iniciada sem som.":state==="loading"?"Conectando ao YouTube…":state==="blocked"?"A reprodução automática foi pausada.":"A transmissão foi localizada, mas o vídeo ainda não iniciou."}</span>}<button data-focusable onClick={start}><Volume2 size={16}/> {ready?(preview?"Ativar som da prévia":"Reproduzir com som"):(preview?"Iniciar prévia":"Acessar controles do YouTube")}</button></div>}
  {muted&&state==="stalled"&&<span className="lg-preview-message">A prévia ainda não iniciou</span>}</>;
 }
 export function SelectedLivePlayer({item,kids=false,onClose,onChannel}:{item:Item;kids?:boolean;onClose:()=>void;onChannel?:(delta:number)=>void}){

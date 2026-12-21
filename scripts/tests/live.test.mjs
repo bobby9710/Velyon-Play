@@ -37,3 +37,8 @@ test("mixed schedules are represented in each relevant category without duplicat
  assert.equal(new Set(rs.map(i=>i.id)).size,rs.length);
  assert.ok(!officialStations.find(s=>s.id==="rs-sports")?.region);
 });
+
+test("mixed genres from curated IPTV entries match each independent guide filter",()=>{
+ assert.deepEqual(channelCategories({genre:"Filmes; Séries"}),["Filmes","Séries"]);
+ assert.deepEqual(channelCategories({genre:"Filmes; Filmes"}),["Filmes"]);
+});
