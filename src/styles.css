@@ -739,3 +739,11 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
   padding-bottom:max(6px,env(safe-area-inset-bottom),var(--velyon-music-cutout-bottom,0px));
  }
 }
+
+/* Smart Fit: centered, uniform zoom. A restrained static gradient softens the
+   remaining side areas with no frame reads, filters or duplicate video. */
+.premium-player .smart-live-stage{
+ overflow:hidden;
+ background:radial-gradient(ellipse at center,#242535 0%,#14151f 62%,#08090d 100%);
+}
+.smart-live-stage video{background:transparent;transform-origin:center center}

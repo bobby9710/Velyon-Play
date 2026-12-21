@@ -346,29 +346,36 @@ test("reproduz canais de anime no player interno mesmo com MPV disponível", asy
   await live.getByRole("button", { name: /^Naruto Brazil/ }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
   await expect(player(page).getByRole("button", {name:"Proporção da imagem"})).toHaveCount(0);
-  // Simulate both the reported ultra-wide Android screen and an exact 16:9 TV.
-  for (const [size,fit] of [
-    [{width:1280,height:720},"cover"],
-    [{width:390,height:844},"contain"],
-    [{width:1536,height:691},"contain"],
-    [{width:1280,height:724},"cover"],
-    [{width:1280,height:720},"cover"],
+  // Verify the progressive uniform zoom using a real decoded 16:9 fixture.
+  const scale=()=>media(page).evaluate(v=>new DOMMatrixReadOnly(getComputedStyle(v).transform).a);
+  for (const [size,zoom] of [
+    [{width:1280,height:720},1],
+    [{width:390,height:844},1],
+    [{width:1536,height:691},1/0.92],
+    [{width:1280,height:724},724/720],
+    [{width:1280,height:720},1],
   ]) {
     await page.setViewportSize(size);
-    await expect.poll(() => media(page).boundingBox()).toMatchObject({x:0,y:0,...size});
-    await expect(media(page)).toHaveCSS("object-fit",fit);
+    await expect.poll(() => player(page).locator(".smart-live-stage").boundingBox()).toMatchObject({x:0,y:0,...size});
+    await expect(media(page)).toHaveCSS("object-fit","contain");
+    await expect.poll(scale).toBeCloseTo(zoom,4);
+    const matrix=await media(page).evaluate(v=>{const m=new DOMMatrixReadOnly(getComputedStyle(v).transform);return [m.a,m.d,m.b,m.c]});
+    expect(matrix[0]).toBeCloseTo(matrix[1],5);
+    expect(matrix.slice(2)).toEqual([0,0]);
   }
   // Adaptive quality/source can change the aspect ratio without recreating the video.
   await media(page).evaluate(v=>{
     Object.defineProperty(v,"videoWidth",{configurable:true,value:120});
     v.dispatchEvent(new Event("resize"));
   });
-  await expect(media(page)).toHaveCSS("object-fit","contain");
+  await expect.poll(scale).toBeCloseTo(1/0.92,4);
   await media(page).evaluate(v=>{
     delete v.videoWidth;
     v.dispatchEvent(new Event("resize"));
   });
-  await expect(media(page)).toHaveCSS("object-fit","cover");
+  await expect.poll(scale).toBeCloseTo(1,4);
+  await expect(player(page).locator("video")).toHaveCount(1);
+  await expect(player(page).locator(".smart-live-stage")).toHaveCSS("background-image",/radial-gradient/);
   expect(await page.evaluate(() => window.velyonMpvCalls)).toBe(0);
   await player(page).getByRole("button", { name: "Voltar" }).click();
   await page.getByRole("button", { name: "Dublados PT-BR" }).click();
