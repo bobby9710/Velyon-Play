@@ -34,7 +34,7 @@ public class VelyonPlayerActivity extends Activity {
  private boolean tv(){return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)==Configuration.UI_MODE_TYPE_TELEVISION;}
  private void rotateScreen(){boolean landscape=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;setRequestedOrientation(landscape?ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);}
  private void tracks(int type){if(player==null)return;ArrayList<String> labels=new ArrayList<>();ArrayList<TrackSelectionOverride> overrides=new ArrayList<>();labels.add(type==C.TRACK_TYPE_TEXT?"Desativar legendas":"Automático");overrides.add(null);for(Tracks.Group g:player.getCurrentTracks().getGroups()){if(g.getType()!=type)continue;for(int i=0;i<g.length;i++){if(!g.isTrackSupported(i))continue;Format f=g.getTrackFormat(i);String lang=f.language==null?"Idioma não informado":new java.util.Locale(f.language).getDisplayLanguage(new java.util.Locale("pt","BR"));labels.add((g.isTrackSelected(i)?"✓ ":"")+(type==C.TRACK_TYPE_VIDEO?(f.height>0?f.height+"p":"Qualidade "+(i+1)):(f.label==null?lang:f.label)));overrides.add(new TrackSelectionOverride(g.getMediaTrackGroup(),i));}}if(labels.size()==1){Toast.makeText(this,"Nenhuma faixa alternativa disponível",Toast.LENGTH_SHORT).show();return;}new AlertDialog.Builder(this).setTitle(type==C.TRACK_TYPE_VIDEO?"Qualidade do vídeo":type==C.TRACK_TYPE_TEXT?"Legendas":"Áudio").setItems(labels.toArray(new String[0]),(d,i)->{if(player==null)return;TrackSelectionParameters.Builder b=player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type,i==0&&type==C.TRACK_TYPE_TEXT);if(i>0)b.addOverride(overrides.get(i));player.setTrackSelectionParameters(b.build());}).setNegativeButton("Cancelar",null).show();}
- @Override public void onCreate(Bundle state){super.onCreate(state);live=getIntent().getBooleanExtra("live",false);canPrevious=getIntent().getBooleanExtra("canPrevious",false);canNext=getIntent().getBooleanExtra("canNext",false);sources=getIntent().getStringArrayListExtra("urls");sourceIndex=state==null?0:state.getInt("sourceIndex");getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);setRequestedOrientation(live&&!tv()?ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);applyImmersiveMode();position=state==null?getIntent().getLongExtra("position",0):state.getLong("position");FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);view=new PlayerView(this);view.setUseController(false);if(live)view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);root.addView(view,new FrameLayout.LayoutParams(-1,-1));overlay=new FrameLayout(this);root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));overlay.setOnClickListener(v->{overlay.setVisibility(View.GONE);handler.removeCallbacks(hide);});view.setOnClickListener(v->showControls());
+ @Override public void onCreate(Bundle state){super.onCreate(state);live=getIntent().getBooleanExtra("live",false);canPrevious=getIntent().getBooleanExtra("canPrevious",false);canNext=getIntent().getBooleanExtra("canNext",false);sources=getIntent().getStringArrayListExtra("urls");sourceIndex=state==null?0:state.getInt("sourceIndex");getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);setRequestedOrientation(live&&!tv()?ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR:ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);applyImmersiveMode();position=state==null?getIntent().getLongExtra("position",0):state.getLong("position");FrameLayout root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);view=new PlayerView(this);view.setUseController(false);if(live){view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->updateLiveFit());}root.addView(view,new FrameLayout.LayoutParams(-1,-1));overlay=new FrameLayout(this);root.addView(overlay,new FrameLayout.LayoutParams(-1,-1));overlay.setOnClickListener(v->{overlay.setVisibility(View.GONE);handler.removeCallbacks(hide);});view.setOnClickListener(v->showControls());
  top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(12),dp(live&&!tv()?4:12),dp(12),dp(live&&!tv()?4:12));top.setBackgroundColor(live?0x55000000:0x99000000);Button back=action("←");back.setTextSize(live&&!tv()?20:26);back.setContentDescription("Voltar");top.addView(back,new LinearLayout.LayoutParams(dp(live&&!tv()?40:48),dp(live&&!tv()?40:48)));back.setOnClickListener(v->finish());TextView title=new TextView(this);title.setText(getIntent().getStringExtra("title"));title.setTextColor(Color.WHITE);title.setTextSize(live&&!tv()?14:18);title.setMaxLines(2);title.setPadding(dp(10),0,dp(10),0);top.addView(title,new LinearLayout.LayoutParams(0,-2,1));if(!live&&canPrevious){Button prev=action("← Episódio");prev.setContentDescription("Episódio anterior");top.addView(prev,new LinearLayout.LayoutParams(dp(96),dp(48)));prev.setOnClickListener(v->{episodeDelta=-1;finish();});}if(!live&&canNext){Button next=action("Próximo →");next.setContentDescription("Próximo episódio");top.addView(next,new LinearLayout.LayoutParams(dp(96),dp(48)));next.setOnClickListener(v->{episodeDelta=1;finish();});}overlay.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
  center=new LinearLayout(this);center.setGravity(Gravity.CENTER);Button rewind=action("↶ 10s");center.addView(rewind,new LinearLayout.LayoutParams(dp(64),dp(56)));rewind.setOnClickListener(v->seek(-10000));toggle=action("▶");toggle.setTextSize(28);GradientDrawable purple=new GradientDrawable();purple.setColor(0xff7545ff);purple.setCornerRadius(dp(40));toggle.setBackground(purple);LinearLayout.LayoutParams middle=new LinearLayout.LayoutParams(dp(72),dp(72));middle.setMargins(dp(20),0,dp(20),0);center.addView(toggle,middle);toggle.setOnClickListener(v->{if(player!=null){if(player.isPlaying())player.pause();else player.play();}showControls();});Button forward=action("10s ↷");center.addView(forward,new LinearLayout.LayoutParams(dp(64),dp(56)));forward.setOnClickListener(v->seek(10000));overlay.addView(center,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));if(live)center.setVisibility(View.GONE);
  bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);bottom.setPadding(dp(12),dp(live&&!tv()?3:8),dp(12),dp(live&&!tv()?6:16));bottom.setBackgroundColor(live?0x55000000:0xAA000000);progress=new SeekBar(this);progress.setMax(1000);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffa329ff));progress.setThumbTintList(android.content.res.ColorStateList.valueOf(0xffc38aff));bottom.addView(progress,new LinearLayout.LayoutParams(-1,dp(40)));if(live)progress.setVisibility(View.GONE);progress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar b){dragging=true;handler.removeCallbacks(hide);}public void onProgressChanged(SeekBar b,int n,boolean user){}public void onStopTrackingTouch(SeekBar b){if(player!=null&&player.getDuration()>0)player.seekTo(player.getDuration()*b.getProgress()/1000);dragging=false;showControls();}});time=new TextView(this);time.setTextColor(Color.WHITE);if(live&&!tv())time.setTextSize(11);bottom.addView(time);LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER);addAction(tools,"Áudio",()->tracks(C.TRACK_TYPE_AUDIO));addAction(tools,"Legendas",()->tracks(C.TRACK_TYPE_TEXT));if(!live)addAction(tools,"1×",()->{if(player!=null)new AlertDialog.Builder(this).setTitle("Velocidade").setItems(new String[]{"0,75×","1×","1,25×","1,5×","2×"},(d,i)->{if(player!=null)player.setPlaybackSpeed(new float[]{.75f,1f,1.25f,1.5f,2f}[i]);}).show();});addAction(tools,"Auto",()->tracks(C.TRACK_TYPE_VIDEO));quality=(Button)tools.getChildAt(tools.getChildCount()-1);quality.setContentDescription("Qualidade do vídeo");if(!tv()&&!live){addAction(tools,"⛶",()->rotateScreen());((Button)tools.getChildAt(tools.getChildCount()-1)).setTextSize(26);}bottom.addView(tools,new LinearLayout.LayoutParams(-1,-2));overlay.addView(bottom,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));setContentView(root);if(live&&android.os.Build.VERSION.SDK_INT>=28){root.setOnApplyWindowInsetsListener((v,insets)->{DisplayCutout cutout=insets.getDisplayCutout();overlay.setPadding(cutout==null?0:cutout.getSafeInsetLeft(),cutout==null?0:cutout.getSafeInsetTop(),cutout==null?0:cutout.getSafeInsetRight(),cutout==null?0:cutout.getSafeInsetBottom());return insets;});root.requestApplyInsets();}showControls();view.requestFocus();}
@@ -53,12 +53,18 @@ public class VelyonPlayerActivity extends Activity {
   player = new ExoPlayer.Builder(this).build();
   view.setPlayer(player);
   player.addListener(new Player.Listener() {
+   @Override public void onVideoSizeChanged(VideoSize size) {
+    liveVideoSize=size;
+    updateLiveFit();
+   }
    @Override public void onPlaybackStateChanged(int state) {
     if (state == Player.STATE_BUFFERING && player != null && player.getPlayWhenReady()) {
      armSourceTimeout();
     } else if (state == Player.STATE_READY && player != null) {
      handler.removeCallbacks(sourceTimeout);
      workedUrl = sources.get(sourceIndex);
+     liveVideoSize=player.getVideoSize();
+     updateLiveFit();
     } else if (state == Player.STATE_ENDED) {
      completed = true;
      finish();
@@ -75,12 +81,29 @@ public class VelyonPlayerActivity extends Activity {
   openSource();
  }
 
+ // Match the WebView policy: maximum 2% total crop on one dimension.
+ private VideoSize liveVideoSize;
+ private void updateLiveFit() {
+  if (!live || view == null) return;
+  int mode=AspectRatioFrameLayout.RESIZE_MODE_FIT;
+  VideoSize size=liveVideoSize;
+  if (size!=null && size.width>0 && size.height>0 && size.pixelWidthHeightRatio>0
+      && view.getWidth()>0 && view.getHeight()>0) {
+   double videoRatio=(double)size.width*size.pixelWidthHeightRatio/size.height;
+   double screenRatio=(double)view.getWidth()/view.getHeight();
+   double crop=1-Math.min(videoRatio/screenRatio,screenRatio/videoRatio);
+   if(crop<=0.020000001)mode=AspectRatioFrameLayout.RESIZE_MODE_ZOOM;
+  }
+  if(view.getResizeMode()!=mode)view.setResizeMode(mode);
+ }
  private void armSourceTimeout() {
   handler.removeCallbacks(sourceTimeout);
   handler.postDelayed(sourceTimeout, 9000);
  }
 
  private void openSource() {
+  liveVideoSize=null;
+  updateLiveFit();
   Uri uri = Uri.parse(sources.get(sourceIndex));
   MediaItem.Builder item = new MediaItem.Builder().setUri(uri);
   String path = uri.getPath();

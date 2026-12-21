@@ -716,8 +716,7 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
  html:not(.smart-tv) .live-session-shell .lg-playback-status button{font-size:11px;min-height:36px;padding:4px 8px}
 }
 
-/* Live video fills the viewport; only interactive chrome respects cutouts. */
-.live-session-shell .premium-stage video{object-fit:cover}
+/* Live video stage fills the viewport; adaptive fit preserves the image. Only chrome respects cutouts. */
 .live-session-shell .player-overlay>header{
  padding-left:max(8px,env(safe-area-inset-left),var(--velyon-music-cutout-left,0px));
  padding-right:max(8px,env(safe-area-inset-right),var(--velyon-music-cutout-right,0px));

@@ -345,14 +345,30 @@ test("reproduz canais de anime no player interno mesmo com MPV disponível", asy
   await expect(live.getByRole("button", { name: /^One Piece BR/ })).toBeVisible();
   await live.getByRole("button", { name: /^Naruto Brazil/ }).click();
   await expect.poll(() => media(page).evaluate(video => video.currentTime)).toBeGreaterThan(0);
-  await expect(media(page)).toHaveCSS("object-fit", "cover");
   await expect(player(page).getByRole("button", {name:"Proporção da imagem"})).toHaveCount(0);
-  for (const size of [{width:390,height:844},{width:844,height:390}]) {
+  // Simulate both the reported ultra-wide Android screen and an exact 16:9 TV.
+  for (const [size,fit] of [
+    [{width:1280,height:720},"cover"],
+    [{width:390,height:844},"contain"],
+    [{width:1536,height:691},"contain"],
+    [{width:1280,height:724},"cover"],
+    [{width:1280,height:720},"cover"],
+  ]) {
     await page.setViewportSize(size);
     await expect.poll(() => media(page).boundingBox()).toMatchObject({x:0,y:0,...size});
-    await expect(media(page)).toHaveCSS("object-fit","cover");
+    await expect(media(page)).toHaveCSS("object-fit",fit);
   }
-  await page.setViewportSize({width:1280,height:720});
+  // Adaptive quality/source can change the aspect ratio without recreating the video.
+  await media(page).evaluate(v=>{
+    Object.defineProperty(v,"videoWidth",{configurable:true,value:120});
+    v.dispatchEvent(new Event("resize"));
+  });
+  await expect(media(page)).toHaveCSS("object-fit","contain");
+  await media(page).evaluate(v=>{
+    delete v.videoWidth;
+    v.dispatchEvent(new Event("resize"));
+  });
+  await expect(media(page)).toHaveCSS("object-fit","cover");
   expect(await page.evaluate(() => window.velyonMpvCalls)).toBe(0);
   await player(page).getByRole("button", { name: "Voltar" }).click();
   await page.getByRole("button", { name: "Dublados PT-BR" }).click();
