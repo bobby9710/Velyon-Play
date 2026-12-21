@@ -41,3 +41,14 @@ export function selectedLiveItems(kids=false):Item[]{
  return selectedStations.filter(s=>!kids||s.kids).map(s=>({id:"yt-live-"+s.id,selectedLiveId:s.id,title:s.title,kind:"Canal",genre:s.genre,description:"Busca de transmissão pública ativa no YouTube.",image:"",sourcePage:"https://www.youtube.com/"+(s.handle.startsWith("@")?encodeURI(s.handle):"channel/"+s.handle)}));
 }
 export type LiveResult={state:"live"|"offline"|"unavailable"|"limited";title?:string;channelTitle?:string;image?:string;logo?:string;videoId?:string;message?:string};
+
+// Fixed broadcaster-published HLS sources only. Never extract YouTube media URLs.
+const directSelectedSources: Readonly<Record<string,{stream:string;sourcePage:string}>> = {
+ "tv-brasil-int": {stream:"https://tvbrasilinternacional-stream.ebc.com.br/index.m3u8",sourcePage:"https://tvbrasilinternacional.ebc.com.br/"},
+};
+export function directSelectedItem(item:Item,kids=false):Item|undefined {
+ if(kids||item.kind!=="Canal"||!selectedStation(item.selectedLiveId))return undefined;
+ const direct=directSelectedSources[item.selectedLiveId!];
+ if(!direct)return undefined;
+ return {...item,stream:direct.stream,sources:[],sourcePage:direct.sourcePage};
+}

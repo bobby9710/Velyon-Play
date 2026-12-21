@@ -280,3 +280,18 @@ test("Swipe lateral no player YouTube muda exatamente um canal sem fechar a tela
  expect(await page.evaluate(()=>window.fullRequests)).toBe(1);
  await page.close();
 });
+
+test("Smart Live: direct player is preferred, then one fallback to current YouTube live",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Fallback de teste</p>"}));
+ let attempts=0;
+ await page.route("https://tvbrasilinternacional-stream.ebc.com.br/**",r=>{attempts++;return r.fulfill({status:403,headers:{"access-control-allow-origin":"*"}})});
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live atual"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir TV Brasil Internacional",exact:true}).click();
+ await expect.poll(()=>attempts).toBeGreaterThan(0);
+ await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/abcdefghijk/,{timeout:20000});
+ await expect(page.locator(".premium-player video")).toHaveCount(0);
+});
