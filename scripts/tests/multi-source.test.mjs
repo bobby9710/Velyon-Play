@@ -25,3 +25,12 @@ test("source order prefers different hosts, excludes invalid or credential URLs,
  resetLiveSource(i.id);assert.equal(rememberedLiveSource("web:multi",i.sources),undefined);
  delete globalThis.localStorage;
 });
+test("revisiting a live channel deprioritizes recently failed sources, but never discards any",()=>{
+ const item={...card("cooldown","Canal.br","https://a.test/live.m3u8"),sources:["https://b.test/live.m3u8","https://c.test/live.m3u8"]};
+ sourceFailed(item.id,"web",item.stream);
+ assert.deepEqual(sourcesFor(item,"web"),[...item.sources,item.stream]);
+ assert.equal(sourcesFor(item,"android")[0],item.stream);
+ sourceFailed(item.id,"web",item.sources[0]);sourceFailed(item.id,"web",item.sources[1]);
+ assert.deepEqual(new Set(sourcesFor(item,"web")),new Set([item.stream,...item.sources]));
+ resetLiveSource(item.id);assert.equal(sourcesFor(item,"web")[0],item.stream);
+});

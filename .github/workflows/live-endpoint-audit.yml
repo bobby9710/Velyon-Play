@@ -1,0 +1,32 @@
+name: Live endpoint audit
+on:
+  push:
+    branches: [preview/smart-live]
+    paths:
+      - scripts/audit-live-endpoints.py
+      - .github/workflows/live-endpoint-audit.yml
+permissions:
+  contents: read
+concurrency:
+  group: live-endpoint-audit
+  cancel-in-progress: true
+jobs:
+  manifest-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch public playlist inventories
+        run: |
+          curl --fail --silent --show-error --max-time 45 --location https://iptv-org.github.io/iptv/index.m3u -o global.m3u
+          curl --fail --silent --show-error --max-time 45 --location https://iptv-org.github.io/iptv/countries/br.m3u -o br.m3u
+          curl --fail --silent --show-error --max-time 45 --location https://github.com/iptv-com/iptv/raw/refs/heads/main/lists/brazil.m3u -o brazil.m3u
+      - name: Inspect individual HTTPS manifests (no media, credentials or redirects)
+        run: python3 scripts/audit-live-endpoints.py --output channel-audit.json global.m3u br.m3u brazil.m3u
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brazilian-channel-audit
+          path: channel-audit.json
+          retention-days: 7
