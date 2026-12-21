@@ -11,7 +11,7 @@ test("Admin displays every primary tab in responsive rows without horizontal scr
 
   const navigation = page.getByRole("tablist", { name: "Painel", exact: true });
   const tabs = navigation.getByRole("tab");
-  await expect(tabs).toHaveCount(12);
+  await expect(tabs).toHaveCount(13);
   async function layout() {
     return navigation.evaluate(el => {
       const rect = el.getBoundingClientRect();
@@ -24,6 +24,7 @@ test("Admin displays every primary tab in responsive rows without horizontal scr
     });
   }
   await expect.poll(layout).toEqual({ rows: 2, fits: true, noOverflow: true });
+  await expect(navigation.getByRole("tab", { name: "TV ao Vivo", exact: true })).toBeVisible();
   await navigation.getByRole("tab", { name: "Kids", exact: true }).click();
   await expect(page.getByRole("region", { name: "Administração Kids" })).toBeVisible();
   await navigation.getByRole("tab", { name: "Visão geral", exact: true }).click();
