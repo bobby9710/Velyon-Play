@@ -1,3 +1,4 @@
+import {sourcesFor} from "./sources";
 import {ChannelArtwork,logoKey,type ChannelLogos} from "./channelLogos";
 import {useEffect,useRef,useState} from "react";
 import {Volume2,ArrowLeft,ChevronRight,RefreshCw,Tv,X,Maximize} from "lucide-react";
@@ -55,10 +56,10 @@ function HlsPreview({item,onUnavailable}:{item:Item;onUnavailable?:()=>void}){
  useEffect(()=>{
   const node=video.current;if(!node||!item.stream)return;
   let disposed=false,engine:{destroy:()=>void}|undefined;
-  let failed=false;
+  let failed=false;let lastAdvance=performance.now(),lastTime=0;
   const fail=()=>{if(disposed||failed)return;failed=true;clearTimeout(startup);setError(true);onUnavailable?.()};
   const startup=setTimeout(fail,15000);
-  const ready=()=>clearTimeout(startup);node.addEventListener("playing",ready);
+  const ready=()=>{if(node.videoWidth>0&&node.readyState>=2&&node.currentTime>lastTime+0.05){lastAdvance=performance.now();clearTimeout(startup)}lastTime=node.currentTime};node.addEventListener("timeupdate",ready);const watchdog=setInterval(()=>{if(node.paused||document.hidden)lastAdvance=performance.now();else if(performance.now()-lastAdvance>15000)fail()},2000);node.addEventListener("ended",fail);
   const start=()=>{void node.play().catch(err=>{
    if(disposed)return;
    if(err?.name==="NotAllowedError"){
@@ -75,7 +76,7 @@ function HlsPreview({item,onUnavailable}:{item:Item;onUnavailable?:()=>void}){
    h.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)fail()});
    h.loadSource(item.stream!);h.attachMedia(node);h.on(Hls.Events.MANIFEST_PARSED,start);
   }).catch(fail);
-  return()=>{disposed=true;clearTimeout(startup);node.removeEventListener("playing",ready);engine?.destroy();node.removeEventListener("error",fail);node.pause();node.removeAttribute("src");node.load()};
+  return()=>{disposed=true;clearTimeout(startup);clearInterval(watchdog);node.removeEventListener("ended",fail);node.removeEventListener("timeupdate",ready);engine?.destroy();node.removeEventListener("error",fail);node.pause();node.removeAttribute("src");node.load()};
  },[item.id,item.stream]);
  function enableSound(){
   const node=video.current;if(!node)return;
@@ -83,6 +84,15 @@ function HlsPreview({item,onUnavailable}:{item:Item;onUnavailable?:()=>void}){
   void node.play().then(()=>setBlocked(false)).catch(()=>{node.muted=true;setBlocked(true)});
  }
  return <><video ref={video} playsInline aria-label={"Prévia de "+item.title}/>{error?<span className="lg-preview-message">Prévia indisponível</span>:blocked&&<div className="lg-playback-status"><button data-focusable onClick={enableSound}><Volume2 size={16}/> Ativar som da prévia</button></div>}</>;
+}
+// Preview and full player share the same ordered sources, but preview never
+// replaces a saved preferred source and never leaves more than one decoder active.
+function MultiSourcePreview({item,onUnavailable}:{item:Item;onUnavailable?:()=>void}){
+ const [index,setIndex]=useState(0);
+ const urls=useRef(sourcesFor(item,"web"));
+ const stream=urls.current[index];
+ if(!stream)return <span className="lg-preview-message">Prévia indisponível</span>;
+ return <HlsPreview key={stream} item={{...item,stream}} onUnavailable={()=>{if(index+1<urls.current.length)setIndex(i=>i+1);else if(onUnavailable)onUnavailable()}}/>;
 }
 function YoutubeFrame({videoId,muted,onEnd,preview=false}:{videoId:string;muted:boolean;onEnd:()=>void;preview?:boolean}){
  const ref=useRef<HTMLIFrameElement>(null),end=useRef(onEnd);
@@ -177,7 +187,7 @@ export default function LiveGuide({items,guide,now,kids=false,disabled=false,pla
  useEffect(()=>{if(preview&&live)setDetails(old=>({...old,[preview.id]:live}))},[preview?.id,live]);
  return <section className="lg-guide" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))setFocus(undefined)}} ref={section}>
  {preview&&!disabled&&visible&&inView&&preview.id===selected?.id&&<div className="lg-preview lg-mini-preview" role="region" aria-label={"Prévia de "+preview.title}>
-   {direct?<HlsPreview key={direct.id} item={direct} onUnavailable={()=>setFailedDirect(direct.id)}/>:preview.selectedLiveId?(live?.state==="live"&&live.videoId&&!ended?<YoutubeFrame key={live.videoId} videoId={live.videoId} muted={false} preview onEnd={()=>setEnded(true)}/>:<span className="lg-preview-message">{ended?"Prévia encerrada":message(live)}</span>):preview.stream?<HlsPreview key={preview.id} item={preview}/>:<span className="lg-preview-message">Prévia não disponível para esta fonte</span>}
+   {direct?<MultiSourcePreview key={direct.id} item={direct} onUnavailable={()=>setFailedDirect(direct.id)}/>:preview.selectedLiveId?(live?.state==="live"&&live.videoId&&!ended?<YoutubeFrame key={live.videoId} videoId={live.videoId} muted={false} preview onEnd={()=>setEnded(true)}/>:<span className="lg-preview-message">{ended?"Prévia encerrada":message(live)}</span>):preview.stream?<MultiSourcePreview key={preview.id} item={preview}/>:<span className="lg-preview-message">Prévia não disponível para esta fonte</span>}
    <button type="button" className="lg-preview-close" aria-label="Fechar prévia do canal" data-focusable onClick={()=>setFocus(undefined)}><X size={16}/></button>
  </div>}
  <div className={grid?"lg-grid":"lg-rows"}>

@@ -1,11 +1,14 @@
+import {sourceKey} from "./sourcePreference.ts";
 import {useEffect,useSyncExternalStore} from "react";
 export type LiveState="playing"|"failed"|"available"|"offline"|"unknown";
-export type LiveObservation={id:string;title:string;state:LiveState;at:number};
+export type LiveObservation={id:string;title:string;state:LiveState;at:number;source?:string;sourceId?:string};
 const lifetime=30*60000;
 let snapshot:readonly LiveObservation[]=[];
 const listeners=new Set<()=>void>();
-export function observeLive(id:string,title:string,state:LiveState,at=Date.now()){
- snapshot=[{id,title,state,at},...snapshot.filter(v=>v.id!==id)].slice(0,128);
+export function observeLive(id:string,title:string,state:LiveState,at=Date.now(),url?:string){
+ let source:string|undefined;try{if(url)source=new URL(url).hostname}catch{}
+ const sourceId=url?sourceKey(url):undefined;
+ snapshot=[{id,title,state,at,source,sourceId},...snapshot.filter(v=>v.id!==id||v.sourceId!==sourceId)].slice(0,128);
  listeners.forEach(f=>f());
 }
 export const freshLive=(rows:readonly LiveObservation[],time=Date.now())=>rows.filter(row=>time-row.at<=lifetime&&time>=row.at);

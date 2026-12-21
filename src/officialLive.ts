@@ -1,4 +1,5 @@
 import type {Item} from "./catalog.ts";
+import {liveIdentity} from "./liveIdentity.ts";
 
 export type OfficialStation={id:string;title:string;genre:string;categories?:readonly string[];region?:"RS";sourcePage:string;epgId:string;stream:string;logo:string};
 // Only sources published by the broadcaster and observed decoding real video.
@@ -14,11 +15,14 @@ export const officialStations:readonly OfficialStation[]=[
  {"id":"rede-brasil","title":"Rede Brasil","genre":"Variedades","sourcePage":"https://www.redebrasileiradetv.com.br/","epgId":"RedeBrasil.br","stream":"https://redebrasileira.nuvemplay.live/hls/stream.m3u8","logo":"rede-brasil.png","categories":["Filmes","Séries","Desenhos","Notícias"]},
  {"id":"cultura","title":"TV Cultura","genre":"Cultura e educação","sourcePage":"https://tvcultura.com.br/aovivo/","epgId":"TVCultura.br","stream":"https://player-tvcultura.stream.uol.com.br/live/tvcultura.m3u8","logo":"cultura.png","categories":["Desenhos","Notícias"]},
  {"id":"rs-sports","title":"RS Sports","genre":"Esportes","sourcePage":"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news","epgId":"RSSports.br","stream":"https://video07.logicahost.com.br/rssports01/rssports01/playlist.m3u8","logo":"rsnews.png"},
+ {id:"rs-sports-2",title:"RS Sports 2",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports2.br",stream:"https://video07.logicahost.com.br/rssports02/rssports02/playlist.m3u8",logo:"rsnews.png"},
+ {id:"rs-sports-3",title:"RS Sports 3",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports3.br",stream:"https://video07.logicahost.com.br/rssports03/rssports03/playlist.m3u8",logo:"rsnews.png"},
+ {id:"rs-sports-4",title:"RS Sports 4",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports4.br",stream:"https://video07.logicahost.com.br/rssports04/rssports04/playlist.m3u8",logo:"rsnews.png"},
  {"id":"qdm","title":"Rede QDM","genre":"Variedades","sourcePage":"https://redeqdmdetelevisao.com.br/dados-pra-operadora/","epgId":"RedeQDM.br","stream":"https://stmv1.transmissaodigital.com/redeqdm/redeqdm/playlist.m3u8","logo":"qdm.png"},
 ];
 export const officialStation=(id:unknown)=>typeof id==="string"?officialStations.find(s=>s.id===id):undefined;
 const normalized=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-const epgKey=(s?:string)=>s?.toLowerCase().split("@")[0];
+const epgKey=liveIdentity;
 export function withOfficialChannels(items:Item[],assetBase="/"):Item[]{
  const result=[...items];
  for(const s of officialStations){

@@ -49,7 +49,7 @@ export async function nativePlay(id: string, title: string, urls: string[], live
       for (const url of urls) sourceFailed(id, "android", url);
       return "failed";
     }
-    if (result.workedUrl && urls.includes(result.workedUrl)) sourceWorked(id, "android", result.workedUrl);
+    if (result.workedUrl && urls.includes(result.workedUrl)) sourceWorked(id, "android", result.workedUrl,live);
     if (result.channelDelta === 1) return "next";
     if (result.channelDelta === -1) return "previous";
     if (result.episodeDelta === 1) return "next";

@@ -1,3 +1,4 @@
+import {liveIdentity} from "./liveIdentity";
 import {selectedStation} from "./selectedLive";
 import type { Item } from "./catalog";
 import {officialStation} from "./officialLive";
@@ -27,7 +28,7 @@ export function channelInScope(item: Item, scope: ChannelScope, fullIds: Readonl
     case "official": return !!officialStation(item.officialLiveId);
     case "rs": return selectedStation(item.selectedLiveId)?.region==="RS" || officialStation(item.officialLiveId)?.region==="RS" || regionalIds.has(item.id) || !!item.epgId &&
       regionalBroadcastIds.has(item.epgId.toLowerCase().split("@")[0]);
-    case "full": return fullIds.has(item.epgId?.toLowerCase() || item.id);
+    case "full": return fullIds.has(liveIdentity(item.epgId) || item.id);
     case "open": return !!item.epgId && openBroadcastIds.has(item.epgId.toLowerCase());
     case "tested": return testedIds.has(item.id) || !!officialStation(item.officialLiveId);
   }

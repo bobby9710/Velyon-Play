@@ -27,7 +27,7 @@ export function usePlaybackSource(item: Item, engine: "web" | "samsung", refresh
   }
 
   function confirm(url: string) {
-    sourceWorked(item.id, engine, url);
+    sourceWorked(item.id, engine, url,item.kind==="Canal"&&!item.demo);
   }
 
   function retry() {

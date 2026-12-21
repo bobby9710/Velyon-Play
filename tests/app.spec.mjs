@@ -1437,3 +1437,17 @@ test("Experience mantém velocidade escolhida ao reabrir o player", async ({page
   await expect(page.getByLabel("Velocidade")).toHaveValue("1.5");
   await expect(media(page)).toHaveJSProperty("playbackRate",1.5);
 });
+
+test("MultiSource combines variants across playlist boundaries and keeps full player while failing over",async({page})=>{
+ await page.route("https://iptv-org.github.io/iptv/countries/br.m3u",route=>route.fulfill({body:'#EXTM3U\n#EXTINF:-1 tvg-id="CanalTeste.br@HD",Canal de Teste\n'+origin+'/live.m3u8',headers:cors}));
+ await page.route(brasilFull,route=>route.fulfill({body:'#EXTM3U\n#EXTINF:-1 tvg-id="CanalTeste.br@SD",Canal de Teste\n'+origin+'/alternate.m3u8',headers:cors}));
+ await page.goto("/");
+ await tv(page).click();
+ await page.getByLabel("Lista de canais").selectOption("all");
+ await page.getByRole("textbox",{name:"Buscar canal"}).fill(channel);
+ await expect(page.getByRole("button",{name:"Assistir "+channel,exact:true})).toHaveCount(1);
+ await page.getByRole("button",{name:"Assistir "+channel,exact:true}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThan(0);
+ await expect(player(page).locator("header strong")).toHaveText(channel);
+ await expect.poll(()=>page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem("velyon-live-source-preference-v1")||"{}")).length)).toBeGreaterThan(0);
+});
