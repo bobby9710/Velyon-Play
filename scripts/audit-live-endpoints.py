@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded manifest-only audit, no credentials, redirects, media or URL export."""
+"""Bounded manifest-only audit, no credentials, media or URL export; only verified HTTPS redirects."""
 import argparse, concurrent.futures, ipaddress, json, re, socket, ssl, http.client, urllib.parse
 from collections import Counter
 from pathlib import Path
@@ -50,7 +50,7 @@ class PinnedHTTPS(http.client.HTTPSConnection):
             raw.close()
             raise
 
-def probe(url):
+def probe(url, redirects=0):
     target=verified_target(url)
     if not target:
         return 'host_not_verified', False
@@ -62,6 +62,16 @@ def probe(url):
             path+='?'+p.query
         connection.request('GET',path,headers={'Origin':'https://velyon-play.vercel.app','User-Agent':'Velyon-Manifest-Audit/1.0','Accept':'application/vnd.apple.mpegurl, application/x-mpegURL, */*'})
         res=connection.getresponse()
+        if res.status in (301,302,303,307,308):
+            location=res.getheader('Location')
+            if not location or redirects >= 3:
+                return 'redirect_limit_or_missing',False
+            next_url=urllib.parse.urljoin(url,location)
+            if urllib.parse.urlsplit(next_url).scheme != 'https':
+                return 'redirect_insecure',False
+            # Close before following; revalidate/pin every destination and never carry credentials.
+            connection.close()
+            return probe(next_url,redirects+1)
         if res.status != 200:
             return f'http_{res.status}',False
         cors=res.getheader('Access-Control-Allow-Origin') in ('*','https://velyon-play.vercel.app')
