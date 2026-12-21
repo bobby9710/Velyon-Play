@@ -248,7 +248,7 @@ button.adm-stat:hover { border-color: var(--brand); }
   overflow: visible;
 }
 .adm-tabs[aria-label="Painel"] [role="tab"] {
-  flex: 1 1 calc((100% - 20px) / 6);
+  flex: 1 1 calc((100% - 24px) / 7);
   min-width: min(100%, 140px);
   white-space: normal;
   overflow-wrap: anywhere;

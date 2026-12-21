@@ -35,3 +35,24 @@ for(const mode of ["desktop","mobile","tv"]){
   await expect(page.locator(".player-overlay iframe")).toHaveCount(0);
  });
 }
+
+test("TV compact filters and automatic high quality logo safely fall back",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route("https://**",r=>r.abort());
+ await page.route("**/api/music?channelLogos=1&*",r=>r.fulfill({json:{logos:{"tvers.br@sd":["https://logos.test/broken.svg","https://logos.test/tve-hd.svg"], "tvers.br":["https://logos.test/broken.svg","https://logos.test/tve-hd.svg"]}}}));
+ await page.route("https://logos.test/broken.svg",r=>r.fulfill({status:404}));
+ await page.route("https://logos.test/tve-hd.svg",r=>r.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256"><rect width="512" height="256" fill="teal"/></svg>'}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"Abrir menu"}).click();
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("official");
+ await expect(page.locator(".live-browser-toolbar")).toBeVisible();
+ const box=await page.locator(".live-browser-toolbar").boundingBox();
+ expect(box.height).toBeLessThanOrEqual(100);
+ await expect(page.getByText("Guia de programação (EPG)",{exact:true})).toHaveCount(0);
+ const tve=page.getByRole("button",{name:"Assistir TVE RS",exact:true});
+ await expect(tve.locator("img")).toHaveAttribute("src","https://logos.test/tve-hd.svg");
+ await expect.poll(()=>tve.locator("img").evaluate(img=>img.naturalWidth)).toBe(512);
+ await page.getByRole("button",{name:"Canais",exact:true}).click();
+ await expect(page.locator(".official-channel-card").filter({hasText:"TVE RS"}).locator("img")).toHaveAttribute("src","https://logos.test/tve-hd.svg");
+});
