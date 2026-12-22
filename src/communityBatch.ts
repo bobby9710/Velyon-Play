@@ -1,7 +1,10 @@
 import type {ImportDraft} from "./catalogImport";
-export const batchLimit=20;
+export const batchLimit=50;
+export const dailyUploadFiles=200;
 export const maxUploadBytes=5*1024**3;
-export const dailyUploadBytes=20*1024**3;
+export const dailyUploadBytes=100*1024**3;
+export function exceedsDailyUploadLimit(count:number,bytes:number){return count>dailyUploadFiles||bytes>dailyUploadBytes}
+export function exceedsBatchUploadLimit(count:number,bytes:number){return count>batchLimit||bytes>dailyUploadBytes}
 export function uploadCandidates(files:Iterable<File>){
   const accepted:File[]=[],seen=new Set<string>();let ignored=0;
   for(const f of files){

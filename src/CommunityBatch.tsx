@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {FolderOpen,Upload,Trash2} from "lucide-react";
 import {transferFile,type Transfer} from "./storageUpload";
-import {batchLimit,dailyUploadBytes,uploadCandidates,episodeCoordinates,episodeKey,normalizedTitle} from "./communityBatch";
+import {batchLimit,dailyUploadFiles,dailyUploadBytes,exceedsBatchUploadLimit,uploadCandidates,episodeCoordinates,episodeKey,normalizedTitle} from "./communityBatch";
 import type {ImportDraft} from "./catalogImport";
 type Row={id:number;file:File;draft?:ImportDraft;ref:{current?:Transfer};sent:number;status:"queued"|"uploading"|"done"|"error";error?:string};
 type Props={identify:(name:string)=>Promise<ImportDraft>;onComplete:()=>Promise<void>;onBusy:(value:boolean)=>void};
@@ -11,8 +11,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   const [allowed,setAllowed]=useState(false);
   const [notice,setNotice]=useState("");
   const lock=useRef(false);
-  const folder=useRef<HTMLInputElement>(null);
-  useEffect(()=>{folder.current?.setAttribute("webkitdirectory","")},[]);
+  
   useEffect(()=>{
     if(!busy)return;
     const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};
@@ -22,7 +21,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
     if(!files||lock.current)return;
     const result=uploadCandidates(Array.from(files));
     const bytes=result.files.reduce((n,f)=>n+f.size,0);
-    if(result.files.length>batchLimit||bytes>dailyUploadBytes){setNotice("Selecione até 20 vídeos e 20 GiB por lote.");return}
+    if(exceedsBatchUploadLimit(result.files.length,bytes)){setNotice("Selecione até "+batchLimit+" vídeos e "+dailyUploadBytes/1024**3+" GiB por lote.");return}
     setRows(result.files.map((file,id)=>({id,file,ref:{},sent:0,status:"queued"})));
     setAllowed(false);setNotice((result.ignored?result.ignored+" arquivo(s) ignorado(s): formato, duplicidade ou tamanho inválido. ":"")+(!result.files.length?"Nenhum MP4 ou WebM válido.":"Confira os arquivos antes de identificar."));
   }
@@ -70,11 +69,11 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   const total=rows.reduce((n,r)=>n+r.file.size,0),sent=rows.reduce((n,r)=>n+r.sent,0),started=rows.some(r=>r.ref.current||r.status==="done");
   function edit(row:Row,change:Partial<ImportDraft>){if(row.draft&&!row.ref.current&&row.status!=="done")patch(row.id,{draft:{...row.draft,...change}})}
   return <div className="vc-batch">
-    <p>Até 20 arquivos MP4 ou WebM por lote, 5 GiB por arquivo e 20 GiB por dia. MKV ainda não é aceito: a reprodução depende dos codecs e do dispositivo.</p>
+    <p>Até {batchLimit} arquivos MP4 ou WebM por lote, 5 GiB por arquivo e {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia, conforme o espaço disponível. MKV ainda não é aceito: a reprodução depende dos codecs e do dispositivo.</p>
     <fieldset disabled={busy}>
       {!started&&<div className="vc-batch-pickers">
         <label><Upload size={18}/> Selecionar vídeos<input type="file" multiple accept=".mp4,.webm" data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>
-        <label><FolderOpen size={18}/> Selecionar pasta<input ref={folder} type="file" multiple data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>
+        <label><FolderOpen size={18}/> Selecionar pasta<input ref={el=>{el?.setAttribute("webkitdirectory","")}} type="file" multiple data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>
       </div>}
       {!!rows.length&&<>
         <div className="vc-line"><strong>{rows.length} vídeos · {(total/1024**3).toFixed(2)} GiB</strong><button type="button" className="secondary" disabled={started&&rows.some(r=>r.status!=="done")} onClick={()=>{setRows([]);setAllowed(false)}}>Limpar lote</button></div>

@@ -6,14 +6,13 @@ import {accounts,access,about,drive,eligible,orderAccounts,validateAccountOrder,
 import {coverId,coverUrl,frameData} from "../scripts/community-artwork.ts";
 import {validateDraft} from "./community.ts";
 import {uploadFolders,uploadName} from "../src/communityCategory.ts";
+import {dailyUploadFiles,dailyUploadBytes,maxUploadBytes,exceedsDailyUploadLimit} from "../src/communityBatch.ts";
 import type {ImportDraft} from "../src/catalogImport.ts";
 
 let client:MongoClient|undefined;
 const cookie="__Host-velyon-storage";
-const max=5*1024**3;
+const max=maxUploadBytes;
 const day=86400000;
-const dailyBytes=20*1024**3;
-const dailyFiles=20;
 type Ticket={_id:string;owner:string;env:string;account:string;file:string;bytes:number;mime:string;created:number;expires:Date;draft:ImportDraft;sessionUrl?:string;folders?:string[];done?:boolean;coverFrame?:string};
 const tickets=(db:Db)=>db.collection<Ticket>("storage_transfers");
 const states=(db:Db)=>db.collection<{_id:string;expires:Date;binding:string}>("storage_oauth");
@@ -80,7 +79,7 @@ async function allocate(db:Db,owner:string,size:number){
     const usage=db.collection<{_id:string;count:number;bytes?:number;expires:Date}>("storage_limits");
     const daily=await usage.findOneAndUpdate({_id:env+":"+owner+":"+Math.floor(now/day)},
       {$inc:{count:1,bytes:size},$setOnInsert:{expires:new Date(now+2*day)}},{session,upsert:true,returnDocument:"after"});
-    if((daily?.count||0)>dailyFiles||(daily?.bytes||0)>dailyBytes)throw new DriveError("Limite diário de 20 vídeos ou 20 GiB atingido.");
+    if(exceedsDailyUploadLimit(daily?.count||0,daily?.bytes||0))throw new DriveError("Limite diário de "+dailyUploadFiles+" vídeos ou "+dailyUploadBytes/1024**3+" GiB atingido.");
     const active=await tickets(db).find({env,done:{$ne:true},expires:{$gt:new Date()}},{session}).toArray();
     if(active.filter(t=>t.owner===owner).length>=3)throw new DriveError("Há três transferências pendentes. Retome ou aguarde a expiração.");
     const current=await accounts(db).find({environment:env,active:true,_id:{$in:candidates.map(c=>c._id)}},{session}).toArray();
