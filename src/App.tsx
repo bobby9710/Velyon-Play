@@ -38,7 +38,7 @@ import { readRevisions, saveRevisions } from "./catalogRevisions";
 import { useSharedCatalog } from "./useSharedCatalog";
 import NextEpisodePrompt from "./NextEpisodePrompt";
 import{Gamepad2,Scissors,Globe,SlidersHorizontal,Home,Tv,Radio,Music,Clapperboard,Layers,Search,Heart,History,Settings,Play,Shuffle,Info,ChevronRight,X,Menu,ArrowLeft,Sparkles}from"lucide-react";
-import type Hls from"hls.js";import {sourcesFor,episodesFor,sourceWorked,sourceFailed} from "./sources";import {mergeCatalogs} from "./mergeCatalogs";import {usePlaybackSource} from "./usePlaybackSource";import SamsungPlayer,{samsungAvailable} from "./SamsungPlayer";import {initTV,remoteKey,tvPlatform} from "./tvPlatform";import {Pause,RotateCcw,RotateCw,Maximize,Volume2,VolumeX} from "lucide-react";import {nativePlay,setLiveRemoteMode,setLiveDisplayMode} from "./nativePlayer";import { useTouchSwipe } from "./useTouchSwipe";import {App as NativeApp} from "@capacitor/app";import {Capacitor} from "@capacitor/core";import{type Item}from"./catalog";import {useCatalog} from "./remoteCatalog";import {useLivePlaylists} from "./useLivePlaylists";import {useGuide,GuideSettings,programmesFor} from "./epg";
+import type Hls from"hls.js";import {sourcesFor,episodesFor,sourceWorked,sourceFailed} from "./sources";import {mergeCatalogs} from "./mergeCatalogs";import {usePlaybackSource} from "./usePlaybackSource";import SamsungPlayer,{samsungAvailable} from "./SamsungPlayer";import {initTV,remoteKey,tvPlatform} from "./tvPlatform";import {Pause,RotateCcw,RotateCw,Maximize,Volume2,VolumeX} from "lucide-react";import {nativePlay,setLiveRemoteMode,setLiveDisplayMode} from "./nativePlayer";import {usePlaybackDisplay} from "./usePlaybackDisplay";import { useTouchSwipe } from "./useTouchSwipe";import {App as NativeApp} from "@capacitor/app";import {Capacitor} from "@capacitor/core";import{type Item}from"./catalog";import {useCatalog} from "./remoteCatalog";import {useLivePlaylists} from "./useLivePlaylists";import {useGuide,GuideSettings,programmesFor} from "./epg";
 import {channelInScope,liveCatalog,type ChannelScope} from "./liveCatalog";
 import {isAnimeBroadcast} from "./iptv";
 import {catalogTitle, isCompleteTitle} from "./vodCatalog";
@@ -187,12 +187,6 @@ function SmartSelectedPlayback(props:PlaybackProps) {
   return samsungAvailable()?<SamsungPlayer {...directProps}/>:<Player {...directProps}/>;
 }
 function Playback(props: PlaybackProps) {
-  const immersiveVod=!props.preloadOnly&&props.item.kind!=="Canal"&&!isMusic(props.item);
-  useEffect(()=>{
-    if(!immersiveVod)return;
-    void setLiveDisplayMode(true);
-    return ()=>{void setLiveDisplayMode(false)};
-  },[immersiveVod]);
   if(props.item.selectedLiveId)return <SmartSelectedPlayback key={props.item.id} {...props}/>;
   const preview=drivePreview(props.item.stream);
   if (props.item.driveId) return <Player {...props}/>;
@@ -248,16 +242,17 @@ const {items:catalogItems,loading:loadingCatalog,status:catalogStatus,refresh:re
 const drive = useDriveCatalog();
 const [playing,setPlaying]=useState<Item|null>(null);
 const livePlaying=playing?.kind==="Canal";
+// The session, not the keyed player, owns display mode across episode/source changes.
+usePlaybackDisplay(!!playing && (livePlaying || (!isMusic(playing) && !(kids && kidsCategoryOf(playing)==="music"))));
 const mobileAndroid=Capacitor.getPlatform()==="android"&&!tvPlatform();
 const lastChannelSwitch=useRef(0);
 useEffect(()=>{
   if(!livePlaying)return;
   void setLiveRemoteMode(true);
-  void setLiveDisplayMode(true);
   const desktop=(window as Window & {__TAURI__?:{core:{invoke:<T>(cmd:string,args:Record<string,boolean>)=>Promise<T>}}}).__TAURI__;
   const entered=desktop?.core.invoke<boolean>("channel_fullscreen",{enabled:true}).catch(()=>true);
   return()=>{
-    void setLiveRemoteMode(false);void setLiveDisplayMode(false);
+    void setLiveRemoteMode(false);
     void entered?.then(previous=>{if(!previous)void desktop?.core.invoke("channel_fullscreen",{enabled:false}).catch(()=>{})});
   };
 },[livePlaying]);
