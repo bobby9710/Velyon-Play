@@ -1,12 +1,10 @@
 import {FFmpeg,FFFSType} from "@ffmpeg/ffmpeg";
 import coreURL from "@ffmpeg/core?url";
 import wasmURL from "@ffmpeg/core/wasm?url";
-import {mkvDeviceLimit} from "./mkvPlan";
+import {browserMkvLimit} from "./mkvPlan";
 import {convertMounted} from "./mkvEngine";
 export async function convertMkv(file:File,progress:(n:number)=>void):Promise<File>{
-  const memory=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
-  const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  const limit=mkvDeviceLimit(memory,mobile);
+  const limit=browserMkvLimit();
   if(file.size>limit)throw Error("MKV acima do limite de conversão deste dispositivo ("+Math.round(limit/1024**2)+" MiB). Converta para MP4 em um computador.");
   const magic=new Uint8Array(await file.slice(0,4).arrayBuffer());
   if(magic.join(",")!=="26,69,223,163")throw Error("Arquivo MKV inválido.");

@@ -3,6 +3,9 @@ export const maxMkvBytes=1280*1024**2;
 export function mkvDeviceLimit(memory?:number,mobile=false){
   return mobile?256*1024**2:memory!==undefined&&memory>=8?maxMkvBytes:512*1024**2;
 }
+export function browserMkvLimit(){
+  return mkvDeviceLimit((navigator as Navigator&{deviceMemory?:number}).deviceMemory,/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
+}
 type Stream={index:number;codec_type:string;codec_name:string;pix_fmt?:string;width?:number;height?:number;level?:number;channels?:number;profile?:string;tags?:{language?:string};disposition?:{attached_pic?:number}};
 export type Probe={streams:Stream[];format:{duration:string;format_name:string}};
 const video=(p:Probe)=>p.streams.filter(s=>s.codec_type==="video"&&!s.disposition?.attached_pic);
@@ -10,16 +13,17 @@ const audio=(p:Probe)=>p.streams.filter(s=>s.codec_type==="audio");
 const subtitles=(p:Probe)=>p.streams.filter(s=>s.codec_type==="subtitle");
 const duration=(p:Probe)=>Number(p.format.duration);
 const compatible=(s:Stream)=>s.codec_name==="h264"&&s.pix_fmt==="yuv420p"&&!!s.width&&!!s.height&&Math.max(s.width,s.height)<=1920&&Math.min(s.width,s.height)<=1080&&!!s.level&&s.level<=42;
-const aac=(s:Stream)=>s.codec_name==="aac"&&s.profile==="LC"&&!!s.channels&&s.channels<=2;
+const aac=(s:Stream)=>s.codec_name==="aac"&&s.profile==="LC"&&!!s.channels&&s.channels<=6;
 export function conversionArgs(p:Probe,input:string,output:string,limit:number){
   if(!p.format.format_name.split(",").includes("matroska")||!Number.isFinite(duration(p))||duration(p)<=0||video(p).length!==1)throw Error("MKV inválido ou com múltiplas faixas de vídeo.");
   const subs=subtitles(p);
   if(subs.some(s=>!["subrip","ass","ssa","webvtt","mov_text","text"].includes(s.codec_name)))throw Error("O MKV contém legendas gráficas ou incompatíveis. Converta-as para texto antes do envio.");
   const v=video(p)[0],a=audio(p);
+  if(a.some(s=>!s.channels||s.channels>6))throw Error("Áudio com mais de seis canais ou canais desconhecidos: use uma edição compatível.");
   const args=["-xerror","-i",input,...[v,...a,...subs].flatMap(s=>["-map","0:"+s.index]),"-map_metadata","0"];
   if(compatible(v))args.push("-c:v","copy");
   else args.push("-c:v","libx264","-preset","veryfast","-crf","22","-pix_fmt","yuv420p","-vf","scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2");
-  a.forEach((s,i)=>args.push("-c:a:"+i,aac(s)?"copy":"aac",...(!aac(s)?["-profile:a:"+i,"aac_low","-ac:a:"+i,"2","-b:a:"+i,"160k"]:[])));
+  a.forEach((s,i)=>args.push("-c:a:"+i,aac(s)?"copy":"aac",...(!aac(s)?["-profile:a:"+i,"aac_low","-ac:a:"+i,String(s.channels),"-b:a:"+i,s.channels!>2?"384k":"160k"]:[])));
   if(subs.length)args.push("-c:s","mov_text");
   return [...args,"-movflags","+faststart","-fs",String(limit),output];
 }
@@ -27,6 +31,6 @@ export function validateConversion(before:Probe,after:Probe){
   const difference=Math.abs(duration(before)-duration(after));
   if(!after.format.format_name.split(",").includes("mp4")||video(after).length!==1||!compatible(video(after)[0])||!Number.isFinite(difference)||difference>Math.min(2,Math.max(.5,duration(before)*.002)))throw Error("A conversão não preservou o vídeo ou sua duração. Nenhum arquivo foi enviado.");
   for(const [old,now,codec] of [[audio(before),audio(after),aac],[subtitles(before),subtitles(after),(s:Stream)=>s.codec_name==="mov_text"]] as const){
-    if(old.length!==now.length||now.some((s,i)=>!codec(s)||(old[i].tags?.language&&old[i].tags?.language!=="und"&&old[i].tags?.language!==s.tags?.language)))throw Error("A conversão não preservou todas as faixas de áudio ou legendas.");
+    if(old.length!==now.length||now.some((s,i)=>!codec(s)||(s.codec_type==="audio"&&s.channels!==old[i].channels)||(old[i].tags?.language&&old[i].tags?.language!=="und"&&old[i].tags?.language!==s.tags?.language)))throw Error("A conversão não preservou todas as faixas de áudio ou legendas.");
   }
 }

@@ -2,7 +2,7 @@ import {metadataLinks} from "./metadataSources";
 import {storageRequest,transferFile,type Transfer} from "./storageUpload";
 import CommunityBatch from "./CommunityBatchPanel";
 import CommunitySources from "./CommunitySources";
-import {isMkv,maxMkvBytes} from "./mkvPlan";
+import {isMkv,browserMkvLimit} from "./mkvPlan";
 import {inspectVideo} from "./communityMedia";
 import {useEffect,useState,useRef} from "react";
 import {createPortal} from "react-dom";
@@ -307,11 +307,13 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
       {!batchMode&&(!uploadMode||available)&&<form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
         <fieldset disabled={busy||(uploadMode&&!available)}>
           {uploadMode?<div>
-            <p>Vídeos MP4 ou WebM de até 5 GiB. {!shortMode&&"MKV é convertido localmente para MP4 (256 MiB–1,25 GiB conforme o dispositivo). Áudio incompatível vira estéreo e legendas de texto podem perder estilos. "}O arquivo só será compartilhado após aprovação.</p>
+            <p>Vídeos MP4 ou WebM de até 5 GiB. {!shortMode&&"MKV é convertido no navegador até "+Math.round(browserMkvLimit()/1024**2)+" MiB. Áudio até 5.1 e legendas textuais compatíveis. "}O arquivo só será compartilhado após aprovação.</p>
+            {!shortMode&&<p><a href="/tools/velyon-smart-converter.py" download>Baixar conversor local para MKV grandes</a> · <a href="/tools/velyon-smart-converter.txt" target="_blank" rel="noreferrer">Como usar</a></p>}
             <label>Escolher vídeo<input data-focusable type="file" accept={shortMode?".mp4,.webm":".mp4,.webm,.mkv"} required disabled={!!transfer.current} onChange={e=>{
               reset();setNotice("");setHint("");
               const chosen=e.target.files?.[0];
-              if(chosen&&(!(shortMode?/\.(mp4|webm)$/i:/\.(mp4|webm|mkv)$/i).test(chosen.name)||chosen.size>(isMkv(chosen.name)?maxMkvBytes:5*1024**3)||!chosen.size||chosen.name.length>234)){
+              if(chosen&&isMkv(chosen.name)&&chosen.size>browserMkvLimit()){e.target.value="";setFile(undefined);setNotice("MKV de "+(chosen.size/1024**3).toFixed(2)+" GiB excede o limite do navegador. Use o conversor local.");return;}
+              if(chosen&&(!(shortMode?/\.(mp4|webm)$/i:/\.(mp4|webm|mkv)$/i).test(chosen.name)||chosen.size>(isMkv(chosen.name)?browserMkvLimit():5*1024**3)||!chosen.size||chosen.name.length>234)){
                 e.target.value="";setFile(undefined);setNotice("Escolha um vídeo válido, com nome de até 234 caracteres e dentro do limite indicado.");return;
               }
               setFile(chosen);
@@ -370,7 +372,8 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
           <div className="vc-line vc-cover-tools">
             <button type="button" data-focusable className="secondary" onClick={()=>void run(()=>recover(row,draft,frame))}><Sparkles size={16}/> Buscar dados e capa</button>
             <label className="vc-file-cover">Extrair capa do arquivo original<input type="file" accept=".mp4,.webm" data-focusable onChange={e=>{
-              const chosen=e.target.files?.[0];e.target.value="";if(!chosen)return;
+              const chosen=e.target.files?.[0];
+              if(chosen&&isMkv(chosen.name)&&chosen.size>browserMkvLimit()){e.target.value="";setFile(undefined);setNotice("MKV de "+(chosen.size/1024**3).toFixed(2)+" GiB excede o limite do navegador. Use o conversor local.");return;}e.target.value="";if(!chosen)return;
               void run(async()=>{const media=await inspectVideo(chosen);if(!media.frame)throw Error("Não foi possível extrair um quadro desse arquivo.");setFrame(media.frame);setDraft({...draft,image:""});setNotice("Quadro extraído. Confira a prévia e aprove.")});
             }}/></label>
           </div>

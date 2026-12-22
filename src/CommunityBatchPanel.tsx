@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {FolderOpen,Upload,Trash2} from "lucide-react";
 import {transferFile,type Transfer} from "./storageUpload";
-import {batchLimit,dailyUploadFiles,dailyUploadBytes,exceedsBatchUploadLimit,uploadCandidates,episodeCoordinates,episodeKey,normalizedTitle} from "./communityBatch";
-import {isMkv} from "./mkvPlan";
+import {batchLimit,dailyUploadFiles,dailyUploadBytes,exceedsBatchUploadLimit,uploadCandidates,episodeCoordinates,episodeKey,normalizedTitle,type RejectedFile} from "./communityBatch";
+import {isMkv,browserMkvLimit} from "./mkvPlan";
 import type {ImportDraft} from "./catalogImport";
 type Row={id:number;file:File;draft?:ImportDraft;ref:{current?:Transfer;prepared?:File};sent:number;conversion?:number;status:"queued"|"converting"|"uploading"|"done"|"error";error?:string};
 type Props={identify:(name:string)=>Promise<ImportDraft>;onComplete:()=>Promise<void>;onBusy:(value:boolean)=>void};
@@ -11,6 +11,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   const [busy,setBusy]=useState(false);
   const [allowed,setAllowed]=useState(false);
   const [notice,setNotice]=useState("");
+  const [rejected,setRejected]=useState<RejectedFile[]>([]);
   const lock=useRef(false);
   
   useEffect(()=>{
@@ -18,13 +19,14 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
     const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};
     window.addEventListener("beforeunload",warn);return ()=>window.removeEventListener("beforeunload",warn);
   },[busy]);
-  function choose(files:FileList|null){
+  function choose(files:FileList|null,folder=false){
     if(!files||lock.current)return;
-    const result=uploadCandidates(Array.from(files));
+    const result=uploadCandidates(Array.from(files),{folder,mkvLimit:browserMkvLimit()});
     const bytes=result.files.reduce((n,f)=>n+f.size,0);
     if(exceedsBatchUploadLimit(result.files.length,bytes)){setNotice("Selecione até "+batchLimit+" vídeos e "+dailyUploadBytes/1024**3+" GiB por lote.");return}
+    setRejected(result.rejected);
     setRows(result.files.map((file,id)=>({id,file,ref:{},sent:0,status:"queued"})));
-    setAllowed(false);setNotice((result.ignored?result.ignored+" arquivo(s) ignorado(s): formato, duplicidade ou tamanho inválido. ":"")+(!result.files.length?"Nenhum MP4, WebM ou MKV válido.":"Confira os arquivos antes de identificar."));
+    setAllowed(false);setNotice((result.ignored?result.ignored+" arquivo(s) ignorado(s). ":"")+(!result.files.length?"Nenhum MP4, WebM ou MKV válido.":"Confira os arquivos antes de identificar."));
   }
   function patch(id:number,value:Partial<Row>){setRows(old=>old.map(r=>r.id===id?{...r,...value}:r))}
   async function run(fn:()=>Promise<void>){
@@ -84,14 +86,16 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   const total=rows.reduce((n,r)=>n+r.file.size,0),sent=rows.reduce((n,r)=>n+r.sent,0),started=rows.some(r=>r.ref.current||r.ref.prepared||r.status==="done");
   function edit(row:Row,change:Partial<ImportDraft>){if(row.draft&&!row.ref.current&&row.status!=="done")patch(row.id,{draft:{...row.draft,...change}})}
   return <div className="vc-batch">
-    <p>Até {batchLimit} vídeos por lote, {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia. MP4/WebM: até 5 GiB. MKV: conversão local para MP4, até 256 MiB–1,25 GiB conforme o dispositivo. Áudio incompatível é convertido para estéreo; legendas de texto podem perder estilos.</p>
+    <p>Até {batchLimit} vídeos por lote, {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia. MP4/WebM: até 5 GiB. MKV no navegador: até {Math.round(browserMkvLimit()/1024**2)} MiB. Áudio até 5.1 e legendas de texto compatíveis.</p>
+    <p><a href="/tools/velyon-smart-converter.py" download>Baixar conversor local para MKV grandes</a> · <a href="/tools/velyon-smart-converter.txt" target="_blank" rel="noreferrer">Como usar</a></p>
     <fieldset disabled={busy}>
       {!started&&<div className="vc-batch-pickers">
         <label><Upload size={18}/> Selecionar vídeos<input type="file" multiple accept=".mp4,.webm,.mkv" data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>
-        <label><FolderOpen size={18}/> Selecionar pasta<input ref={el=>{el?.setAttribute("webkitdirectory","")}} type="file" multiple data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>
+        <label><FolderOpen size={18}/> Selecionar pasta<input ref={el=>{el?.setAttribute("webkitdirectory","")}} type="file" multiple data-focusable onChange={e=>{choose(e.target.files,true);e.target.value=""}}/></label>
       </div>}
+      {!!rejected.length&&<details className="vc-panel" open={!rows.length}><summary>{rejected.length} arquivo(s) ignorado(s) — ver motivos</summary><ul>{rejected.map((f,i)=><li key={i}><strong>{f.name}</strong>: {f.reason}</li>)}</ul></details>}
       {!!rows.length&&<>
-        <div className="vc-line"><strong>{rows.length} vídeos · {(total/1024**3).toFixed(2)} GiB</strong><button type="button" className="secondary" disabled={started&&rows.some(r=>r.status!=="done")} onClick={()=>{setRows([]);setAllowed(false)}}>Limpar lote</button></div>
+        <div className="vc-line"><strong>{rows.length} vídeos · {(total/1024**3).toFixed(2)} GiB</strong><button type="button" className="secondary" disabled={started&&rows.some(r=>r.status!=="done")} onClick={()=>{setRows([]);setRejected([]);setAllowed(false)}}>Limpar lote</button></div>
         {rows.map(row=><article className="vc-batch-row" key={row.id}>
           <div className="vc-line"><strong>{row.file.name}</strong><span>{row.status==="done"?"Enviado":row.status==="converting"?"Convertendo MKV":row.status==="uploading"?"Enviando":row.status==="error"?"Falha":"Na fila"}</span>{(!started||row.status==="error"&&!row.ref.current&&!row.ref.prepared)&&<button type="button" className="secondary" aria-label={"Remover "+row.file.name} onClick={()=>setRows(old=>old.filter(r=>r.id!==row.id))}><Trash2 size={16}/></button>}</div>
           {row.draft&&<fieldset className="vc-batch-fields" disabled={!!row.ref.current||row.status==="done"}>

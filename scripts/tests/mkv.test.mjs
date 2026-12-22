@@ -5,7 +5,7 @@ const v={index:0,codec_type:"video",codec_name:"h264",pix_fmt:"yuv420p",width:12
 const a={index:1,codec_type:"audio",codec_name:"ac3",channels:6,tags:{language:"por"}};
 const s={index:2,codec_type:"subtitle",codec_name:"subrip",tags:{language:"por"}};
 const input={streams:[v,a,s],format:{format_name:"matroska,webm",duration:"60"}};
-const output={streams:[v,{...a,codec_name:"aac",profile:"LC",channels:2},{...s,codec_name:"mov_text"}],format:{format_name:"mov,mp4",duration:"60.1"}};
+const output={streams:[v,{...a,codec_name:"aac",profile:"LC",channels:6},{...s,codec_name:"mov_text"}],format:{format_name:"mov,mp4",duration:"60.1"}};
 test("remux H264, converte áudio incompatível e mantém legendas de texto",()=>{
   const args=conversionArgs(input,"/in","/out",1000);
   assert.equal(args[args.indexOf("-c:v")+1],"copy");
