@@ -2,6 +2,7 @@ import {metadataLinks} from "./metadataSources";
 import {storageRequest,transferFile,type Transfer} from "./storageUpload";
 import CommunityBatch from "./CommunityBatch";
 import CommunitySources from "./CommunitySources";
+import {isMkv,maxMkvBytes} from "./mkvPlan";
 import {inspectVideo} from "./communityMedia";
 import {useEffect,useState,useRef} from "react";
 import {createPortal} from "react-dom";
@@ -160,6 +161,8 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   const [speed,setSpeed]=useState(0);
   const [transferring,setTransferring]=useState(false);
   const transfer=useRef<Transfer|undefined>(undefined);
+  const prepared=useRef<File|undefined>(undefined);
+  const [conversion,setConversion]=useState<number>();
   useEffect(()=>{
     if(!admin&&uploadMode)void checkStorage();
   },[admin,uploadMode]);
@@ -191,7 +194,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   async function load(value:ReviewFilter=filter){setRows((await request(adminKey,undefined,value)).list)}
   useEffect(()=>{void run(()=>load())},[adminKey,filter]);
   function reset(){
-    transfer.current=undefined;setSent(0);setSpeed(0);setDraft(undefined);setFrame(undefined);autoImage.current="";select(undefined);allow(false);setReason("");
+    transfer.current=undefined;prepared.current=undefined;setConversion(undefined);setSent(0);setSpeed(0);setDraft(undefined);setFrame(undefined);autoImage.current="";select(undefined);allow(false);setReason("");
   }
   const pending=useRef<number|undefined>(undefined);
   function identify(){
@@ -200,7 +203,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
       if(uploadMode&&!file)throw Error("Escolha um arquivo de vídeo.");
       const [result,media]=await Promise.all([
         request(undefined,{action:"identify",...(uploadMode?{fileName:file?.name}:{url:normalizeLink(url)}),hint}),
-        uploadMode&&file?inspectVideo(file):!uploadMode&&/\.(mp4|webm)(?:[?#]|$)/i.test(url)?inspectVideo(url):Promise.resolve({} as {duration?:number;frame?:string})
+        uploadMode&&file&&!isMkv(file.name)?inspectVideo(file):!uploadMode&&/\.(mp4|webm)(?:[?#]|$)/i.test(url)?inspectVideo(url):Promise.resolve({} as {duration?:number;frame?:string})
       ]);
       setFrame(media.frame);autoImage.current=result.draft.image||"";
       setDraft({...result.draft,...(shortMode||!uploadMode&&/youtube\.com\/shorts\//i.test(url)?{kind:"Filme",genre:"Shorts"}:{}),durationMinutes:media.duration??result.draft.durationMinutes});
@@ -221,10 +224,20 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
         const started=performance.now();
         setTransferring(true);
         try{
-          await transferFile(file,draft,transfer,n=>{
+          if(isMkv(file.name)&&!prepared.current){
+            setConversion(0);
+            const {convertMkv}=await import("./mkvConvert");
+            prepared.current=await convertMkv(file,setConversion);
+          }
+          setConversion(undefined);
+          const outgoing=prepared.current||file;
+          const convertedMedia=isMkv(file.name)?await inspectVideo(outgoing):undefined;
+          const outgoingDraft={...draft,durationMinutes:convertedMedia?.duration??draft.durationMinutes};
+          if(isMkv(file.name)&&outgoingDraft.genre==="Shorts"&&(!outgoingDraft.durationMinutes||outgoingDraft.durationMinutes>3))throw Error("Shorts devem ter até 3 minutos.");
+          await transferFile(outgoing,outgoingDraft,transfer,n=>{
             setSent(n);setSpeed(n/Math.max(1,(performance.now()-started)/1000));
-          },frame);
-        }finally{setTransferring(false)}
+          },frame||convertedMedia?.frame);
+        }finally{setTransferring(false);setConversion(undefined)}
         setFile(undefined);setUploadMode(false);
       }else await request(undefined,{action:"submit",draft,frame,authorized:allowed});
       reset();setUrl("");setHint("");await load();setNotice("Enviado para análise. Acompanhe em Meus envios.");
@@ -294,12 +307,12 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
       {!batchMode&&(!uploadMode||available)&&<form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
         <fieldset disabled={busy||(uploadMode&&!available)}>
           {uploadMode?<div>
-            <p>Vídeos MP4 ou WebM de até 5 GiB. O arquivo vai para um Drive da comunidade e só será compartilhado após aprovação.</p>
-            <label>Escolher vídeo<input data-focusable type="file" accept=".mp4,.webm" required disabled={!!transfer.current} onChange={e=>{
+            <p>Vídeos MP4 ou WebM de até 5 GiB. {!shortMode&&"MKV é convertido localmente para MP4 (256 MiB–1,25 GiB conforme o dispositivo). Áudio incompatível vira estéreo e legendas de texto podem perder estilos. "}O arquivo só será compartilhado após aprovação.</p>
+            <label>Escolher vídeo<input data-focusable type="file" accept={shortMode?".mp4,.webm":".mp4,.webm,.mkv"} required disabled={!!transfer.current} onChange={e=>{
               reset();setNotice("");setHint("");
               const chosen=e.target.files?.[0];
-              if(chosen&&(!/\.(mp4|webm)$/i.test(chosen.name)||chosen.size>5*1024**3||!chosen.size||chosen.name.length>234)){
-                e.target.value="";setFile(undefined);setNotice("Escolha um MP4 ou WebM válido, com nome de até 234 caracteres e até 5 GiB.");return;
+              if(chosen&&(!(shortMode?/\.(mp4|webm)$/i:/\.(mp4|webm|mkv)$/i).test(chosen.name)||chosen.size>(isMkv(chosen.name)?maxMkvBytes:5*1024**3)||!chosen.size||chosen.name.length>234)){
+                e.target.value="";setFile(undefined);setNotice("Escolha um vídeo válido, com nome de até 234 caracteres e dentro do limite indicado.");return;
               }
               setFile(chosen);
             }}/></label>
@@ -315,9 +328,10 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
             <label className="vc-check"><input data-focusable required type="checkbox" checked={allowed} onChange={e=>allow(e.target.checked)}/>
               Tenho autorização para compartilhar este vídeo e publicar o link no catálogo.</label>
             <button data-focusable className="primary">{transfer.current?"Retomar envio":"Enviar para análise"}</button>
-            {file&&(transferring||transfer.current)&&<div role="status">
-              <progress max={file.size} value={sent} aria-label="Progresso do envio"/>
-              <p>{Math.floor(sent/file.size*100)}% · {(speed/1e6).toFixed(1)} MB/s · {sent===file.size?"Confirmando no Drive…":"Mantenha esta tela aberta."}</p>
+            {conversion!==undefined&&<div role="status"><progress max={100} value={conversion} aria-label="Conversão MKV"/><p>Convertendo MKV para MP4… {conversion}%</p></div>}
+            {file&&conversion===undefined&&(transferring||transfer.current)&&<div role="status">
+              <progress max={prepared.current?.size||file.size} value={sent} aria-label="Progresso do envio"/>
+              <p>{Math.floor(sent/(prepared.current?.size||file.size)*100)}% · {(speed/1e6).toFixed(1)} MB/s · {sent===(prepared.current?.size||file.size)?"Confirmando no Drive…":"Mantenha esta tela aberta."}</p>
             </div>}
           </>}
         </fieldset>

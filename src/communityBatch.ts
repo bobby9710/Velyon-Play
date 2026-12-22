@@ -1,3 +1,4 @@
+import {isMkv,maxMkvBytes} from "./mkvPlan.ts";
 import type {ImportDraft} from "./catalogImport";
 export const batchLimit=50;
 export const dailyUploadFiles=200;
@@ -9,7 +10,7 @@ export function uploadCandidates(files:Iterable<File>){
   const accepted:File[]=[],seen=new Set<string>();let ignored=0;
   for(const f of files){
     const key=(f.webkitRelativePath||f.name).normalize("NFC").toLowerCase()+":"+f.size;
-    if(!/^.{1,230}\.(mp4|webm)$/i.test(f.name)||!f.size||f.size>maxUploadBytes||seen.has(key)){ignored++;continue}
+    if(!/^.{1,230}\.(mp4|webm|mkv)$/i.test(f.name)||!f.size||f.size>(isMkv(f.name)?maxMkvBytes:maxUploadBytes)||seen.has(key)){ignored++;continue}
     seen.add(key);accepted.push(f);
   }
   return {files:accepted.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,"pt-BR",{numeric:true})),ignored};

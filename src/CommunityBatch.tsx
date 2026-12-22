@@ -2,8 +2,9 @@ import {useEffect,useRef,useState} from "react";
 import {FolderOpen,Upload,Trash2} from "lucide-react";
 import {transferFile,type Transfer} from "./storageUpload";
 import {batchLimit,dailyUploadFiles,dailyUploadBytes,exceedsBatchUploadLimit,uploadCandidates,episodeCoordinates,episodeKey,normalizedTitle} from "./communityBatch";
+import {isMkv} from "./mkvPlan";
 import type {ImportDraft} from "./catalogImport";
-type Row={id:number;file:File;draft?:ImportDraft;ref:{current?:Transfer};sent:number;status:"queued"|"uploading"|"done"|"error";error?:string};
+type Row={id:number;file:File;draft?:ImportDraft;ref:{current?:Transfer;prepared?:File};sent:number;conversion?:number;status:"queued"|"converting"|"uploading"|"done"|"error";error?:string};
 type Props={identify:(name:string)=>Promise<ImportDraft>;onComplete:()=>Promise<void>;onBusy:(value:boolean)=>void};
 export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   const [rows,setRows]=useState<Row[]>([]);
@@ -23,7 +24,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
     const bytes=result.files.reduce((n,f)=>n+f.size,0);
     if(exceedsBatchUploadLimit(result.files.length,bytes)){setNotice("Selecione até "+batchLimit+" vídeos e "+dailyUploadBytes/1024**3+" GiB por lote.");return}
     setRows(result.files.map((file,id)=>({id,file,ref:{},sent:0,status:"queued"})));
-    setAllowed(false);setNotice((result.ignored?result.ignored+" arquivo(s) ignorado(s): formato, duplicidade ou tamanho inválido. ":"")+(!result.files.length?"Nenhum MP4 ou WebM válido.":"Confira os arquivos antes de identificar."));
+    setAllowed(false);setNotice((result.ignored?result.ignored+" arquivo(s) ignorado(s): formato, duplicidade ou tamanho inválido. ":"")+(!result.files.length?"Nenhum MP4, WebM ou MKV válido.":"Confira os arquivos antes de identificar."));
   }
   function patch(id:number,value:Partial<Row>){setRows(old=>old.map(r=>r.id===id?{...r,...value}:r))}
   async function run(fn:()=>Promise<void>){
@@ -58,27 +59,41 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
     async function worker(){
       while(index<queue.length){
         const row=queue[index++];patch(row.id,{status:"uploading",error:undefined});
-        try{await transferFile(row.file,row.draft!,row.ref,sent=>patch(row.id,{sent}));patch(row.id,{status:"done",sent:row.file.size})}
-        catch(e){failed++;patch(row.id,{status:"error",error:(e as Error).message})}
+        try{
+          if(isMkv(row.file.name)&&!row.ref.prepared){
+            patch(row.id,{status:"converting",conversion:0});
+            const {convertMkv}=await import("./mkvConvert");
+            row.ref.prepared=await convertMkv(row.file,conversion=>patch(row.id,{conversion}));
+          }
+          const file=row.ref.prepared||row.file;
+          patch(row.id,{status:"uploading"});
+          await transferFile(file,row.draft!,row.ref,sent=>patch(row.id,{sent:Math.min(row.file.size,Math.floor(sent/file.size*row.file.size))}));
+          delete row.ref.prepared;
+          patch(row.id,{status:"done",sent:row.file.size})
+        }catch(e){
+          failed++;patch(row.id,{status:"error",error:(e as Error).message});
+          // Keep only one converted file in memory when a transfer needs retry.
+          if(row.ref.prepared)return;
+        }
       }
     }
-    await Promise.all([worker(),worker()]);
+    if(queue.some(r=>isMkv(r.file.name)))await worker();else await Promise.all([worker(),worker()]);
     await onComplete();
     setNotice(failed?failed+" envio(s) não concluído(s). Tente retomar os restantes nesta tela.":"Todos os arquivos foram enviados para análise.");
   })}
-  const total=rows.reduce((n,r)=>n+r.file.size,0),sent=rows.reduce((n,r)=>n+r.sent,0),started=rows.some(r=>r.ref.current||r.status==="done");
+  const total=rows.reduce((n,r)=>n+r.file.size,0),sent=rows.reduce((n,r)=>n+r.sent,0),started=rows.some(r=>r.ref.current||r.ref.prepared||r.status==="done");
   function edit(row:Row,change:Partial<ImportDraft>){if(row.draft&&!row.ref.current&&row.status!=="done")patch(row.id,{draft:{...row.draft,...change}})}
   return <div className="vc-batch">
-    <p>Até {batchLimit} arquivos MP4 ou WebM por lote, 5 GiB por arquivo e {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia, conforme o espaço disponível. MKV ainda não é aceito: a reprodução depende dos codecs e do dispositivo.</p>
+    <p>Até {batchLimit} vídeos por lote, {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia. MP4/WebM: até 5 GiB. MKV: conversão local para MP4, até 256 MiB–1,25 GiB conforme o dispositivo. Áudio incompatível é convertido para estéreo; legendas de texto podem perder estilos.</p>
     <fieldset disabled={busy}>
       {!started&&<div className="vc-batch-pickers">
-        <label><Upload size={18}/> Selecionar vídeos<input type="file" multiple accept=".mp4,.webm" data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>
+        <label><Upload size={18}/> Selecionar vídeos<input type="file" multiple accept=".mp4,.webm,.mkv" data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>
         <label><FolderOpen size={18}/> Selecionar pasta<input ref={el=>{el?.setAttribute("webkitdirectory","")}} type="file" multiple data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>
       </div>}
       {!!rows.length&&<>
         <div className="vc-line"><strong>{rows.length} vídeos · {(total/1024**3).toFixed(2)} GiB</strong><button type="button" className="secondary" disabled={started&&rows.some(r=>r.status!=="done")} onClick={()=>{setRows([]);setAllowed(false)}}>Limpar lote</button></div>
         {rows.map(row=><article className="vc-batch-row" key={row.id}>
-          <div className="vc-line"><strong>{row.file.name}</strong><span>{row.status==="done"?"Enviado":row.status==="uploading"?"Enviando":row.status==="error"?"Falha":"Na fila"}</span>{!started&&<button type="button" className="secondary" aria-label={"Remover "+row.file.name} onClick={()=>setRows(old=>old.filter(r=>r.id!==row.id))}><Trash2 size={16}/></button>}</div>
+          <div className="vc-line"><strong>{row.file.name}</strong><span>{row.status==="done"?"Enviado":row.status==="converting"?"Convertendo MKV":row.status==="uploading"?"Enviando":row.status==="error"?"Falha":"Na fila"}</span>{!started&&<button type="button" className="secondary" aria-label={"Remover "+row.file.name} onClick={()=>setRows(old=>old.filter(r=>r.id!==row.id))}><Trash2 size={16}/></button>}</div>
           {row.draft&&<fieldset className="vc-batch-fields" disabled={!!row.ref.current||row.status==="done"}>
             <label>Título<input value={row.draft.title} onChange={e=>edit(row,{title:e.target.value})} maxLength={250}/></label>
             <label>Tipo<select value={row.draft.kind} onChange={e=>edit(row,{kind:e.target.value as ImportDraft["kind"]})}><option>Filme</option><option>Série</option><option>Anime</option></select></label>
@@ -86,6 +101,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
           </fieldset>}
           {row.error&&<p role="alert">{row.error}</p>}
           {row.draft&&duplicates.has(episodeKey(row.draft))&&<p role="alert">Episódio duplicado no lote.</p>}
+          {row.status==="converting"&&<progress max={100} value={row.conversion||0} aria-label={"Conversão "+row.file.name}/>}
           {(row.sent>0||row.status==="uploading")&&<progress max={row.file.size} value={row.sent} aria-label={"Progresso "+row.file.name}/>}
         </article>)}
         {!rows.every(r=>r.draft)&&<button type="button" className="primary" onClick={identifyAll}>Identificar lote</button>}
