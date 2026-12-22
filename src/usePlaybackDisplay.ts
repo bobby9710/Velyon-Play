@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { setLiveDisplayMode } from "./nativePlayer";
-import { tvPlatform } from "./tvPlatform";
+import { mobileVideoBrowser } from "./useMobileVideoRotation";
 
 type SensorOrientation = ScreenOrientation & {
   lock?: (orientation: "any") => Promise<void>;
@@ -17,7 +17,7 @@ export function usePlaybackDisplay(active: boolean) {
       void setLiveDisplayMode(true);
       return () => { void setLiveDisplayMode(false); };
     }
-    if (Capacitor.isNativePlatform() || tvPlatform() || !matchMedia("(pointer: coarse)").matches) return;
+    if (!mobileVideoBrowser()) return;
 
     const orientation = screen.orientation as SensorOrientation | undefined;
     if (!orientation) return;
