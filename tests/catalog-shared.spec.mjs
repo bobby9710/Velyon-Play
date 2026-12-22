@@ -38,7 +38,8 @@ test("publishes a short episode and shows it in a separate viewer session", asyn
   try {
     await mockCatalog(viewer);
     await viewer.goto("/");
-    await viewer.getByRole("button", { name: "Séries", exact: true }).first().click();
+    await viewer.getByRole("button", { name: "Catálogo", exact: true }).click();
+    await viewer.getByRole("navigation",{name:"Categorias do catálogo"}).getByRole("button",{name:"Séries",exact:true}).click();
     await expect(viewer.locator(".media-card").filter({ hasText: "Série compartilhada de teste" })).toBeVisible();
   } finally { await viewer.close(); }
 });
@@ -284,7 +285,8 @@ test("edita Solo Leveling do Drive sem duplicar ou trocar a fonte", async ({page
   expect(catalog.driveEdits.filter(e => e.episode).map(e => [e.title,e.season,e.episode]))
     .toEqual([["Solo Leveling",1,1],["Solo Leveling",1,2]]);
   await page.reload();
-  await page.getByRole("button",{name:"Animes",exact:true}).first().click();
+  await page.getByRole("button",{name:"Catálogo",exact:true}).click();
+  await page.getByRole("navigation",{name:"Categorias do catálogo"}).getByRole("button",{name:"Animes",exact:true}).click();
   const anime = page.locator(".media-card").filter({hasText:"Solo Leveling"});
   await expect(anime).toHaveCount(1);
   await expect(anime).toContainText("Dublado PT-BR");
@@ -307,6 +309,8 @@ test("retomada preserva capa e título durante atualização do Drive",async({pa
   await page.goto("/");
   const card=page.locator(".resume-card");
   await expect(card).toContainText("Solo Leveling");
+  // The card must only become observable with its display snapshot persisted.
+  expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem("velyon-resume-edits")||"[]"))).toEqual(catalog.driveEdits);
   let release;
   wait=new Promise(resolve=>release=resolve);
   await page.reload({waitUntil:"domcontentloaded"});

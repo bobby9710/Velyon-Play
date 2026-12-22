@@ -107,7 +107,8 @@ test("atalhos compactos navegam para as categorias e retornam ao início",async(
   const quickbar=page.locator(".home-quickbar");
   expect((await quickbar.boundingBox()).height).toBeLessThanOrEqual(50);
   await shortcuts.getByRole("button",{name:"Abrir categoria Filmes",exact:true}).click();
-  await expect(page.locator("main h1")).toHaveText("Filmes");
+  await expect(page.locator("main h1")).toHaveText("Catálogo");
+  await expect(page.getByRole("navigation",{name:"Categorias do catálogo"}).getByRole("button",{name:"Filmes",exact:true})).toHaveAttribute("aria-pressed","true");
   await page.keyboard.press("Escape");
   await expect(shortcuts).toBeVisible();
   await shortcuts.getByRole("button",{name:"Abrir categoria TV ao Vivo",exact:true}).click();
@@ -138,5 +139,6 @@ test("atalhos TV são focáveis e acionáveis por controle remoto",async({page})
   await page.keyboard.press("ArrowRight");
   await expect(shortcuts.getByRole("button",{name:"Abrir categoria Séries",exact:true})).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.locator("main h1")).toHaveText("Séries");
+  await expect(page.locator("main h1")).toHaveText("Catálogo");
+  await expect(page.getByRole("navigation",{name:"Categorias do catálogo"}).getByRole("button",{name:"Séries",exact:true})).toHaveAttribute("aria-pressed","true");
 });

@@ -1,8 +1,9 @@
 import {useDockDrag} from "./useDockDrag";
-import {GripVertical,Volume2,VolumeX,Maximize2, Pause, PictureInPicture2, Play, SkipBack, SkipForward, X} from "lucide-react";
+import {Heart,GripVertical,Volume2,VolumeX,Maximize2, Pause, PictureInPicture2, Play, SkipBack, SkipForward, X} from "lucide-react";
 import {useEffect,useRef,useState} from "react";
 import {musicPlayerFor} from "../EmbeddedPlayer";
 import type {Item} from "../catalog";
+import {favorites,updateMusic} from "./library";
 
 type Props = {
   position:{current:{x:number;y:number}|null};
@@ -21,6 +22,14 @@ function clock(seconds:number) {
 
 export function MiniPlayer({position,item,media,onClose,onExpand,onFloat,previous,next}:Props) {
   const drag=useDockDrag(position);
+  const [saved,setSaved]=useState(()=>favorites().some(song=>song.id===item.id));
+  useEffect(()=>{
+    const refresh=()=>setSaved(favorites().some(song=>song.id===item.id));
+    refresh();
+    window.addEventListener("music-plays",refresh);
+    return ()=>window.removeEventListener("music-plays",refresh);
+  },[item.id]);
+  const favoriteLabel=saved?"Remover música dos favoritos":"Favoritar música";
   const [showVolume,show]=useState(false);
   const [volume,setVolume]=useState(100);
   const last=useRef(100);
@@ -72,6 +81,10 @@ export function MiniPlayer({position,item,media,onClose,onExpand,onFloat,previou
           <strong title={item.title}>{item.title}</strong>
           <small>{artist}</small>
           </span>
+        </button>
+        <button data-focusable className="vm-mini__favorite" aria-label={favoriteLabel} title={favoriteLabel}
+          aria-pressed={saved} onClick={()=>updateMusic(item,favorites().some(song=>song.id===item.id)?"remove":"save")}>
+          <Heart size={19} fill={saved?"currentColor":"none"}/>
         </button>
         <button data-focusable aria-label="Controle de volume" title="Volume" aria-expanded={showVolume} onClick={()=>show(!showVolume)}>
           {volume?<Volume2 size={19}/>:<VolumeX size={19}/>}

@@ -154,7 +154,7 @@ export class CatalogStore {
       const filter:Filter<Row>={scope:this.scope,group,...(kind&&group==="items"&&{"item.kind":kind==="episodic"?{$in:["Série","Anime"]}:kind})};
       if(cursor?.group===group)filter.position={$gt:cursor.position};
       // Limit both count and bytes; cursor iteration avoids fetching the full catalogue.
-      const query=this.rows.find(filter,{session,projection:{_id:0}}).sort({position:1}).limit(catalogPageSize+1).batchSize(25);
+      const query=this.rows.find(filter,{session,projection:{_id:0}}).sort({position:1}).limit(catalogPageSize+1).batchSize(100);
       try{
         for await(const row of query){
           const entry=group==="items"?row.item!:row.edit!;
