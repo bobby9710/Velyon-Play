@@ -38,7 +38,7 @@ import { readRevisions, saveRevisions } from "./catalogRevisions";
 import { useSharedCatalog } from "./useSharedCatalog";
 import NextEpisodePrompt from "./NextEpisodePrompt";
 import{Gamepad2,Scissors,Globe,SlidersHorizontal,Home,Tv,Radio,Music,Clapperboard,Layers,Search,Heart,History,Settings,Play,Shuffle,Info,ChevronRight,X,Menu,ArrowLeft,Sparkles}from"lucide-react";
-import type Hls from"hls.js";import {sourcesFor,episodesFor,sourceWorked,sourceFailed} from "./sources";import {mergeCatalogs} from "./mergeCatalogs";import {usePlaybackSource} from "./usePlaybackSource";import SamsungPlayer,{samsungAvailable} from "./SamsungPlayer";import {initTV,remoteKey,tvPlatform} from "./tvPlatform";import {Pause,RotateCcw,RotateCw,Maximize,Volume2,VolumeX} from "lucide-react";import {nativePlay,setLiveRemoteMode,setLiveDisplayMode} from "./nativePlayer";import {usePlaybackDisplay} from "./usePlaybackDisplay";import { useTouchSwipe } from "./useTouchSwipe";import {App as NativeApp} from "@capacitor/app";import {Capacitor} from "@capacitor/core";import{type Item}from"./catalog";import {useCatalog} from "./remoteCatalog";import {useLivePlaylists} from "./useLivePlaylists";import {useGuide,GuideSettings,programmesFor} from "./epg";
+import type Hls from"hls.js";import {sourcesFor,episodesFor,sourceWorked,sourceFailed} from "./sources";import {mergeCatalogs} from "./mergeCatalogs";import {usePlaybackSource} from "./usePlaybackSource";import SamsungPlayer,{samsungAvailable} from "./SamsungPlayer";import {initTV,remoteKey,tvPlatform} from "./tvPlatform";import {Pause,RotateCcw,RotateCw,Maximize,Volume2,VolumeX} from "lucide-react";import {nativePlay,setLiveRemoteMode,setLiveDisplayMode} from "./nativePlayer";import {usePlaybackDisplay} from "./usePlaybackDisplay";import {useMobileVideoRotation} from "./useMobileVideoRotation";import { useTouchSwipe } from "./useTouchSwipe";import {App as NativeApp} from "@capacitor/app";import {Capacitor} from "@capacitor/core";import{type Item}from"./catalog";import {useCatalog} from "./remoteCatalog";import {useLivePlaylists} from "./useLivePlaylists";import {useGuide,GuideSettings,programmesFor} from "./epg";
 import {channelInScope,liveCatalog,type ChannelScope} from "./liveCatalog";
 import {isAnimeBroadcast} from "./iptv";
 import {catalogTitle, isCompleteTitle} from "./vodCatalog";
@@ -243,7 +243,9 @@ const drive = useDriveCatalog();
 const [playing,setPlaying]=useState<Item|null>(null);
 const livePlaying=playing?.kind==="Canal";
 // The session, not the keyed player, owns display mode across episode/source changes.
-usePlaybackDisplay(!!playing && (livePlaying || (!isMusic(playing) && !(kids && kidsCategoryOf(playing)==="music"))));
+const vodPlaying=!!playing && !livePlaying && !isMusic(playing) && !(kids && kidsCategoryOf(playing)==="music");
+usePlaybackDisplay(livePlaying || vodPlaying);
+const videoRotation=useMobileVideoRotation(vodPlaying);
 const mobileAndroid=Capacitor.getPlatform()==="android"&&!tvPlatform();
 const lastChannelSwitch=useRef(0);
 useEffect(()=>{
@@ -778,7 +780,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
   {approvalError && <p role="alert">{approvalError}</p>}
 </div>}{detail.seriesId && <EpisodeGuide item={detail} episodes={detailEpisodes} choose={openDetail} progressOf={progressOf}/>}
 {related.length>0 && <RelatedTitles items={related} genre={detail.genre} choose={openDetail}/>}
-</div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} onClickCapture={event=>{if(livePlaying&&performance.now()-lastChannelSwitch.current<300&&event.target instanceof HTMLVideoElement){event.preventDefault();event.stopPropagation()}}} onPlayingCapture={e=>{const el=e.target as HTMLMediaElement;if(musicPlaying && playing && el.dataset.counted!==playing.id){el.dataset.counted=playing.id;updateMusic(playing,"play")}}} className={miniPlayer ? "music-dock" : livePlaying ? "live-session-shell" : undefined}
+</div></div></div>}{displayedPlayback&&canOpen(displayedPlayback)&&<div ref={musicDock} onClickCapture={event=>{if(livePlaying&&performance.now()-lastChannelSwitch.current<300&&event.target instanceof HTMLVideoElement){event.preventDefault();event.stopPropagation()}}} onPlayingCapture={e=>{const el=e.target as HTMLMediaElement;if(musicPlaying && playing && el.dataset.counted!==playing.id){el.dataset.counted=playing.id;updateMusic(playing,"play")}}} data-video-rotation={videoRotation.rotation||undefined} className={miniPlayer ? "music-dock" : livePlaying ? "live-session-shell" : videoRotation.rotation ? "vod-rotated-shell" : undefined}
 >
 {miniPlayer && <aside className="music-dock-toolbar" aria-label="Miniplayer de música">
   <MiniPlayer position={dockPosition} key={playing.id} item={playing} media={()=>musicDock.current?.querySelector<HTMLMediaElement>("audio,video")}
@@ -792,7 +794,7 @@ return <div className={kids ? (page==="Shorts"?"app kids-mode kids-shorts-page":
     next={playbackNext ? () => void play(playbackNext) : undefined}/>
 </aside>}
 <Playback kids={kids} musicMinimized={miniPlayer} musicMode={kids ? !!displayedPlayback&&kidsCategoryOf(displayedPlayback)==="music" : page==="Música"||!!playing&&isMusic(playing)} key={playing && coldVideo === playing.id ? "cold:" + playing.id : displayedPlayback.id} preloadOnly={!playing} onYoutubeReady={setKidsMixReadyId} refresh={displayedPlayback.kind==="Canal"?refreshIPTV:refreshCatalog} item={items.find(item=>item.id===displayedPlayback.id)||displayedPlayback}
-  episodePicker={<>{musicPlaying && !samsungAvailable() && !miniPlayer &&
+  episodePicker={<>{videoRotation.available && <button data-focusable aria-label={videoRotation.manual?"Voltar à rotação automática":"Girar tela"} title={videoRotation.manual?"Voltar à rotação automática":"Girar tela"} aria-pressed={videoRotation.manual} onClick={videoRotation.toggle}><RotateCw size={17}/></button>}{musicPlaying && !samsungAvailable() && !miniPlayer &&
     <button data-focusable aria-label="Minimizar música" title="Minimizar música" onClick={minimizeMusic}><Minimize2/><span className="music-control-text">Minimizar música</span></button>}
   {playing?.seriesId && episodeList.length > 1 ? <span className="music-episode-container"><ListMusic className="music-episode-icon" aria-hidden="true"/><select data-focusable aria-label="Escolher episódio"
     className="player-episode-picker" value={playing.id} onChange={event => {
