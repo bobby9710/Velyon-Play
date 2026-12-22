@@ -1,5 +1,6 @@
 import {metadataLinks} from "./metadataSources";
 import {storageRequest,transferFile,type Transfer} from "./storageUpload";
+import CommunityBatch from "./CommunityBatch";
 import CommunitySources from "./CommunitySources";
 import {inspectVideo} from "./communityMedia";
 import {useEffect,useState,useRef} from "react";
@@ -144,6 +145,7 @@ function CommentReview({adminKey}:{adminKey:string}){
 export default function Community({adminKey,onPublish,shortMode=false}:{shortMode?:boolean;adminKey?:string;onPublish?:(c:SharedCatalog,modern:boolean)=>void}){
   const admin=adminKey!==undefined;
   const [uploadMode,setUploadMode]=useState(shortMode);
+  const [batchMode,setBatchMode]=useState(false);
   const [storage,setStorage]=useState<"loading"|"ready"|"configuration"|"no-account"|"error">("loading");
   const available=storage==="ready";
   async function checkStorage(){
@@ -169,6 +171,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   },[transferring]);
   const [rows,setRows]=useState<Submission[]>([]);
   const [filter,setFilter]=useState<ReviewFilter>("Pendente");
+  const [batchReview,setBatchReview]=useState<string[]>([]);
   const [toast,setToast]=useState<{text:string;kind:"approved"|"rejected"}>();
   useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(undefined),5500);return ()=>clearTimeout(t)}},[toast]);
   const [busy,setBusy]=useState(false);
@@ -205,11 +208,11 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
     });
   }
   useEffect(()=>{
-    if(admin||draft||(uploadMode?!file:!url))return;
+    if(admin||batchMode||draft||(uploadMode?!file:!url))return;
     if(!uploadMode)try{normalizeLink(url)}catch{return}
     const timer=pending.current=window.setTimeout(identify,900);
     return ()=>clearTimeout(timer);
-  },[url,hint,admin,draft,file,uploadMode]);
+  },[url,hint,admin,draft,file,uploadMode,batchMode]);
   function send(){
     void run(async()=>{
       if(draft?.genre==="Shorts"&&(draft.durationMinutes||0)>3)throw Error("Shorts devem ter até 3 minutos.");
@@ -237,6 +240,23 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
     reset();select(row);setDraft(row.draft);setNotice("");
     if(!row.draft.image)void run(()=>recover(row,row.draft));
   }
+  function approveSelected(){
+    const targets=rows.filter(row=>row.status==="Pendente"&&batchReview.includes(row._id));
+    if(!targets.length||!window.confirm("Confirma que verificou os direitos, fonte e metadados de "+targets.length+" contribuições? Elas serão publicadas individualmente."))return;
+    void run(async()=>{
+      const failures:string[]=[];let approved=0;
+      for(const row of targets){
+        try{
+          await request(adminKey,{action:"approve",id:row._id,created:row.created,draft:row.draft});
+          approved++;
+          setBatchReview(old=>old.filter(id=>id!==row._id));
+        }catch(e){failures.push(row.draft.title+": "+(e as Error).message)}
+      }
+      reset();await load();
+      if(approved&&onPublish){const loaded=await loadSharedCatalog({key:adminKey});onPublish(loaded.catalog,loaded.modern)}
+      setNotice(approved+" aprovado(s). "+(failures.length?"Falhas: "+failures.join(" · "):"Todos os selecionados foram publicados."));
+    });
+  }
   function decide(action:"approve"|"reject"){
     if(!selected)return;
     void run(async()=>{
@@ -258,8 +278,9 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
       <h2><CloudUpload/> {shortMode?"Enviar Short":"Enviar conteúdo"}</h2>
       {shortMode&&<p>Escolha um vídeo vertical de até 3 minutos. Ele ficará disponível após aprovação.</p>}
       <div className="vc-line vc-mode">
-        <button type="button" data-focusable disabled={busy} aria-pressed={!uploadMode} onClick={()=>{if(uploadMode){reset();setFile(undefined);setUploadMode(false);setNotice("")}}}><Link2 size={17}/> Compartilhar link</button>
-        <button type="button" data-focusable disabled={busy} aria-pressed={uploadMode} onClick={()=>{if(!uploadMode){reset();setUrl("");setHint("");setUploadMode(true);setNotice("")}}}><CloudUpload size={17}/> Enviar arquivo</button>
+        <button type="button" data-focusable disabled={busy} aria-pressed={!uploadMode} onClick={()=>{if(uploadMode){reset();setFile(undefined);setUploadMode(false);setBatchMode(false);setNotice("")}}}><Link2 size={17}/> Compartilhar link</button>
+        <button type="button" data-focusable disabled={busy} aria-pressed={uploadMode&&!batchMode} onClick={()=>{if(!uploadMode||batchMode){reset();setUrl("");setHint("");setUploadMode(true);setBatchMode(false);setNotice("")}}}><CloudUpload size={17}/> Enviar arquivo</button>
+        {!shortMode&&<button type="button" data-focusable disabled={busy} aria-pressed={batchMode} onClick={()=>{if(!batchMode){reset();setFile(undefined);setUploadMode(true);setBatchMode(true);setNotice("")}}}><CloudUpload size={17}/> Enviar lote ou pasta</button>}
       </div>
       {!uploadMode&&<CommunitySources url={url}/>}
       {uploadMode&&!available&&<div className="vc-storage-status" role="status">
@@ -269,7 +290,8 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
           "Não foi possível consultar o armazenamento. Verifique sua conexão e tente novamente."}</p>
         <button type="button" data-focusable className="secondary" disabled={storage==="loading"} onClick={()=>void checkStorage()}>Verificar armazenamento</button>
       </div>}
-      {(!uploadMode||available)&&<form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
+      {batchMode&&available&&<CommunityBatch identify={async name=>(await request(undefined,{action:"identify",fileName:name})).draft} onBusy={setBusy} onComplete={()=>load()}/>}
+      {!batchMode&&(!uploadMode||available)&&<form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
         <fieldset disabled={busy||(uploadMode&&!available)}>
           {uploadMode?<div>
             <p>Vídeos MP4 ou WebM de até 5 GiB. O arquivo vai para um Drive da comunidade e só será compartilhado após aprovação.</p>
@@ -307,16 +329,23 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
         <button data-focusable className="secondary" disabled={busy} onClick={()=>void run(load)}>Atualizar</button></div>
       {admin&&<div className="vc-review-filters" role="group" aria-label="Filtrar contribuições">
         {(["Pendente","Aprovado","Recusado","Todos"] as const).map(value=><button key={value} type="button" data-focusable disabled={busy} aria-pressed={filter===value}
-          onClick={()=>{reset();setRows([]);setFilter(value)}}>{value==="Todos"?"Todos":statusInfo[value].label}</button>)}
+          onClick={()=>{reset();setRows([]);setBatchReview([]);setFilter(value)}}>{value==="Todos"?"Todos":statusInfo[value].label}</button>)}
       </div>}
       {!busy&&!rows.length&&<p>{admin?(filter==="Pendente"?"Nenhum envio aguardando revisão.":"Nenhum envio nesta situação."):"Seus envios e o resultado da análise aparecerão aqui."}</p>}
+      {admin&&rows.some(r=>r.status==="Pendente")&&<div className="vc-line vc-batch-review">
+        <span>{batchReview.length} selecionado(s) para aprovação</span>
+        <button type="button" className="secondary" disabled={busy||!batchReview.length} onClick={approveSelected}>Aprovar selecionados</button>
+      </div>}
       {rows.map(row=><article key={row._id}>
         <div className="vc-submission">
           <SubmissionCover row={row} adminKey={adminKey}/>
           <div className="vc-submission-info"><strong>{row.draft.seriesTitle?row.draft.seriesTitle+" · ":""}{row.draft.title}</strong>
             <StatusBadge status={row.status}/>
             <p>{new Date(row.created).toLocaleDateString("pt-BR")}{row.draft.genre?" · "+row.draft.genre:""}</p>{row.reason&&<p>Motivo: {row.reason}</p>}</div>
-          {admin&&row.status==="Pendente"&&<button data-focusable disabled={busy} className="secondary" onClick={()=>openReview(row)}>Revisar</button>}
+          {admin&&row.status==="Pendente"&&<>
+            <label className="vc-check"><input type="checkbox" disabled={busy} checked={batchReview.includes(row._id)} onChange={e=>setBatchReview(old=>e.target.checked?[...old,row._id]:old.filter(id=>id!==row._id))}/> Selecionar</label>
+            <button data-focusable disabled={busy} className="secondary" onClick={()=>openReview(row)}>Revisar</button>
+          </>}
         </div>
         {admin&&row._id===selected?._id&&draft&&<fieldset disabled={busy}>
           <a href={draft.url} rel="noopener noreferrer" target="_blank"><Link2 size={16}/> Conferir fonte · {new URL(draft.url).hostname}</a>

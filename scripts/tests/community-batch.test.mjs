@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {uploadCandidates,episodeCoordinates,episodeKey,batchLimit,maxUploadBytes,dailyUploadBytes} from "../../src/communityBatch.ts";
+test("limites e seleção: ignora atalhos, documentos, MKV incompatível e duplicatas",()=>{
+  const f=name=>new File(["fixture"],name);
+  const result=uploadCandidates(["Minha obra S01E10.mp4","Minha obra S01E02.webm","leia-me.txt","atalho.url","filme.mkv","Minha obra S01E02.webm"].map(f));
+  assert.equal(result.ignored,4);
+  assert.deepEqual(result.files.map(f=>f.name),["Minha obra S01E02.webm","Minha obra S01E10.mp4"]);
+  assert.equal(batchLimit,20);assert.equal(maxUploadBytes,5*1024**3);assert.equal(dailyUploadBytes,20*1024**3);
+});
+test("episódios de uma obra ficam agrupados por temporada sem confundir títulos",()=>{
+  assert.deepEqual(episodeCoordinates("Minha.obra.S02E03.webm"),{series:"Minha obra",season:2,episode:3});
+  assert.deepEqual(episodeCoordinates("Minha obra 3x12.mp4"),{series:"Minha obra",season:3,episode:12});
+  assert.equal(episodeCoordinates("Minha obra.mp4"),undefined);
+  assert.equal(episodeCoordinates("Minha obra S00E00.mp4"),undefined);
+  const base={kind:"Série",seriesTitle:"Minha Óbra",season:2,episode:3};
+  assert.equal(episodeKey(base),episodeKey({...base,seriesTitle:"MINHA OBRA"}));
+  assert.notEqual(episodeKey(base),episodeKey({...base,season:3}));
+  assert.equal(episodeKey({...base,kind:"Filme"}),null);
+});
