@@ -5,7 +5,7 @@ test("MKV real converte antes do envio e bloqueia arquivo inválido",async({page
   test.setTimeout(120000);
   const source=info.outputPath("Obra S01E01.mkv"), second=info.outputPath("Obra S01E02.mkv"), sub=info.outputPath("sub.srt"), output=info.outputPath("converted.mp4");
   writeFileSync(sub,"1\n00:00:00,100 --> 00:00:01,800\nLegenda fictícia\n");
-  execFileSync("ffmpeg",["-loglevel","error","-y","-f","lavfi","-i","testsrc2=size=160x90:rate=10","-f","lavfi","-i","sine=frequency=440","-f","lavfi","-i","sine=frequency=550","-i",sub,"-t","2","-map","0:v","-map","1:a","-map","2:a","-map","3:s","-c:v","libx264","-pix_fmt","yuv420p","-c:a","ac3","-metadata:s:a:0","language=por","-metadata:s:a:1","language=eng","-c:s","srt","-metadata:s:s:0","language=por",source]);
+  execFileSync("ffmpeg",["-loglevel","error","-y","-f","lavfi","-i","testsrc2=size=160x90:rate=10","-f","lavfi","-i","anullsrc=r=48000:cl=5.1","-f","lavfi","-i","sine=frequency=550","-i",sub,"-t","2","-map","0:v","-map","1:a","-map","2:a","-map","3:s","-c:v","libx264","-pix_fmt","yuv420p","-c:a","ac3","-metadata:s:a:0","language=por","-metadata:s:a:1","language=eng","-c:s","srt","-metadata:s:s:0","language=por",source]);
   writeFileSync(second,"invalid MKV");
   let starts=0,uploads=0;
   await page.route("**/api/community",r=>r.fulfill({json:r.request().method()==="GET"?{list:[]}:{draft:{title:"Piloto",seriesTitle:"Obra",kind:"Série",season:1,episode:1,genre:"Drama",image:"",description:"",url:""}}}));
@@ -32,6 +32,7 @@ test("MKV real converte antes do envio e bloqueia arquivo inválido",async({page
   const result=JSON.parse(execFileSync("ffprobe",["-v","error","-show_streams","-show_format","-of","json",output]));
   expect(result.streams.map(s=>s.codec_name)).toEqual(["h264","aac","aac","mov_text"]);
   expect(result.streams.slice(1).map(s=>s.tags.language)).toEqual(["por","eng","por"]);
+  expect(result.streams[1].channels).toBe(6);
   expect(Number(result.format.duration)).toBeGreaterThan(1.8);
   execFileSync("ffmpeg",["-v","error","-xerror","-i",output,"-map","0:v","-map","0:a","-f","null","-"]);
 });
@@ -65,4 +66,21 @@ test("MKV VP9/Opus individual é recodificado e mantém a saída em uma nova ten
   const result=JSON.parse(execFileSync("ffprobe",["-v","error","-show_streams","-show_format","-of","json",output]));
   expect(result.streams.map(s=>s.codec_name)).toEqual(["h264","aac"]);
   execFileSync("ffmpeg",["-v","error","-xerror","-i",output,"-f","null","-"]);
+});
+test("seletor de pasta exclui vídeos auxiliares e apresenta motivos",async({page},info)=>{
+  const {mkdirSync}=await import("node:fs");
+  const folder=info.outputPath("Temporada");
+  mkdirSync(folder+"/Extras",{recursive:true});
+  for(const file of ["Obra S01E01.mkv","Tutorial DNS fictício.mkv","Obra sample.mkv","Extras/Bonus.mkv","capa.jpg"])writeFileSync(folder+"/"+file,"fixture");
+  await page.route("**/api/community",r=>r.fulfill({json:{list:[]}}));
+  await page.route("**/api/storage",r=>r.fulfill({json:{enabled:true}}));
+  await page.goto("/");await page.locator("#app-sidebar").getByText("Comunidade",{exact:true}).click();
+  await page.getByRole("button",{name:"Enviar lote ou pasta"}).click();
+  const panel=page.locator(".vc-batch");
+  await panel.getByLabel("Selecionar pasta").setInputFiles(folder);
+  await expect(panel.locator(".vc-batch-row")).toHaveCount(1);
+  await expect(panel.locator(".vc-batch-row")).toContainText("Obra S01E01.mkv");
+  await panel.getByText("4 arquivo(s) ignorado(s) — ver motivos").click();
+  await expect(panel.getByText("Tutorial DNS fictício.mkv",{exact:false})).toBeVisible();
+  await expect(panel.getByText("Vídeo auxiliar (tutorial, amostra, trailer ou extra).",{exact:false})).toHaveCount(3);
 });

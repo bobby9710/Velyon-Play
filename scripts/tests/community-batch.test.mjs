@@ -28,3 +28,18 @@ test("permite temporadas maiores e mantém cotas de segurança no servidor",()=>
   assert.equal(exceedsDailyUploadLimit(1,100*1024**3+1),true);
   assert.equal(uploadCandidates(Array.from({length:50},(_,i)=>new File(["fixture"],"Obra S01E"+(i+1)+".mp4"))).files.length,50);
 });
+test("pasta ignora tutoriais e extras antes de validar tamanho, sem perder os episódios",()=>{
+  const file=(name,size,path)=>({name,size,webkitRelativePath:path??"Temporada/"+name});
+  const result=uploadCandidates([
+    file("Obra S01E01.mkv",1900*1024**2),
+    file("Obra S01E02.mp4",2*1024**3),
+    file("Tutorial DNS fictício.mkv",20*1024**2),
+    file("Obra sample.mkv",12*1024**2),
+    file("Vídeo.mp4",500,"Temporada/Extras/Vídeo.mp4"),
+    file("capa.jpg",40)
+  ],{folder:true,mkvLimit:1280*1024**2});
+  assert.deepEqual(result.files.map(f=>f.name),["Obra S01E02.mp4"]);
+  assert.deepEqual(result.rejected.map(f=>f.code),["size","auxiliary","auxiliary","auxiliary","format"]);
+  assert.match(result.rejected[0].reason,/conversor local/);
+  assert.equal(uploadCandidates([file("Tutorial de arte.mp4",500)],{folder:false}).files.length,1);
+});
