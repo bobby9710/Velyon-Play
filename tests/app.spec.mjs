@@ -1510,11 +1510,26 @@ test("navegador celular mantém rotação livre ao trocar episódios do Drive e 
   await page.route("**/api/drive/video/rotate*",serveMP4);
   await page.setViewportSize({width:390,height:844});
   await page.goto("/");
+  await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
   await nav(page,"Séries").click();
   await card(page,"Série rotação Drive").click();
   await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>window.rotationCalls)).toEqual(["any"]);
   await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThan(0);
+  // Simulate a host that stays portrait even when the physical phone turns.
+  await media(page).evaluate(v=>{v.dataset.rotationIdentity="same-media"});
+  await page.evaluate(()=>window.dispatchEvent(new DeviceOrientationEvent("deviceorientation",{beta:5,gamma:80})));
+  await expect(page.locator(".vod-rotated-shell")).toHaveAttribute("data-video-rotation","-90");
+  await expect.poll(()=>media(page).evaluate(v=>({width:v.clientWidth,height:v.clientHeight}))).toEqual({width:844,height:390});
+  await expect(media(page)).toHaveAttribute("data-rotation-identity","same-media");
+  await page.evaluate(()=>window.dispatchEvent(new DeviceOrientationEvent("deviceorientation",{beta:80,gamma:0})));
+  await expect(page.locator(".vod-rotated-shell")).toHaveCount(0);
+  // No sensor access: a manual rotation still works and is reversible.
+  await page.mouse.move(150,200);
+  await player(page).getByRole("button",{name:"Girar tela",exact:true}).click();
+  await expect(page.locator(".vod-rotated-shell")).toHaveAttribute("data-video-rotation","90");
+  await player(page).getByRole("button",{name:"Voltar à rotação automática",exact:true}).click();
+  await expect(page.locator(".vod-rotated-shell")).toHaveCount(0);
   await page.setViewportSize({width:844,height:390});
   await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:844,height:390});
   await page.mouse.move(350,150);
