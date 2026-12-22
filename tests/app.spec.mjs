@@ -1484,3 +1484,46 @@ test("Drive integrado usa controles Velyon e ajuste automático sem esticar", as
   await expect(player(page).getByRole("slider",{name:"Progresso"})).toBeVisible();
   await expect(player(page).locator("video")).not.toHaveAttribute("controls","");
 });
+
+test("navegador celular mantém rotação livre ao trocar episódios do Drive e libera ao sair", async ({page}) => {
+  await page.addInitScript(() => {
+    const originalMatch = window.matchMedia.bind(window);
+    window.matchMedia = query => query === "(pointer: coarse)" ? {...originalMatch(query),matches:true} : originalMatch(query);
+    let full = null;
+    Object.defineProperty(document,"fullscreenElement",{get:()=>full,configurable:true});
+    Element.prototype.requestFullscreen = async function() {
+      full = this;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    document.exitFullscreen = async () => {
+      full = null;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    window.rotationCalls = [];
+    Object.defineProperty(screen.orientation,"lock",{value:async mode=>window.rotationCalls.push(mode),configurable:true});
+    Object.defineProperty(screen.orientation,"unlock",{value:()=>window.rotationCalls.push("unlock"),configurable:true});
+  });
+  await page.route("**/api/drive/catalog", route=>route.fulfill({json:{items:[1,2].map(n=>({
+    ...directTitle, stream:undefined, id:"drive-rotation-"+n, driveId:"rotate"+n, kind:"Série",
+    title:"Rotação episódio "+n, seriesTitle:"Série rotação Drive", seriesId:"drive-rotation", season:1, episode:n
+  }))}}));
+  await page.route("**/api/drive/video/rotate*",serveMP4);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/");
+  await nav(page,"Séries").click();
+  await card(page,"Série rotação Drive").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.rotationCalls)).toEqual(["any"]);
+  await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThan(0);
+  await page.setViewportSize({width:844,height:390});
+  await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:844,height:390});
+  await page.mouse.move(350,150);
+  await player(page).getByRole("combobox",{name:"Escolher episódio"}).selectOption("drive-rotation-2");
+  await expect(player(page).locator("header strong")).toHaveText("Rotação episódio 2");
+  await expect.poll(()=>page.evaluate(()=>window.rotationCalls)).toEqual(["any"]);
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:390,height:844});
+  await page.keyboard.press("Escape");
+  await expect(player(page)).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>window.rotationCalls.at(-1))).toBe("unlock");
+});
