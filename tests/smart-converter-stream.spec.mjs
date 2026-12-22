@@ -78,3 +78,27 @@ test("legenda interna não é descartada pelo modo incremental",async({page},inf
     expect(result.type).toBe("error");expect(result.message).toContain("legendas internas");
   }finally{rmSync(root,{recursive:true,force:true})}
 });
+test("MKV real de aproximadamente 10 GB respeita o teto de saída sem upload parcial",async({},info)=>{
+  test.skip(process.env.VELYON_TEST_10GB!=="1","fixture de 10 GB opcional devido ao espaço em disco");
+  test.setTimeout(600000);
+  const root=info.outputPath("stream-10gb");mkdirSync(root,{recursive:true});const src=path.join(root,"Filme.mkv");
+  let context;
+  try{
+    execFileSync("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=c=green:s=320x180:r=10","-t","1800","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-b:v","45M","-minrate","45M","-maxrate","45M","-bufsize","45M","-x264-params","nal-hrd=cbr","-level","4.2",src]);
+    expect(statSync(src).size).toBeGreaterThan(10_000_000_000);
+    expect(statSync(src).size).toBeLessThan(10*1024**3);
+    context=await chromium.launchPersistentContext(path.join(root,"profile"),{baseURL:"http://127.0.0.1:4173",executablePath:process.env.VELYON_CHROMIUM_PATH||undefined});
+    const page=context.pages()[0];await fixturePage(page);await page.locator("#fixture-file").setInputFiles(src);
+    const result=await page.evaluate(async converterUrl=>{
+      const {convertMkv}=await import(converterUrl);
+      try{await convertMkv(document.querySelector("#fixture-file").files[0],()=>{});return "Sucesso inesperado"}
+      catch(e){return e.message}
+    },converterUrl);
+    expect(result).toContain("limite atual de envio de 5 GiB");
+    const count=await page.evaluate(async()=>{
+      const folder=await (await navigator.storage.getDirectory()).getDirectoryHandle("velyon-converter-v3");
+      let n=0;for await(const _ of folder.values())n++;return n;
+    });
+    expect(count).toBe(0);console.log("MKV validado no limite:",statSync(src).size,"bytes; bloqueio seguro sem MP4 parcial");
+  }finally{await context?.close();rmSync(root,{recursive:true,force:true})}
+});

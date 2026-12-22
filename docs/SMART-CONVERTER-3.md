@@ -20,3 +20,7 @@ VELYON_LARGE_FIXTURE_SECONDS=900 npx playwright test tests/smart-converter-strea
 ```
 
 The multi-GiB tests use synthetic H264 media, Chromium with a persistent isolated browser profile (OPFS quota), and FFprobe/FFmpeg only for generating and independently decoding the test fixtures. They do not upload to Drive or any network media service.
+
+Optional boundary case: `VELYON_TEST_10GB=1 npx playwright test tests/smart-converter-stream.spec.mjs --grep 'aproximadamente 10 GB'`. This creates a real 10 GB synthetic MKV and verifies that a lossless output exceeding 5 GiB is blocked with no partial temporary output.
+
+Local validation (2026-12-22): 2,024,481,888 → 2,024,463,475 bytes and 5,062,046,615 → 5,062,007,500 bytes converted; duration and sampled decoding at the start/end verified. A 10,124,654,543-byte file was safely rejected by the output cap. Separate dual-audio 5.1 AC3/AAC conversion preserved Portuguese/English and channel count. Web build passed; 187 unit tests passed, 2 environment-dependent tests skipped; 16 Community/storage browser scenarios passed after updating the expected source-format list.
