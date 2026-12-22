@@ -16,6 +16,9 @@ app=root.find("application")
 app.set(a("banner"),"@drawable/tv_banner")
 activity=next(x for x in app.findall("activity") if x.get(a("name"),"").endswith("MainActivity"))
 activity.set(a("screenOrientation"),"unspecified")
+# Keep the Capacitor WebView alive (including playback and session state) on rotation.
+rotation_changes={"orientation","screenSize","screenLayout","smallestScreenSize","keyboard","keyboardHidden"}
+activity.set(a("configChanges"),"|".join(sorted(set(activity.get(a("configChanges"),"").split("|")) - {""} | rotation_changes)))
 if not any(x.get(a("name"))=="android.intent.category.LEANBACK_LAUNCHER" for x in activity.findall("intent-filter/category")):
     intent=ET.SubElement(activity,"intent-filter")
     ET.SubElement(intent,"action",{a("name"):"android.intent.action.MAIN"})
@@ -313,9 +316,9 @@ public class MainActivity extends BridgeActivity {
   if (experienceMode.equals(mode)) return;
   boolean wasActive = !"none".equals(experienceMode);
   if (!wasActive && !"none".equals(mode)) experienceOrientation = getRequestedOrientation();
-  if ("music".equals(experienceMode) && !"music".equals(mode)) setRequestedOrientation(experienceOrientation);
+  if ("music".equals(experienceMode) && !"music".equals(mode) && !videoDisplayMode) setRequestedOrientation(experienceOrientation);
   experienceMode = mode;
-  if ("music".equals(mode) && getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+  if (!videoDisplayMode && "music".equals(mode) && getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
   }
   applyExperienceBars();
@@ -399,11 +402,16 @@ public class MainActivity extends BridgeActivity {
  @Override public void onConfigurationChanged(Configuration configuration) {
   super.onConfigurationChanged(configuration);
   if (!"none".equals(experienceMode)) applyExperienceBars();
-  if (videoDisplayMode) applyVideoBars();
+  if (videoDisplayMode) { applyVideoOrientation(); applyVideoBars(); }
  }
  public void setLiveRemoteMode(boolean enabled) { liveRemoteMode = enabled; if(!enabled){liveGestureTracking=false;liveGestureCaptured=false;} }
  private int videoOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
  private int videoPreviousUiFlags;
+ private boolean videoFollowRotation = false;
+ private void applyVideoOrientation() {
+  int target = videoFollowRotation && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) != Configuration.UI_MODE_TYPE_TELEVISION ? ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+  if (getRequestedOrientation() != target) setRequestedOrientation(target);
+ }
  private boolean videoOwnsEdgeToEdge = false;
  private void applyVideoBars() {
   if (videoOwnsEdgeToEdge) updateExperienceCutoutInsets();
@@ -414,19 +422,21 @@ public class MainActivity extends BridgeActivity {
   } else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
  }
  public void setVideoDisplayMode(boolean enabled, boolean followRotation) {
-  if (enabled && !videoDisplayMode) {videoOrientation = getRequestedOrientation();videoPreviousUiFlags=getWindow().getDecorView().getSystemUiVisibility();}
+  if (!enabled && !videoDisplayMode) return;
+  if (enabled && !videoDisplayMode) {videoOrientation = "music".equals(experienceMode) ? experienceOrientation : getRequestedOrientation();videoPreviousUiFlags=getWindow().getDecorView().getSystemUiVisibility();}
   if (enabled && followRotation && !videoDisplayMode && !experienceEdgeToEdge) {videoOwnsEdgeToEdge=true;setExperienceEdgeToEdge(true);}
   videoDisplayMode = enabled;
+  videoFollowRotation = enabled && followRotation;
   View decor = getWindow().getDecorView();
   if (enabled) {
-   setRequestedOrientation(followRotation && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK) != Configuration.UI_MODE_TYPE_TELEVISION ? ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+   applyVideoOrientation();
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
    applyVideoBars();
   } else {
    if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController()!=null) getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
    decor.setSystemUiVisibility(videoPreviousUiFlags);
    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-   setRequestedOrientation(videoOrientation);
+   setRequestedOrientation("music".equals(experienceMode) ? ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR : videoOrientation);
    if (videoOwnsEdgeToEdge) {videoOwnsEdgeToEdge=false;setExperienceEdgeToEdge(false);}
   }
  }
@@ -434,7 +444,7 @@ public class MainActivity extends BridgeActivity {
   super.onWindowFocusChanged(hasFocus);
   if (hasFocus && !"none".equals(experienceMode)) applyExperienceBars();
   if (hasFocus && shortsFullscreen && !videoDisplayMode) setShortsFullscreen(true, shortsKidsEdgeToEdge);
-  if (hasFocus && videoDisplayMode) applyVideoBars();
+  if (hasFocus && videoDisplayMode) { applyVideoOrientation(); applyVideoBars(); }
  }
  @Override public boolean dispatchKeyEvent(KeyEvent event) {
   if (liveRemoteMode && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
@@ -465,7 +475,7 @@ public class MainActivity extends BridgeActivity {
 }
 """,encoding="utf-8")
 if not any(x.get(a("name"))==".VelyonPlayerActivity" for x in app.findall("activity")):
-    ET.SubElement(app,"activity",{a("name"):".VelyonPlayerActivity",a("exported"):"false",a("theme"):"@android:style/Theme.Material.NoActionBar",a("configChanges"):"orientation|screenSize|keyboardHidden"})
+    ET.SubElement(app,"activity",{a("name"):".VelyonPlayerActivity",a("exported"):"false",a("theme"):"@android:style/Theme.Material.NoActionBar",a("configChanges"):"orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"})
 tree.write(p,encoding="utf-8",xml_declaration=True)
 gradle=Path("android/app/build.gradle")
 g=gradle.read_text()
