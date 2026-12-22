@@ -1437,3 +1437,108 @@ test("Experience mantém velocidade escolhida ao reabrir o player", async ({page
   await expect(page.getByLabel("Velocidade")).toHaveValue("1.5");
   await expect(media(page)).toHaveJSProperty("playbackRate",1.5);
 });
+
+test("MultiSource combines variants across playlist boundaries and keeps full player while failing over",async({page})=>{
+ await page.route("https://iptv-org.github.io/iptv/countries/br.m3u",route=>route.fulfill({body:'#EXTM3U\n#EXTINF:-1 tvg-id="CanalTeste.br@HD",Canal de Teste\n'+origin+'/live.m3u8',headers:cors}));
+ await page.route(brasilFull,route=>route.fulfill({body:'#EXTM3U\n#EXTINF:-1 tvg-id="CanalTeste.br@SD",Canal de Teste\n'+origin+'/alternate.m3u8',headers:cors}));
+ await page.goto("/");
+ await tv(page).click();
+ await page.getByLabel("Lista de canais").selectOption("all");
+ await page.getByRole("textbox",{name:"Buscar canal"}).fill(channel);
+ await expect(page.getByRole("button",{name:"Assistir "+channel,exact:true})).toHaveCount(1);
+ await page.getByRole("button",{name:"Assistir "+channel,exact:true}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThan(0);
+ await expect(player(page).locator("header strong")).toHaveText(channel);
+ await expect.poll(()=>page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem("velyon-live-source-preference-v1")||"{}")).length)).toBeGreaterThan(0);
+});
+
+test("Drive integrado usa controles Velyon e ajuste automático sem esticar", async ({page}) => {
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; });
+  await page.route("**/api/drive/catalog", route => route.fulfill({json:{items:[
+    {...directTitle, stream:undefined, title:"Acervo ajuste", id:"drive-fit", driveId:"fit", kind:"Filme"}
+  ]}}));
+  await page.route("**/api/drive/video/fit", serveMP4);
+  await page.setViewportSize({width:844,height:390});
+  await page.goto("/");
+  await openFilmCatalog(page);
+  await card(page,"Acervo ajuste").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  const video=media(page);
+  await expect.poll(()=>video.evaluate(v=>v.currentTime)).toBeGreaterThan(0);
+  await expect(video).toHaveCSS("object-fit","contain");
+  await expect.poll(()=>video.evaluate(v=>new DOMMatrix(getComputedStyle(v).transform).a)).toBeGreaterThan(1);
+  await expect.poll(()=>video.evaluate(v=>new DOMMatrix(getComputedStyle(v).transform).a)).toBeLessThanOrEqual(1/0.92+0.001);
+  await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:844,height:390});
+  await page.mouse.move(320,150);
+  const fit=player(page).getByRole("button",{name:"Proporção da imagem"});
+  await fit.click();
+  await expect(fit).toHaveText("Original");
+  await expect(video).toHaveCSS("transform","none");
+  await fit.click();
+  await expect(video).toHaveCSS("object-fit","cover");
+  await fit.click();
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:390,height:844});
+  await expect(video).toHaveCSS("transform","matrix(1, 0, 0, 1, 0, 0)");
+  await page.mouse.move(150,200);
+  await expect(player(page).getByRole("slider",{name:"Progresso"})).toBeVisible();
+  await expect(player(page).locator("video")).not.toHaveAttribute("controls","");
+});
+
+test("navegador celular mantém rotação livre ao trocar episódios do Drive e libera ao sair", async ({page}) => {
+  await page.addInitScript(() => {
+    const originalMatch = window.matchMedia.bind(window);
+    window.matchMedia = query => query === "(pointer: coarse)" ? {...originalMatch(query),matches:true} : originalMatch(query);
+    let full = null;
+    Object.defineProperty(document,"fullscreenElement",{get:()=>full,configurable:true});
+    Element.prototype.requestFullscreen = async function() {
+      full = this;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    document.exitFullscreen = async () => {
+      full = null;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    window.rotationCalls = [];
+    Object.defineProperty(screen.orientation,"lock",{value:async mode=>window.rotationCalls.push(mode),configurable:true});
+    Object.defineProperty(screen.orientation,"unlock",{value:()=>window.rotationCalls.push("unlock"),configurable:true});
+  });
+  await page.route("**/api/drive/catalog", route=>route.fulfill({json:{items:[1,2].map(n=>({
+    ...directTitle, stream:undefined, id:"drive-rotation-"+n, driveId:"rotate"+n, kind:"Série",
+    title:"Rotação episódio "+n, seriesTitle:"Série rotação Drive", seriesId:"drive-rotation", season:1, episode:n
+  }))}}));
+  await page.route("**/api/drive/video/rotate*",serveMP4);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/");
+  await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
+  await nav(page,"Séries").click();
+  await card(page,"Série rotação Drive").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.rotationCalls)).toEqual(["any"]);
+  await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThan(0);
+  // Simulate a host that stays portrait even when the physical phone turns.
+  await media(page).evaluate(v=>{v.dataset.rotationIdentity="same-media"});
+  await page.evaluate(()=>window.dispatchEvent(new DeviceOrientationEvent("deviceorientation",{beta:5,gamma:80})));
+  await expect(page.locator(".vod-rotated-shell")).toHaveAttribute("data-video-rotation","-90");
+  await expect.poll(()=>media(page).evaluate(v=>({width:v.clientWidth,height:v.clientHeight}))).toEqual({width:844,height:390});
+  await expect(media(page)).toHaveAttribute("data-rotation-identity","same-media");
+  await page.evaluate(()=>window.dispatchEvent(new DeviceOrientationEvent("deviceorientation",{beta:80,gamma:0})));
+  await expect(page.locator(".vod-rotated-shell")).toHaveCount(0);
+  // No sensor access: a manual rotation still works and is reversible.
+  await page.mouse.move(150,200);
+  await player(page).getByRole("button",{name:"Girar tela",exact:true}).click();
+  await expect(page.locator(".vod-rotated-shell")).toHaveAttribute("data-video-rotation","90");
+  await player(page).getByRole("button",{name:"Voltar à rotação automática",exact:true}).click();
+  await expect(page.locator(".vod-rotated-shell")).toHaveCount(0);
+  await page.setViewportSize({width:844,height:390});
+  await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:844,height:390});
+  await page.mouse.move(350,150);
+  await player(page).getByRole("combobox",{name:"Escolher episódio"}).selectOption("drive-rotation-2");
+  await expect(player(page).locator("header strong")).toHaveText("Rotação episódio 2");
+  await expect.poll(()=>page.evaluate(()=>window.rotationCalls)).toEqual(["any"]);
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:390,height:844});
+  await page.keyboard.press("Escape");
+  await expect(player(page)).toHaveCount(0);
+  await expect.poll(()=>page.evaluate(()=>window.rotationCalls.at(-1))).toBe("unlock");
+});

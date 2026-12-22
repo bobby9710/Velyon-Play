@@ -747,3 +747,37 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none; }
  background:radial-gradient(ellipse at center,#242535 0%,#14151f 62%,#08090d 100%);
 }
 .smart-live-stage video{background:transparent;transform-origin:center center}
+
+/* VOD: use the whole viewport; controls do not reserve space in the video. */
+.vod-player{width:100%;height:100%;max-height:none}
+.vod-player .smart-vod-stage{overflow:hidden;background:#000}
+.smart-vod-stage video{transform-origin:center center}
+.drive-preview-player>iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vod-player>header,.vod-player .premium-controls{
+ padding-left:max(12px,env(safe-area-inset-left),var(--velyon-music-cutout-left,0px));
+ padding-right:max(12px,env(safe-area-inset-right),var(--velyon-music-cutout-right,0px));
+}
+.vod-player>header{padding-top:max(8px,env(safe-area-inset-top),var(--velyon-games-cutout-top,0px))}
+.vod-player .premium-controls{padding-bottom:max(8px,env(safe-area-inset-bottom),var(--velyon-music-cutout-bottom,0px))}
+@media(max-width:760px),(orientation:landscape) and (max-height:550px){
+ .vod-player:not(.embedded-player)>header{gap:6px;flex-wrap:nowrap;align-items:center}
+ .vod-player:not(.embedded-player)>header strong{order:0;flex:1;min-width:0}
+ .vod-player .premium-tools{gap:6px;font-size:12px}
+ .vod-player .premium-tools button,.vod-player .premium-tools select{min-height:36px;padding:6px 8px;font-size:12px;border-radius:8px}
+ .vod-player .premium-tools button svg{width:18px;height:18px}
+}
+.vod-player.embedded-player>header{position:absolute;inset:0 0 auto}
+
+/* WebView fallback: when the host remains in portrait, rotate the VOD UI,
+   not the media itself. No decoder restart, stretch or change to live/TV. */
+.vod-rotated-shell {
+  position:fixed;top:50%;left:50%;width:100vh;height:100vw;
+  width:100dvh;height:100dvw;z-index:20;overflow:hidden;background:#000;
+  transform:translate(-50%,-50%) rotate(90deg);
+}
+.vod-rotated-shell[data-video-rotation="-90"] {transform:translate(-50%,-50%) rotate(-90deg)}
+.vod-rotated-shell .player-overlay {position:absolute;inset:0;width:100%;height:100%;max-height:none}
+.vod-rotated-shell .premium-player>header {flex-wrap:nowrap;gap:6px;padding:6px 10px 20px}
+.vod-rotated-shell .premium-player>header strong {order:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.vod-rotated-shell .premium-controls {padding:24px 12px 6px}
+.vod-rotated-shell .premium-tools {gap:5px;flex-wrap:wrap}

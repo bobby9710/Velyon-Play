@@ -1,4 +1,5 @@
 import type {Item} from "./catalog.ts";
+import {liveIdentity} from "./liveIdentity.ts";
 
 export type OfficialStation={id:string;title:string;genre:string;categories?:readonly string[];region?:"RS";sourcePage:string;epgId:string;stream:string;logo:string};
 // Only sources published by the broadcaster and observed decoding real video.
@@ -14,11 +15,15 @@ export const officialStations:readonly OfficialStation[]=[
  {"id":"rede-brasil","title":"Rede Brasil","genre":"Variedades","sourcePage":"https://www.redebrasileiradetv.com.br/","epgId":"RedeBrasil.br","stream":"https://redebrasileira.nuvemplay.live/hls/stream.m3u8","logo":"rede-brasil.png","categories":["Filmes","Séries","Desenhos","Notícias"]},
  {"id":"cultura","title":"TV Cultura","genre":"Cultura e educação","sourcePage":"https://tvcultura.com.br/aovivo/","epgId":"TVCultura.br","stream":"https://player-tvcultura.stream.uol.com.br/live/tvcultura.m3u8","logo":"cultura.png","categories":["Desenhos","Notícias"]},
  {"id":"rs-sports","title":"RS Sports","genre":"Esportes","sourcePage":"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news","epgId":"RSSports.br","stream":"https://video07.logicahost.com.br/rssports01/rssports01/playlist.m3u8","logo":"rsnews.png"},
+ {id:"rs-sports-2",title:"RS Sports 2",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports2.br",stream:"https://video07.logicahost.com.br/rssports02/rssports02/playlist.m3u8",logo:"rsnews.png"},
+ {id:"rs-sports-3",title:"RS Sports 3",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports3.br",stream:"https://video07.logicahost.com.br/rssports03/rssports03/playlist.m3u8",logo:"rsnews.png"},
+ {id:"rs-sports-4",title:"RS Sports 4",genre:"Esportes",sourcePage:"https://www.rsnewswebtv.com.br/pagina/links-m3u8rtmp-dos-canais-da-rs-news",epgId:"RSSports4.br",stream:"https://video07.logicahost.com.br/rssports04/rssports04/playlist.m3u8",logo:"rsnews.png"},
+ {id:"latinasat",title:"TV LatinaSat",genre:"Variedades",sourcePage:"https://www.latinasat.com.br/",epgId:"TVLatinaSat.br",stream:"https://www.latinasat.com.br/hls/live/stream/index.m3u8",logo:"latinasat.png"},
  {"id":"qdm","title":"Rede QDM","genre":"Variedades","sourcePage":"https://redeqdmdetelevisao.com.br/dados-pra-operadora/","epgId":"RedeQDM.br","stream":"https://stmv1.transmissaodigital.com/redeqdm/redeqdm/playlist.m3u8","logo":"qdm.png"},
 ];
 export const officialStation=(id:unknown)=>typeof id==="string"?officialStations.find(s=>s.id===id):undefined;
 const normalized=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-const epgKey=(s?:string)=>s?.toLowerCase().split("@")[0];
+const epgKey=liveIdentity;
 export function withOfficialChannels(items:Item[],assetBase="/"):Item[]{
  const result=[...items];
  for(const s of officialStations){
@@ -32,6 +37,18 @@ export function withOfficialChannels(items:Item[],assetBase="/"):Item[]{
     image:assetBase+"assets/live/"+s.logo,sourcePage:s.sourcePage,officialLiveId:s.id,
    };
    if(index>=0)result[index]=official;else result.push(official);
+ }
+ // These public HLS URLs are explicitly published in the broadcasters' own live players.
+ // Preserve existing IPTV IDs, primary URL, logo and preferences; no new duplicate cards.
+ const alternatives:Readonly<Record<string,string>>={
+   "istv.br":"https://video10.logicahost.com.br/redeistv/redeistv/playlist.m3u8",
+   "combrasil.br":"https://br5093.streamingdevideo.com.br/abc/abc/playlist.m3u8",
+ };
+ for(let index=0;index<result.length;index++){
+   const channel=result[index];
+   const identity=epgKey(channel.epgId);
+   const alternative=channel.kind==="Canal"&&identity?alternatives[identity]:undefined;
+   if(alternative)result[index]={...channel,sources:[...new Set([...(channel.sources??[]),alternative])].filter(url=>url!==channel.stream)};
  }
  return result;
 }
@@ -53,5 +70,5 @@ export function channelCategory(genre:string){
 
 // Mixed schedules can appear in more than one TV filter, without duplicating cards.
 export function channelCategories(item:Pick<Item,"genre"|"officialLiveId">){
- return [...new Set([channelCategory(item.genre),...(officialStation(item.officialLiveId)?.categories??[])])];
+ return [...new Set([...item.genre.split(";").map(channelCategory),...(officialStation(item.officialLiveId)?.categories??[])])];
 }

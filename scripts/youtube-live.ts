@@ -3,19 +3,25 @@ import {createHmac} from "node:crypto";
 import {readAccount} from "./account-session.ts";
 import {selectedStation,type LiveResult,type SelectedStation} from "../src/selectedLive.ts";
 
-type Cache={_id:string;channelId?:string;channelTitle?:string;logo?:string;channelUntil?:number;videoIds?:string[];searchUntil?:number;hadLive?:boolean};
-type Budget={_id:string;searches:number;requests:number;expires:Date};
+type Cache={_id:string;channelId?:string;channelTitle?:string;logo?:string;channelUntil?:number;videoIds?:string[];searchUntil?:number;hadLive?:boolean;captionChecks?:Record<string,{until:number;language?:"pt"|"pt-BR"|"pt-PT"}>};
+type Budget={_id:string;searches:number;requests:number;captions?:number;expires:Date};
 let client:MongoClient|undefined;
 let budgetTTL:Promise<string>|undefined;
 const videoId=(v:unknown):v is string=>typeof v==="string"&&/^[\w-]{11}$/.test(v);
 const channelId=(v:unknown):v is string=>typeof v==="string"&&/^UC[\w-]{22}$/.test(v);
 const thumb=(v:unknown)=>typeof v==="string"&&/^https:\/\/(?:i\.ytimg\.com|yt3\.ggpht\.com|yt3\.googleusercontent\.com)\//.test(v)?v:undefined;
-export function validLive(v:any,channel:string,kids:boolean,now=Date.now()){
+export function validLive(v:any,channel:string,kids:boolean,now=Date.now(),audioLanguage?:SelectedStation["audioLanguage"]){
  const live=v?.liveStreamingDetails, status=v?.status, region=v?.contentDetails?.regionRestriction;
  return videoId(v?.id)&&v.snippet?.channelId===channel&&v.snippet?.liveBroadcastContent==="live"&&
+  (!audioLanguage||String(v.snippet?.defaultAudioLanguage??"").toLowerCase()===audioLanguage.toLowerCase())&&
   status?.privacyStatus==="public"&&status.embeddable===true&&Number.isFinite(Date.parse(live?.actualStartTime))&&Date.parse(live.actualStartTime)<=now&&!live.actualEndTime&&
   (!region?.allowed||region.allowed.includes("BR"))&&!region?.blocked?.includes("BR")&&
   (!kids||(status.madeForKids===true&&v.contentDetails?.contentRating?.ytRating!=="ytAgeRestricted"));
+}
+export function portugueseCaption(tracks:any[],id:string):LiveResult["subtitleLanguage"] {
+ const serving=(Array.isArray(tracks)?tracks:[]).filter(t=>t?.snippet?.videoId===id&&t.snippet.status==="serving"&&t.snippet.isDraft===false&&t.snippet.trackKind==="standard");
+ const languages=serving.map(t=>String(t.snippet.language).toLowerCase());
+ return languages.includes("pt-br")?"pt-BR":languages.includes("pt")?"pt":languages.includes("pt-pt")?"pt-PT":undefined;
 }
 export async function ytRequest(path:string,params:Record<string,string>,key:string,request=fetch){
  const url=new URL("https://www.googleapis.com/youtube/v3/"+path);
@@ -30,25 +36,52 @@ export async function resolveCurrent(station:SelectedStation,kids:boolean,cache:
  const quotaId="youtube:"+day;
  await budget.updateOne({_id:quotaId},{$setOnInsert:{searches:0,requests:0,expires:new Date(now+3*86400000)}},{upsert:true});
  async function call(path:string,params:Record<string,string>){
-  const search=path==="search";
-  const reserved=await budget.findOneAndUpdate({_id:quotaId,requests:{$lt:4000},...(search?{searches:{$lt:45}}:{})},{$inc:{requests:1,...(search?{searches:1}:{})}},{returnDocument:"after"});
+  const search=path==="search",captions=path==="captions";
+  const reserved=await budget.findOneAndUpdate({_id:quotaId,requests:{$lt:4000},...(search?{searches:{$lt:45}}:{}),...(captions?{$or:[{captions:{$exists:false}},{captions:{$lt:20}}]}:{})},{$inc:{requests:1,...(search?{searches:1}:{}),...(captions?{captions:1}:{})}},{returnDocument:"after"});
   if(!reserved)throw new Error("limited");
   return ytRequest(path,params,key,request);
  }
  const cacheId=station.id+(kids?":kids":":general");
  let entry:Cache=(await cache.findOne({_id:cacheId}))??{_id:cacheId};
- if(!entry.channelUntil||entry.channelUntil<=now||!channelId(entry.channelId)){
+ if(!entry.channelUntil||entry.channelUntil<=now||!channelId(entry.channelId)||(channelId(station.handle)&&entry.channelId!==station.handle)){
   const found=await call("channels",{part:"snippet",...(station.handle.startsWith("@")?{forHandle:station.handle}:{id:station.handle})});
   const c=found[0];
-  if(!channelId(c?.id))return {state:"unavailable",message:"Canal não localizado no YouTube."};
+  if(!channelId(c?.id)||(channelId(station.handle)&&c.id!==station.handle))return {state:"unavailable",message:"Canal não localizado no YouTube."};
   entry={_id:cacheId,channelId:c.id,channelTitle:c.snippet?.title,logo:thumb(c.snippet?.thumbnails?.high?.url)??thumb(c.snippet?.thumbnails?.medium?.url)??thumb(c.snippet?.thumbnails?.default?.url),channelUntil:now+86400000};
   const {_id,...metadata}=entry;
   await cache.updateOne({_id},{$set:metadata},{upsert:true});
  }
  const info={channelTitle:entry.channelTitle,logo:entry.logo};
  if(branding)return {state:"offline",...info};
- const inspect=async(ids:string[])=>ids.length? (await call("videos",{part:"snippet,status,liveStreamingDetails,contentDetails",id:ids.join(",")})).find((v:any)=>validLive(v,entry.channelId!,kids,now)):undefined;
- const result=(v:any):LiveResult=>({state:"live",...info,videoId:v.id,title:v.snippet.title,image:thumb(v.snippet.thumbnails?.high?.url??v.snippet.thumbnails?.medium?.url)});
+ // Only an actual serving Portuguese track qualifies. Title language and automatic translation are not evidence.
+ const checks={...entry.captionChecks};
+ let captionLookups=0;
+ const inspect=async(ids:string[])=>{
+  if(!ids.length)return;
+  const videos=(await call("videos",{part:"snippet,status,liveStreamingDetails,contentDetails",id:ids.join(",")})).filter((v:any)=>validLive(v,entry.channelId!,kids,now));
+  const direct=videos.find((v:any)=>validLive(v,entry.channelId!,kids,now,station.audioLanguage));
+  if(direct)return {video:direct};
+  if(!station.allowJapanesePortugueseCaptions||kids)return;
+  for(const video of videos){
+   if(!/^ja(?:-jp)?$/i.test(String(video.snippet?.defaultAudioLanguage??""))||video.contentDetails?.caption!=="true")continue;
+   let checked=checks[video.id];
+   if(!checked||checked.until<=now){
+    if(captionLookups>=2)break;
+    captionLookups++;
+    try{
+     const tracks=await call("captions",{part:"snippet",videoId:video.id});
+     const language=portugueseCaption(tracks,video.id);
+     checked={until:now+5*60000,...(language?{language}:{})};
+     checks[video.id]=checked;
+     // Store only bounded metadata, never the caption contents or keys.
+     const recent=Object.fromEntries(Object.entries(checks).filter(([,v])=>v.until>now).slice(-10));
+     await cache.updateOne({_id:entry._id},{$set:{captionChecks:recent}});
+    }catch{continue} // unavailable/unauthorized track metadata must fail closed
+   }
+   if(checked.language)return {video,subtitleLanguage:checked.language};
+  }
+ };
+ const result=(match:{video:any;subtitleLanguage?:LiveResult["subtitleLanguage"]}):LiveResult=>({state:"live",...info,videoId:match.video.id,title:match.video.snippet.title,image:thumb(match.video.snippet.thumbnails?.high?.url??match.video.snippet.thumbnails?.medium?.url),...(match.subtitleLanguage?{subtitleLanguage:match.subtitleLanguage}:{})});
  // Revalidate cached IDs on every request. Never trust search results or replay a past stream.
  const ids=(entry.videoIds??[]).filter(videoId);
  const existing=await inspect(ids);

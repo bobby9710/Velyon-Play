@@ -5,10 +5,14 @@ export type TelemetryEvent = {
   platform: typeof platforms[number];
   kind: typeof eventKinds[number];
   milliseconds?: number;
+  channel?:string;
+  sourceId?:string;
 };
 export type SourceSummary = {
   source: string;
   platform: TelemetryEvent["platform"];
+  channel?:string;
+  sourceId?:string;
   starts: number;
   failures: number;
   stalls: number;
@@ -21,11 +25,12 @@ export function validateTelemetry(data: unknown): TelemetryEvent[] {
   return data.map(event => {
     if (!event || !platforms.includes(event.platform) || !eventKinds.includes(event.kind) ||
         typeof event.source !== "string" || !validSource(event.source)) throw new Error("Evento inválido.");
-    const {source,platform,kind,milliseconds} = event;
+    const {source,platform,kind,milliseconds,channel,sourceId} = event;
+    if((channel!==undefined||sourceId!==undefined)&&(typeof channel!=="string"||!/^[a-z0-9._@%:-]{1,180}$/.test(channel)||typeof sourceId!=="string"||!/^[a-z0-9]{1,7}$/.test(sourceId)))throw Error("Canal ou fonte inválidos.");
     if (milliseconds !== undefined && (kind !== "início" || !Number.isInteger(milliseconds) || milliseconds < 0 || milliseconds > 120000)) {
       throw new Error("Tempo inválido.");
     }
-    return {source,platform,kind,milliseconds};
+    return {source,platform,kind,milliseconds,...(channel?{channel,sourceId}:{})};
   });
 }
 
@@ -38,9 +43,9 @@ function validSource(source: string) {
 export function summarizeSources(events: TelemetryEvent[]) {
   const groups = new Map<string, SourceSummary>();
   for (const event of events) {
-    const key = event.platform + ":" + event.source;
+    const key = JSON.stringify([event.platform,event.source,event.channel,event.sourceId]);
     const group = groups.get(key) ?? {
-      source:event.source, platform:event.platform, starts:0, failures:0, stalls:0, timingCount:0, timingTotal:0,
+      source:event.source, platform:event.platform,...(event.channel?{channel:event.channel,sourceId:event.sourceId}:{}), starts:0, failures:0, stalls:0, timingCount:0, timingTotal:0,
     };
     if (event.kind === "falha") group.failures++;
     if (event.kind === "interrupção") group.stalls++;

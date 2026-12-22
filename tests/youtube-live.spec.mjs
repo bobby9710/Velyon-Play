@@ -11,7 +11,7 @@ for(const mode of ["desktop","mobile","tv"]){
   if(mode==="mobile")await page.getByRole("button",{name:"Abrir menu"}).click();
   await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
   await page.getByLabel("Lista de canais").selectOption("youtube");
-  await expect(page.locator(".lg-row")).toHaveCount(mode==="tv"?24:33);
+  await expect(page.locator(".lg-row")).toHaveCount(mode==="tv"?24:43);
   await expect(page.locator(".lg-mini-preview")).toHaveCount(0);
   const cnn=page.getByRole("button",{name:"Assistir CNN Brasil",exact:true});
   await cnn.scrollIntoViewIfNeeded();
@@ -279,4 +279,113 @@ test("Swipe lateral no player YouTube muda exatamente um canal sem fechar a tela
  await expect(shell).toHaveAttribute("data-persist","ok");
  expect(await page.evaluate(()=>window.fullRequests)).toBe(1);
  await page.close();
+});
+
+test("Smart Live: direct player is preferred, then one fallback to current YouTube live",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Fallback de teste</p>"}));
+ let attempts=0;
+ await page.route("https://tvbrasilinternacional-stream.ebc.com.br/**",r=>{attempts++;return r.fulfill({status:403,headers:{"access-control-allow-origin":"*"}})});
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live atual"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir TV Brasil Internacional",exact:true}).click();
+ await expect.poll(()=>attempts).toBeGreaterThan(0);
+ await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/abcdefghijk/,{timeout:20000});
+ await expect(page.locator(".premium-player video")).toHaveCount(0);
+});
+
+test("Smart Live: bloqueio de autoplay tenta uma vez sem áudio e recupera áudio por gesto",async({page})=>{
+ await page.addInitScript(()=>{
+  window.liveAudioEvents=[];
+  window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class {
+   constructor(frame,{events}){this.events=events;this.silent=false;this.volume=0;this.state=-1;setTimeout(()=>events.onReady({target:this}),0)}
+   playVideo(){window.liveAudioEvents.push(this.silent?"play-muted":"play-audio");if(!this.silent&&this.volume===0){this.events.onAutoplayBlocked({target:this});return}this.state=1;this.events.onStateChange({target:this,data:1})}
+   mute(){this.silent=true}
+   unMute(){this.silent=false}
+   isMuted(){return this.silent}
+   getVolume(){return this.volume}
+   setVolume(n){this.volume=n}
+   getPlayerState(){return this.state}
+   destroy(){}
+  }};
+ });
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir CNN Brasil",exact:true}).click();
+ await expect(page.locator(".lg-player .lg-playback-status")).toContainText("Transmissão iniciada sem som");
+ expect(await page.evaluate(()=>window.liveAudioEvents)).toEqual(["play-audio","play-muted"]);
+ await page.getByRole("button",{name:"Reproduzir com som"}).click();
+ await expect(page.locator(".lg-player .lg-playback-status")).toHaveCount(0);
+ expect(await page.evaluate(()=>window.liveAudioEvents)).toEqual(["play-audio","play-muted","play-audio"]);
+});
+
+
+test("Canais oficiais de filmes e séries estão nas categorias corretas",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByLabel("Categoria de canal").selectOption("Filmes");
+ for(const title of ["Filmelier TV Paixão","Filmelier TV Esperança","Filmelier TV Vida Real"]){
+  await expect(page.getByRole("button",{name:"Assistir "+title,exact:true})).toBeVisible();
+ }
+ await expect(page.getByRole("button",{name:"Assistir Noverama TV",exact:true})).toHaveCount(0);
+ await page.getByLabel("Categoria de canal").selectOption("Séries");
+ await expect(page.getByRole("button",{name:"Assistir Noverama TV",exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Assistir Filmelier TV Paixão",exact:true})).toHaveCount(0);
+});
+
+
+test("Pokémon TV é encontrada no filtro Animes",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByLabel("Categoria de canal").selectOption("Animes");
+ await expect(page.getByRole("button",{name:"Assistir Pokémon TV — PT-BR",exact:true})).toBeVisible();
+ await expect(page.locator(".lg-row")).toHaveCount(1);
+});
+
+
+test("Anime com áudio japonês ativa legenda portuguesa confirmada",async({page})=>{
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Anime",subtitleLanguage:"pt-BR"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByLabel("Categoria de canal").selectOption("Animes");
+ await page.getByRole("button",{name:"Assistir Pokémon TV — PT-BR",exact:true}).click();
+ const iframe=page.locator(".lg-player iframe");
+ await expect(iframe).toHaveAttribute("src",/cc_load_policy=1/);
+ await expect(iframe).toHaveAttribute("src",/cc_lang_pref=pt-BR/);
+});
+
+test("Falha de iniciar o YouTube permite reiniciar sem substituir live ou ignorar restrições",async({page})=>{
+ await page.clock.install();
+ await page.addInitScript(()=>{
+  window.YT={PlayerState:{PLAYING:1,PAUSED:2,ENDED:0},Player:class{
+   constructor(frame,{events}){this.events=events;setTimeout(()=>{events.onReady({target:this});events.onStateChange({target:this,data:2})},0)}
+   playVideo(){} unMute(){} destroy(){} getPlayerState(){return 2} getCurrentTime(){return 0}
+  }};
+ });
+ await page.route("https://**",r=>r.abort());
+ await page.route("https://www.youtube-nocookie.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste</p>"}));
+ await page.route("https://www.youtube.com/embed/**",r=>r.fulfill({contentType:"text/html",body:"<p>Player de teste padrão</p>"}));
+ await page.route("**/api/music?live=1&*",r=>r.fulfill({json:{state:"live",videoId:"abcdefghijk",title:"Live teste"}}));
+ await page.goto("/");
+ await page.getByRole("button",{name:"TV ao Vivo",exact:true}).first().click();
+ await page.getByLabel("Lista de canais").selectOption("youtube");
+ await page.getByRole("button",{name:"Assistir CNN Brasil",exact:true}).click();
+ await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/abcdefghijk/);
+ await page.clock.fastForward(13000);
+ await expect(page.getByText("A transmissão foi localizada, mas o vídeo ainda não iniciou.")).toBeVisible();
+ await page.getByRole("button",{name:"Player padrão do YouTube",exact:true}).click();
+ await expect(page.locator(".lg-player iframe")).toHaveAttribute("src",/^https:\/\/www.youtube.com\/embed\/abcdefghijk/);
 });
