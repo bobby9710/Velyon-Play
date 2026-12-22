@@ -238,6 +238,8 @@
 .vm-mini button.vm-mini__play:hover {filter:brightness(1.15)}
 .vm-mini :focus-visible {outline:2px solid #a9dfff;outline-offset:1px}
 .vm-mini__head {gap:0}
+.vm-mini__head>button:not(.vm-grab) {flex:0 0 36px;width:36px}
+.vm-mini button.vm-mini__favorite[aria-pressed="true"] {color:#c6aaff}
 .vm-mini button.vm-grab {display:flex;flex:1;min-width:0;gap:6px;text-align:left;touch-action:none;user-select:none;cursor:grab;border-radius:8px;background:none}
 .vm-mini .vm-grab:active {cursor:grabbing}
 .vm-grab>svg {flex:none;color:#a498ba}

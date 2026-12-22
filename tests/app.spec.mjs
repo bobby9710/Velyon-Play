@@ -1225,6 +1225,12 @@ test("miniplayer de música mantém o mesmo vídeo ao navegar e expandir", async
   await player(page).getByRole("button",{name:"Minimizar música"}).click();
   const dock = page.getByRole("complementary",{name:"Miniplayer de música"});
   await expect(dock).toBeVisible();
+  const favorite=dock.getByRole("button",{name:"Favoritar música",exact:true});
+  await expect(favorite).toHaveAttribute("aria-pressed","false");
+  await favorite.click();
+  await expect(dock.getByRole("button",{name:"Remover música dos favoritos"})).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".vm-library")).toContainText("Música de Teste");
+  await expect(media(page)).toHaveAttribute("data-persisted","yes");
   await dock.getByLabel("Controle de volume").click();
   const volume=dock.getByRole("slider",{name:"Volume"});
   await volume.fill("36");
@@ -1256,10 +1262,17 @@ test("miniplayer de música mantém o mesmo vídeo ao navegar e expandir", async
     await page.setViewportSize(size);
     await expect(dock.getByRole("slider",{name:"Progresso"})).toBeVisible();
     await expect(dock.getByRole("button",{name:"Expandir"})).toBeInViewport({ratio:1});
+    await expect(dock.getByRole("button",{name:"Remover música dos favoritos"})).toBeInViewport({ratio:1});
     expect(await dock.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   }
   await nav(page,"Início").click();
   await expect(dock).toBeVisible();
+  await expect(dock.getByRole("button",{name:"Remover música dos favoritos"})).toHaveAttribute("aria-pressed","true");
+  await dock.getByRole("button",{name:"Remover música dos favoritos"}).click();
+  await expect(favorite).toHaveAttribute("aria-pressed","false");
+  await nav(page,"Música").click();
+  await expect(page.locator(".vm-library")).not.toContainText("Música de Teste");
+  await nav(page,"Início").click();
   await expect(media(page)).toHaveAttribute("data-persisted","yes");
   await dock.getByRole("button",{name:"Pausar",exact:true}).click();
   await expect(media(page)).toHaveJSProperty("paused",true);
