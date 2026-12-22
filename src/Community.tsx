@@ -1,6 +1,8 @@
 import {metadataLinks} from "./metadataSources";
 import {storageRequest,transferFile,type Transfer} from "./storageUpload";
+import CommunityBatch from "./CommunityBatchPanel";
 import CommunitySources from "./CommunitySources";
+import {isMkv,maxMkvBytes} from "./mkvPlan";
 import {inspectVideo} from "./communityMedia";
 import {useEffect,useState,useRef} from "react";
 import {createPortal} from "react-dom";
@@ -144,6 +146,7 @@ function CommentReview({adminKey}:{adminKey:string}){
 export default function Community({adminKey,onPublish,shortMode=false}:{shortMode?:boolean;adminKey?:string;onPublish?:(c:SharedCatalog,modern:boolean)=>void}){
   const admin=adminKey!==undefined;
   const [uploadMode,setUploadMode]=useState(shortMode);
+  const [batchMode,setBatchMode]=useState(false);
   const [storage,setStorage]=useState<"loading"|"ready"|"configuration"|"no-account"|"error">("loading");
   const available=storage==="ready";
   async function checkStorage(){
@@ -158,6 +161,8 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   const [speed,setSpeed]=useState(0);
   const [transferring,setTransferring]=useState(false);
   const transfer=useRef<Transfer|undefined>(undefined);
+  const prepared=useRef<File|undefined>(undefined);
+  const [conversion,setConversion]=useState<number>();
   useEffect(()=>{
     if(!admin&&uploadMode)void checkStorage();
   },[admin,uploadMode]);
@@ -169,6 +174,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   },[transferring]);
   const [rows,setRows]=useState<Submission[]>([]);
   const [filter,setFilter]=useState<ReviewFilter>("Pendente");
+  const [batchReview,setBatchReview]=useState<string[]>([]);
   const [toast,setToast]=useState<{text:string;kind:"approved"|"rejected"}>();
   useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(undefined),5500);return ()=>clearTimeout(t)}},[toast]);
   const [busy,setBusy]=useState(false);
@@ -188,7 +194,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   async function load(value:ReviewFilter=filter){setRows((await request(adminKey,undefined,value)).list)}
   useEffect(()=>{void run(()=>load())},[adminKey,filter]);
   function reset(){
-    transfer.current=undefined;setSent(0);setSpeed(0);setDraft(undefined);setFrame(undefined);autoImage.current="";select(undefined);allow(false);setReason("");
+    transfer.current=undefined;prepared.current=undefined;setConversion(undefined);setSent(0);setSpeed(0);setDraft(undefined);setFrame(undefined);autoImage.current="";select(undefined);allow(false);setReason("");
   }
   const pending=useRef<number|undefined>(undefined);
   function identify(){
@@ -197,7 +203,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
       if(uploadMode&&!file)throw Error("Escolha um arquivo de vídeo.");
       const [result,media]=await Promise.all([
         request(undefined,{action:"identify",...(uploadMode?{fileName:file?.name}:{url:normalizeLink(url)}),hint}),
-        uploadMode&&file?inspectVideo(file):!uploadMode&&/\.(mp4|webm)(?:[?#]|$)/i.test(url)?inspectVideo(url):Promise.resolve({} as {duration?:number;frame?:string})
+        uploadMode&&file&&!isMkv(file.name)?inspectVideo(file):!uploadMode&&/\.(mp4|webm)(?:[?#]|$)/i.test(url)?inspectVideo(url):Promise.resolve({} as {duration?:number;frame?:string})
       ]);
       setFrame(media.frame);autoImage.current=result.draft.image||"";
       setDraft({...result.draft,...(shortMode||!uploadMode&&/youtube\.com\/shorts\//i.test(url)?{kind:"Filme",genre:"Shorts"}:{}),durationMinutes:media.duration??result.draft.durationMinutes});
@@ -205,11 +211,11 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
     });
   }
   useEffect(()=>{
-    if(admin||draft||(uploadMode?!file:!url))return;
+    if(admin||batchMode||draft||(uploadMode?!file:!url))return;
     if(!uploadMode)try{normalizeLink(url)}catch{return}
     const timer=pending.current=window.setTimeout(identify,900);
     return ()=>clearTimeout(timer);
-  },[url,hint,admin,draft,file,uploadMode]);
+  },[url,hint,admin,draft,file,uploadMode,batchMode]);
   function send(){
     void run(async()=>{
       if(draft?.genre==="Shorts"&&(draft.durationMinutes||0)>3)throw Error("Shorts devem ter até 3 minutos.");
@@ -218,10 +224,20 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
         const started=performance.now();
         setTransferring(true);
         try{
-          await transferFile(file,draft,transfer,n=>{
+          if(isMkv(file.name)&&!prepared.current){
+            setConversion(0);
+            const {convertMkv}=await import("./mkvConvert");
+            prepared.current=await convertMkv(file,setConversion);
+          }
+          setConversion(undefined);
+          const outgoing=prepared.current||file;
+          const convertedMedia=isMkv(file.name)?await inspectVideo(outgoing):undefined;
+          const outgoingDraft={...draft,durationMinutes:convertedMedia?.duration??draft.durationMinutes};
+          if(isMkv(file.name)&&outgoingDraft.genre==="Shorts"&&(!outgoingDraft.durationMinutes||outgoingDraft.durationMinutes>3))throw Error("Shorts devem ter até 3 minutos.");
+          await transferFile(outgoing,outgoingDraft,transfer,n=>{
             setSent(n);setSpeed(n/Math.max(1,(performance.now()-started)/1000));
-          },frame);
-        }finally{setTransferring(false)}
+          },frame||convertedMedia?.frame);
+        }finally{setTransferring(false);setConversion(undefined)}
         setFile(undefined);setUploadMode(false);
       }else await request(undefined,{action:"submit",draft,frame,authorized:allowed});
       reset();setUrl("");setHint("");await load();setNotice("Enviado para análise. Acompanhe em Meus envios.");
@@ -236,6 +252,23 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
   function openReview(row:Submission){
     reset();select(row);setDraft(row.draft);setNotice("");
     if(!row.draft.image)void run(()=>recover(row,row.draft));
+  }
+  function approveSelected(){
+    const targets=rows.filter(row=>row.status==="Pendente"&&batchReview.includes(row._id));
+    if(!targets.length||!window.confirm("Confirma que verificou os direitos, fonte e metadados de "+targets.length+" contribuições? Elas serão publicadas individualmente."))return;
+    void run(async()=>{
+      const failures:string[]=[];let approved=0;
+      for(const row of targets){
+        try{
+          await request(adminKey,{action:"approve",id:row._id,created:row.created,draft:row.draft});
+          approved++;
+          setBatchReview(old=>old.filter(id=>id!==row._id));
+        }catch(e){failures.push(row.draft.title+": "+(e as Error).message)}
+      }
+      reset();await load();
+      if(approved&&onPublish){const loaded=await loadSharedCatalog({key:adminKey});onPublish(loaded.catalog,loaded.modern)}
+      setNotice(approved+" aprovado(s). "+(failures.length?"Falhas: "+failures.join(" · "):"Todos os selecionados foram publicados."));
+    });
   }
   function decide(action:"approve"|"reject"){
     if(!selected)return;
@@ -258,8 +291,9 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
       <h2><CloudUpload/> {shortMode?"Enviar Short":"Enviar conteúdo"}</h2>
       {shortMode&&<p>Escolha um vídeo vertical de até 3 minutos. Ele ficará disponível após aprovação.</p>}
       <div className="vc-line vc-mode">
-        <button type="button" data-focusable disabled={busy} aria-pressed={!uploadMode} onClick={()=>{if(uploadMode){reset();setFile(undefined);setUploadMode(false);setNotice("")}}}><Link2 size={17}/> Compartilhar link</button>
-        <button type="button" data-focusable disabled={busy} aria-pressed={uploadMode} onClick={()=>{if(!uploadMode){reset();setUrl("");setHint("");setUploadMode(true);setNotice("")}}}><CloudUpload size={17}/> Enviar arquivo</button>
+        <button type="button" data-focusable disabled={busy} aria-pressed={!uploadMode} onClick={()=>{if(uploadMode){reset();setFile(undefined);setUploadMode(false);setBatchMode(false);setNotice("")}}}><Link2 size={17}/> Compartilhar link</button>
+        <button type="button" data-focusable disabled={busy} aria-pressed={uploadMode&&!batchMode} onClick={()=>{if(!uploadMode||batchMode){reset();setUrl("");setHint("");setUploadMode(true);setBatchMode(false);setNotice("")}}}><CloudUpload size={17}/> Enviar arquivo</button>
+        {!shortMode&&<button type="button" data-focusable disabled={busy} aria-pressed={batchMode} onClick={()=>{if(!batchMode){reset();setFile(undefined);setUploadMode(true);setBatchMode(true);setNotice("")}}}><CloudUpload size={17}/> Enviar lote ou pasta</button>}
       </div>
       {!uploadMode&&<CommunitySources url={url}/>}
       {uploadMode&&!available&&<div className="vc-storage-status" role="status">
@@ -269,15 +303,16 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
           "Não foi possível consultar o armazenamento. Verifique sua conexão e tente novamente."}</p>
         <button type="button" data-focusable className="secondary" disabled={storage==="loading"} onClick={()=>void checkStorage()}>Verificar armazenamento</button>
       </div>}
-      {(!uploadMode||available)&&<form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
+      {batchMode&&available&&<CommunityBatch identify={async name=>(await request(undefined,{action:"identify",fileName:name})).draft} onBusy={setBusy} onComplete={()=>load()}/>}
+      {!batchMode&&(!uploadMode||available)&&<form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
         <fieldset disabled={busy||(uploadMode&&!available)}>
           {uploadMode?<div>
-            <p>Vídeos MP4 ou WebM de até 5 GiB. O arquivo vai para um Drive da comunidade e só será compartilhado após aprovação.</p>
-            <label>Escolher vídeo<input data-focusable type="file" accept=".mp4,.webm" required disabled={!!transfer.current} onChange={e=>{
+            <p>Vídeos MP4 ou WebM de até 5 GiB. {!shortMode&&"MKV é convertido localmente para MP4 (256 MiB–1,25 GiB conforme o dispositivo). Áudio incompatível vira estéreo e legendas de texto podem perder estilos. "}O arquivo só será compartilhado após aprovação.</p>
+            <label>Escolher vídeo<input data-focusable type="file" accept={shortMode?".mp4,.webm":".mp4,.webm,.mkv"} required disabled={!!transfer.current} onChange={e=>{
               reset();setNotice("");setHint("");
               const chosen=e.target.files?.[0];
-              if(chosen&&(!/\.(mp4|webm)$/i.test(chosen.name)||chosen.size>5*1024**3||!chosen.size||chosen.name.length>234)){
-                e.target.value="";setFile(undefined);setNotice("Escolha um MP4 ou WebM válido, com nome de até 234 caracteres e até 5 GiB.");return;
+              if(chosen&&(!(shortMode?/\.(mp4|webm)$/i:/\.(mp4|webm|mkv)$/i).test(chosen.name)||chosen.size>(isMkv(chosen.name)?maxMkvBytes:5*1024**3)||!chosen.size||chosen.name.length>234)){
+                e.target.value="";setFile(undefined);setNotice("Escolha um vídeo válido, com nome de até 234 caracteres e dentro do limite indicado.");return;
               }
               setFile(chosen);
             }}/></label>
@@ -293,9 +328,10 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
             <label className="vc-check"><input data-focusable required type="checkbox" checked={allowed} onChange={e=>allow(e.target.checked)}/>
               Tenho autorização para compartilhar este vídeo e publicar o link no catálogo.</label>
             <button data-focusable className="primary">{transfer.current?"Retomar envio":"Enviar para análise"}</button>
-            {file&&(transferring||transfer.current)&&<div role="status">
-              <progress max={file.size} value={sent} aria-label="Progresso do envio"/>
-              <p>{Math.floor(sent/file.size*100)}% · {(speed/1e6).toFixed(1)} MB/s · {sent===file.size?"Confirmando no Drive…":"Mantenha esta tela aberta."}</p>
+            {conversion!==undefined&&<div role="status"><progress max={100} value={conversion} aria-label="Conversão MKV"/><p>Convertendo MKV para MP4… {conversion}%</p></div>}
+            {file&&conversion===undefined&&(transferring||transfer.current)&&<div role="status">
+              <progress max={prepared.current?.size||file.size} value={sent} aria-label="Progresso do envio"/>
+              <p>{Math.floor(sent/(prepared.current?.size||file.size)*100)}% · {(speed/1e6).toFixed(1)} MB/s · {sent===(prepared.current?.size||file.size)?"Confirmando no Drive…":"Mantenha esta tela aberta."}</p>
             </div>}
           </>}
         </fieldset>
@@ -307,16 +343,23 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
         <button data-focusable className="secondary" disabled={busy} onClick={()=>void run(load)}>Atualizar</button></div>
       {admin&&<div className="vc-review-filters" role="group" aria-label="Filtrar contribuições">
         {(["Pendente","Aprovado","Recusado","Todos"] as const).map(value=><button key={value} type="button" data-focusable disabled={busy} aria-pressed={filter===value}
-          onClick={()=>{reset();setRows([]);setFilter(value)}}>{value==="Todos"?"Todos":statusInfo[value].label}</button>)}
+          onClick={()=>{reset();setRows([]);setBatchReview([]);setFilter(value)}}>{value==="Todos"?"Todos":statusInfo[value].label}</button>)}
       </div>}
       {!busy&&!rows.length&&<p>{admin?(filter==="Pendente"?"Nenhum envio aguardando revisão.":"Nenhum envio nesta situação."):"Seus envios e o resultado da análise aparecerão aqui."}</p>}
+      {admin&&rows.some(r=>r.status==="Pendente")&&<div className="vc-line vc-batch-review">
+        <span>{batchReview.length} selecionado(s) para aprovação</span>
+        <button type="button" className="secondary" disabled={busy||!batchReview.length} onClick={approveSelected}>Aprovar selecionados</button>
+      </div>}
       {rows.map(row=><article key={row._id}>
         <div className="vc-submission">
           <SubmissionCover row={row} adminKey={adminKey}/>
           <div className="vc-submission-info"><strong>{row.draft.seriesTitle?row.draft.seriesTitle+" · ":""}{row.draft.title}</strong>
             <StatusBadge status={row.status}/>
             <p>{new Date(row.created).toLocaleDateString("pt-BR")}{row.draft.genre?" · "+row.draft.genre:""}</p>{row.reason&&<p>Motivo: {row.reason}</p>}</div>
-          {admin&&row.status==="Pendente"&&<button data-focusable disabled={busy} className="secondary" onClick={()=>openReview(row)}>Revisar</button>}
+          {admin&&row.status==="Pendente"&&<>
+            <label className="vc-check"><input type="checkbox" disabled={busy} checked={batchReview.includes(row._id)} onChange={e=>setBatchReview(old=>e.target.checked?[...old,row._id]:old.filter(id=>id!==row._id))}/> Selecionar</label>
+            <button data-focusable disabled={busy} className="secondary" onClick={()=>openReview(row)}>Revisar</button>
+          </>}
         </div>
         {admin&&row._id===selected?._id&&draft&&<fieldset disabled={busy}>
           <a href={draft.url} rel="noopener noreferrer" target="_blank"><Link2 size={16}/> Conferir fonte · {new URL(draft.url).hostname}</a>

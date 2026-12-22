@@ -74,3 +74,10 @@
 .vc-community .vc-order{padding:8px;min-width:36px;display:grid;place-items:center}
 @media(max-width:600px){.vc-submission{gap:10px;flex-wrap:wrap}.vc-submission-cover{width:88px}.vc-submission-info{flex-basis:calc(100% - 112px)}.vc-toast{bottom:calc(80px + env(safe-area-inset-bottom))}.vc-drive-row .vc-line{align-items:flex-start}.vc-drive-identity{width:100%}}
 @media(prefers-reduced-motion:reduce){.vc-toast,.vc-drive-row{animation:none;transition:none}}
+.vc-batch-pickers,.vc-batch-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.vc-batch-pickers label{border:1px dashed #8066ba;padding:12px;border-radius:12px;background:#181426}
+.vc-batch-row{border:1px solid #39334c!important;border-radius:12px;padding:12px!important}
+.vc-batch-row .vc-line strong{flex:1;min-width:0}
+.vc-batch-row .vc-line span{color:#c8b6ff;font-size:12px}
+@media(max-width:560px){.vc-batch-pickers,.vc-batch-fields{grid-template-columns:1fr}}
+.vc-batch-review{margin-top:12px;background:#201a30;padding:10px;border-radius:10px}
