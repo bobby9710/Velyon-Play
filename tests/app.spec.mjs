@@ -1451,3 +1451,36 @@ test("MultiSource combines variants across playlist boundaries and keeps full pl
  await expect(player(page).locator("header strong")).toHaveText(channel);
  await expect.poll(()=>page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem("velyon-live-source-preference-v1")||"{}")).length)).toBeGreaterThan(0);
 });
+
+test("Drive integrado usa controles Velyon e ajuste automático sem esticar", async ({page}) => {
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; });
+  await page.route("**/api/drive/catalog", route => route.fulfill({json:{items:[
+    {...directTitle, stream:undefined, title:"Acervo ajuste", id:"drive-fit", driveId:"fit", kind:"Filme"}
+  ]}}));
+  await page.route("**/api/drive/video/fit", serveMP4);
+  await page.setViewportSize({width:844,height:390});
+  await page.goto("/");
+  await openFilmCatalog(page);
+  await card(page,"Acervo ajuste").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  const video=media(page);
+  await expect.poll(()=>video.evaluate(v=>v.currentTime)).toBeGreaterThan(0);
+  await expect(video).toHaveCSS("object-fit","contain");
+  await expect.poll(()=>video.evaluate(v=>new DOMMatrix(getComputedStyle(v).transform).a)).toBeGreaterThan(1);
+  await expect.poll(()=>video.evaluate(v=>new DOMMatrix(getComputedStyle(v).transform).a)).toBeLessThanOrEqual(1/0.92+0.001);
+  await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:844,height:390});
+  await page.mouse.move(320,150);
+  const fit=player(page).getByRole("button",{name:"Proporção da imagem"});
+  await fit.click();
+  await expect(fit).toHaveText("Original");
+  await expect(video).toHaveCSS("transform","none");
+  await fit.click();
+  await expect(video).toHaveCSS("object-fit","cover");
+  await fit.click();
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(()=>player(page).boundingBox()).toMatchObject({x:0,y:0,width:390,height:844});
+  await expect(video).toHaveCSS("transform","matrix(1, 0, 0, 1, 0, 0)");
+  await page.mouse.move(150,200);
+  await expect(player(page).getByRole("slider",{name:"Progresso"})).toBeVisible();
+  await expect(player(page).locator("video")).not.toHaveAttribute("controls","");
+});
