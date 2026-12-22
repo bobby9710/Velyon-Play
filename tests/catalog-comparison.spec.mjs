@@ -70,10 +70,14 @@ async function exercise(browser,device,url,version,total,mode){
      if(version==="0.2.27"){
        const completedRequests=metrics.requests;
        const filters=page.getByRole("navigation",{name:"Categorias do catálogo"});
+       // Navigation intentionally clears the search; re-enter a fixture title
+       // in each category so bundled titles cannot hide it beyond the first page.
        await filters.getByRole("button",{name:"Animes",exact:true}).click();
-       await expect(page.locator(".listing .media-card").filter({hasText:"Comparison Fixture"}).first()).toBeVisible();
+       await page.getByRole("textbox",{name:"Buscar conteúdo"}).fill("Comparison Fixture 00001");
+       await expect(page.locator(".listing .media-card").filter({hasText:"Comparison Fixture 00001"})).toHaveCount(1);
        await filters.getByRole("button",{name:"Filmes",exact:true}).click();
-       await expect(page.locator(".listing .media-card").filter({hasText:"Comparison Fixture"}).first()).toBeVisible();
+       await page.getByRole("textbox",{name:"Buscar conteúdo"}).fill("Comparison Fixture 00000");
+       await expect(page.locator(".listing .media-card").filter({hasText:"Comparison Fixture 00000"})).toHaveCount(1);
        expect(metrics.requests).toBe(completedRequests);
        expect(metrics.scopedRequests).toBe(0);
        expect(completedRequests).toBeLessThanOrEqual(Math.ceil(total/200)+2);
