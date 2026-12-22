@@ -15,11 +15,16 @@ const m3u = [
 ].join("\n");
 const tv = page => page.getByRole("button", { name: "TV ao Vivo", exact: true }).first();
 const nav = (page, name) => page.getByRole("button", { name, exact: true }).first();
+async function openCatalog(page,name){
+  const filters=page.getByRole("navigation",{name:"Categorias do catálogo"});
+  if(!await filters.isVisible())await nav(page,"Catálogo").click();
+  await filters.getByRole("button",{name,exact:true}).click();
+}
 const settingsCategory = (page, name) => page.getByRole("navigation", { name: "Categorias das configurações" })
   .getByRole("button", { name, exact: true });
 const card = (page, title) => page.locator(".media-card").filter({ hasText: title }).first();
 async function openFilmCatalog(page) {
-  await nav(page, "Filmes").click();
+  await openCatalog(page,"Filmes");
   const more = page.getByRole("button", { name: "Carregar mais títulos" });
   while (await more.isVisible()) await more.click();
 }
@@ -107,7 +112,7 @@ test("busca sem acento, favoritos persistentes e retorno de foco", async ({ page
 
 test("reproduz MP4, salva progresso e avança para o próximo episódio", async ({ page }) => {
   await page.goto("/");
-  await nav(page, "Séries").click();
+  await openCatalog(page,"Séries");
   await card(page, "Série de Teste").click();
   await dialog(page).getByRole("button", {name:/Segundo episódio/}).click();
   await dialog(page).getByRole("button", { name: "Assistir", exact: true }).click();
@@ -184,8 +189,8 @@ test("reabre offline após instalar o shell", async ({ page, context }) => {
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole("button", { name: "Assistir agora" })).toBeVisible();
-  await nav(page, "Séries").click();
-  await nav(page, "Animes").click();
+  await openCatalog(page,"Séries");
+  await openCatalog(page,"Animes");
   await expect(card(page, "Beyblade X")).toBeVisible();
 });
 
@@ -349,7 +354,7 @@ test("reproduz canais de anime no player interno mesmo com MPV disponível", asy
   await page.route("https://iptv-org.github.io/iptv/countries/br.m3u", route =>
     route.fulfill({ body: playlist, contentType: "audio/x-mpegurl", headers: cors }));
   await page.goto("/");
-  await nav(page, "Animes").click();
+  await openCatalog(page,"Animes");
   const live = page.getByRole("region", { name: "Animes ao vivo" });
   await expect(live.getByRole("button", { name: /^One Piece BR/ })).toBeVisible();
   await live.getByRole("button", { name: /^Naruto Brazil/ }).click();
@@ -549,7 +554,7 @@ test("lembra a preferência de sequência, pula abertura e recomenda outra séri
   await page.reload();
   await nav(page,"Configurações").click();
   await expect(setting).not.toBeChecked();
-  await nav(page,"Séries").click();
+  await openCatalog(page,"Séries");
   await card(page,"Série de Teste").click();
   await dialog(page).getByRole("button",{name:"Outra série",exact:true}).click();
   await expect(dialog(page).getByRole("button",{name:"Série de Teste",exact:true})).toBeVisible();
@@ -626,7 +631,7 @@ test("confere uma revisão na navegação, aplica e restaura o catálogo", async
   await nav(page,"Admin").click();
   await editor.getByRole("button",{name:"Aplicar neste dispositivo"}).click();
   await page.reload();
-  await nav(page,"Filmes").click();
+  await openCatalog(page,"Filmes");
   await expect(card(page,"Revisão de catálogo")).toBeVisible();
   await nav(page,"Admin").click();
   await editor.getByText("Editor de catálogo",{exact:true}).click();
@@ -1168,7 +1173,7 @@ test("temporizador de rádio interrompe o áudio durante a navegação", async (
 test("player no celular oculta controles, troca episódio por gesto e acompanha a rotação", async ({page}) => {
   await page.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; });
   await page.goto("/");
-  await nav(page, "Séries").click();
+  await openCatalog(page,"Séries");
   await card(page, "Série de Teste").click();
   await dialog(page).getByRole("button", {name:"Assistir", exact:true}).click();
   await page.setViewportSize({width:390,height:844});
@@ -1410,7 +1415,7 @@ test("Experience esconde uma série completa sem apagar posições e retoma o ep
   expect(await page.evaluate(()=>[localStorage.getItem("velyon-progress-serie-teste-1"),localStorage.getItem("velyon-progress-serie-teste-2")])).toEqual(["2","4"]);
   await page.reload();
   await expect(entry).toHaveCount(0);
-  await nav(page,"Séries").click();
+  await openCatalog(page,"Séries");
   await card(page,"Série de Teste").click();
   await dialog(page).getByRole("button",{name:"Continuar série · T1 E2",exact:true}).click();
   await expect(player(page).locator("header")).toContainText("Segundo episódio");
@@ -1511,7 +1516,7 @@ test("navegador celular mantém rotação livre ao trocar episódios do Drive e 
   await page.setViewportSize({width:390,height:844});
   await page.goto("/");
   await page.getByRole("button",{name:"Abrir menu",exact:true}).click();
-  await nav(page,"Séries").click();
+  await openCatalog(page,"Séries");
   await card(page,"Série rotação Drive").click();
   await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>window.rotationCalls)).toEqual(["any"]);

@@ -9,6 +9,12 @@ const items = [film, ...[1, 2].map(n => ({ ...episode, id: "shared-ep"+n, episod
   { ...film, id: "shared-clip", title: "Ritmo", genre: "Musical", durationMinutes: 4 }];
 const menu = (page, name) => page.locator("#app-sidebar").getByRole("button", { name, exact: true });
 
+async function openCatalog(page,name){
+  const filters=page.getByRole("navigation",{name:"Categorias do catálogo"});
+  if(!await filters.isVisible())await menu(page,"Catálogo").click();
+  await filters.getByRole("button",{name,exact:true}).click();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route("https://**", route => route.abort());
   await page.route("**/api/catalog-shared", route => route.fulfill({ json: { version: 1, revision: 4, items } }));
@@ -22,9 +28,9 @@ test("coleções agrupam episódios e preservam a lista do perfil", async ({ pag
   await expect(page.getByRole("region", { name: "Minha lista" })).toBeVisible();
   await hero.getByRole("button", { name: "Remover da minha lista" }).click();
   await expect(page.getByRole("region", { name: "Minha lista" })).toHaveCount(0);
-  await menu(page, "Doramas").click();
+  await openCatalog(page,"Doramas");
   await expect(page.locator(".media-card").filter({ hasText: "Estação Azul" })).toHaveCount(1);
-  await menu(page, "Curtas").click();
+  await openCatalog(page,"Curtas");
   await expect(page.locator(".media-card").filter({ hasText: "Ritmo" })).toBeVisible();
   await menu(page, "Música").click();
   await expect(page.getByRole("button", { name: /Tocar mix aleatório/ })).toBeVisible();
@@ -90,7 +96,7 @@ test("detalhes paginam episódios, trocam temporada e abrem obras relacionadas n
     seriesTitle:"Noites de verão", title:"O retorno", episode:1});
   await page.route("**/api/catalog-shared", route => route.fulfill({json:{version:1, revision:5, items:entries}}));
   await page.reload();
-  await menu(page, "Doramas").click();
+  await openCatalog(page,"Doramas");
   await page.locator(".media-card").filter({hasText:"Estação Azul"}).click();
   await page.setViewportSize({width:360,height:740});
   const dialog = page.getByRole("dialog");
@@ -112,7 +118,7 @@ test("detalhes paginam episódios, trocam temporada e abrem obras relacionadas n
 
 test("TV permite sair do seletor de temporada com as setas", async ({page}) => {
   await page.goto("/?tv=1");
-  await menu(page, "Doramas").click();
+  await openCatalog(page,"Doramas");
   await page.locator(".media-card").filter({hasText:"Estação Azul"}).click();
   const dialog = page.getByRole("dialog");
   const season = dialog.getByRole("combobox", {name:"Temporada"});
@@ -302,7 +308,7 @@ test("home limita pôsteres, carrega sob demanda e permite navegar nas duas dire
   await expect(page.getByRole("region",{name:"Ao vivo no RS"})).toBeVisible();
 });
 
-test("home reserva espaço enquanto carrega e exibe pôsteres 2:3 no celular", async ({page})=>{
+test("home exibe pôsteres disponíveis enquanto atualiza e mantém proporção 2:3 no celular", async ({page})=>{
   await page.setViewportSize({width:360,height:740});
   let release;
   const gate = new Promise(resolve=>{release=resolve});
@@ -311,7 +317,9 @@ test("home reserva espaço enquanto carrega e exibe pôsteres 2:3 no celular", a
     await route.fulfill({json:{version:1,revision:1,items}});
   });
   await page.reload({waitUntil:"domcontentloaded"});
-  await expect(page.locator(".poster-loading")).toBeVisible();
+  await expect(page.locator(".home-poster").first()).toBeVisible();
+  await expect(page.locator(".poster-loading")).toHaveCount(0);
+  await expect(page.locator(".catalog-sync-status")).toBeVisible();
   release();
   await expect(page.locator(".poster-loading")).toHaveCount(0);
   const poster = page.locator(".home-poster").first();
