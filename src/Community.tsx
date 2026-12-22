@@ -1,6 +1,6 @@
 import {metadataLinks} from "./metadataSources";
 import {storageRequest,transferFile,type Transfer} from "./storageUpload";
-import CommunityBatch from "./CommunityBatch";
+import CommunityBatch from "./CommunityBatchPanel";
 import CommunitySources from "./CommunitySources";
 import {isMkv,maxMkvBytes} from "./mkvPlan";
 import {inspectVideo} from "./communityMedia";
