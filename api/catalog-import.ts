@@ -252,8 +252,8 @@ export function createImportHandler(fetcher = fetch) {
       try {
         if (youtubePlaylistId(link)||youtubeChannelInput(link)) throw new Error("Cole o link da playlist ou do canal sozinho para analisar suas páginas.");
         const source = videoSource(link);
-        if (!source.youtubeId && !/\.(?:mp4|webm|m3u8)$/i.test(new URL(source.stream!).pathname)) {
-          throw new Error("Use um vídeo do YouTube ou um link direto MP4, WebM ou HLS.");
+        if (!source.youtubeId && !/\.(?:mp4|webm|mkv|m3u8)$/i.test(new URL(source.stream!).pathname)) {
+          throw new Error("Use um vídeo do YouTube ou um link direto MP4, WebM, MKV ou HLS.");
         }
         sources.set(sourceKey(source), source);
       } catch (error) {
