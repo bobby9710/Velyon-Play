@@ -57,14 +57,28 @@ async function exercise(browser,device,url,version,total,mode){
    if(mode==="category"){
      // Open the category as soon as the first useful Home shelf is available.
      if(await page.getByRole("button",{name:"Abrir menu"}).isVisible())await page.getByRole("button",{name:"Abrir menu"}).click();
-     await page.locator(".nav-item").filter({hasText:/^Filmes$/}).click();
+     if(version==="0.2.27"){
+       await page.locator(".nav-item").filter({hasText:/^Catálogo$/}).click();
+       await page.getByRole("navigation",{name:"Categorias do catálogo"}).getByRole("button",{name:"Filmes",exact:true}).click();
+     }else await page.locator(".nav-item").filter({hasText:/^Filmes$/}).click();
      await page.getByRole("textbox",{name:"Buscar conteúdo"}).fill("Comparison Fixture");
      await expect(page.locator(".listing .media-card").filter({hasText:"Comparison Fixture"}).first()).toBeVisible({timeout:120000});
-     if(version==="0.2.27")await expect.poll(()=>metrics.scopedRequests).toBeGreaterThan(0);
-     await expect(page.getByText("Atualizando catálogo…",{exact:true})).toHaveCount(0,{timeout:120000});
+     // Compare transfer at the first useful category result, not after background sync.
      const categoryMs=Date.now()-start;
-     const heapKiB=await memory();
      const categoryMetrics={...metrics};
+     await expect(page.getByText("Atualizando catálogo…",{exact:true})).toHaveCount(0,{timeout:120000});
+     if(version==="0.2.27"){
+       const completedRequests=metrics.requests;
+       const filters=page.getByRole("navigation",{name:"Categorias do catálogo"});
+       await filters.getByRole("button",{name:"Animes",exact:true}).click();
+       await expect(page.locator(".listing .media-card").filter({hasText:"Comparison Fixture"}).first()).toBeVisible();
+       await filters.getByRole("button",{name:"Filmes",exact:true}).click();
+       await expect(page.locator(".listing .media-card").filter({hasText:"Comparison Fixture"}).first()).toBeVisible();
+       expect(metrics.requests).toBe(completedRequests);
+       expect(metrics.scopedRequests).toBe(0);
+       expect(completedRequests).toBeLessThanOrEqual(Math.ceil(total/200)+2);
+     }
+     const heapKiB=await memory();
      const frames=await page.evaluate(async()=>{
        const times=[];let last=performance.now();
        for(let i=0;i<20;i++){
@@ -103,7 +117,7 @@ for(const device of targets)test("Compare 0.2.26 vs 0.2.27 — "+device.name,asy
    for(const version of versions)results.push(await exercise(browser,device,version==="0.2.26"?baseline:"http://127.0.0.1:4173",version,total,mode));
    console.log("PERF_COMPARE "+JSON.stringify(results));
    const before=results.find(x=>x.version==="0.2.26"),after=results.find(x=>x.version==="0.2.27");
-   // Deterministic transfer gates; timings/heap are diagnostics, not brittle pass criteria.
+   // Transfer gates compare first usable category or warm reload; timings/heap are diagnostic.
    expect(after.bytes).toBeLessThan(before.bytes);
  }
 });
