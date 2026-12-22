@@ -438,8 +438,10 @@ const resumeKey = profileKey("velyon-resume-edits");
 const cachedEdits = useMemo(() => {
   try { return parseDriveEdits(JSON.parse(sessionStorage.getItem(resumeKey) || "[]")); }
   catch { return []; }
-}, [resumeKey]);
-useEffect(() => {
+}, [resumeKey,sharedCatalog]);
+// Persist the display-only snapshot before the rendered resume card can be
+// seen and an immediate reload can discard a pending passive effect.
+useLayoutEffect(() => {
   if (!sharedCatalog || !drive.items.length) return;
   const keys = new Set(drive.items.filter(item => history.includes(item.id)).flatMap(item => [item.id,item.seriesId]));
   const edits = (sharedCatalog.driveEdits ?? []).filter(edit => keys.has(edit.key));

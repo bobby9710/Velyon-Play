@@ -309,6 +309,8 @@ test("retomada preserva capa e título durante atualização do Drive",async({pa
   await page.goto("/");
   const card=page.locator(".resume-card");
   await expect(card).toContainText("Solo Leveling");
+  // The card must only become observable with its display snapshot persisted.
+  expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem("velyon-resume-edits")||"[]"))).toEqual(catalog.driveEdits);
   let release;
   wait=new Promise(resolve=>release=resolve);
   await page.reload({waitUntil:"domcontentloaded"});
