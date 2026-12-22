@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, SkipBack, SkipForward, RotateCw, Volume2, Maximize } from "lucide-react";
 import type { Item } from "./catalog";
-import { setVideoDisplayMode, setExperienceMode } from "./nativePlayer";
+import { setExperienceMode } from "./nativePlayer";
 import { isMusic } from "./homeShelves";
 import { isKidsMusical } from "./kidsCatalog";
 import { catalogTitle } from "./vodCatalog";
@@ -165,13 +165,6 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   const live = item.kind === "Canal";
   const swipe = useTouchSwipe(live ? () => onChannel?.(-1) : onPrevious, live ? () => onChannel?.(1) : onNext);
   useEffect(() => {
-    // Music does not need to force landscape. Avoid calling the old native
-    // orientation bridge on installed APKs; the embedded player stays in-app.
-    if (preloadOnly || music || live) return;
-    void setVideoDisplayMode(true);
-    return () => { void setVideoDisplayMode(false); };
-  }, [item.id, preloadOnly, music, live]);
-  useEffect(() => {
     if (live || !item.youtubeId) return;
     let active = true;
     let player: YouTubePlayer | undefined;
@@ -289,7 +282,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     else setFallbackFullscreen(value => !value);
   }
 
-  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${music ? " embedded-music" : ""}${live ? " live-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}${preloadOnly ? " embedded-preload" : ""}`}>
+  return <div ref={container} tabIndex={-1} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} className={`player-overlay premium-player embedded-player${music ? " embedded-music" : ""}${live ? " live-player" : !music ? " vod-player" : ""}${fallbackFullscreen ? " embedded-fullscreen" : ""}${controlsVisible ? "" : " controls-hidden"}${preloadOnly ? " embedded-preload" : ""}`}>
     {!preloadOnly && <><div className="embedded-swipe-zone embedded-swipe-prev" aria-hidden="true"/><div className="embedded-swipe-zone embedded-swipe-next" aria-hidden="true"/><div className="embedded-reveal-zone" aria-hidden="true" onPointerMove={reveal} onPointerDown={reveal}/><header className={music?"music-player-controls":undefined} aria-label={music?"Controles da música":undefined}>
       <button data-focusable autoFocus aria-label="Voltar" title="Voltar" onClick={onClose}><ArrowLeft/>{!music&&<span className="live-control-text"> Voltar</span>}</button>
       {!music&&<strong title={item.title}>{catalogTitle(item)}</strong>}
