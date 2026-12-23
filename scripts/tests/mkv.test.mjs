@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {conversionArgs,validateConversion,mkvDeviceLimit} from "../../src/mkvPlan.ts";
+import {conversionArgs,validateConversion,mkvDeviceLimit,finishWebVtt} from "../../src/mkvPlan.ts";
 const v={index:0,codec_type:"video",codec_name:"h264",pix_fmt:"yuv420p",width:1280,height:720,level:31};
 const a={index:1,codec_type:"audio",codec_name:"ac3",channels:6,tags:{language:"por"}};
 const s={index:2,codec_type:"subtitle",codec_name:"subrip",tags:{language:"por"}};
@@ -24,4 +24,11 @@ test("transcodifica VP9 e rejeita perda de faixa, idioma, duração e legenda gr
   assert.equal(mkvDeviceLimit(16,true),256*1024**2);
   assert.equal(mkvDeviceLimit(8),1280*1024**2);
   assert.equal(mkvDeviceLimit(),512*1024**2);
+});
+
+test("legenda de texto final termina no instante original, sem permanecer até o fim do filme",()=>{
+  const text="WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nTeste\n\n";
+  assert.match(finishWebVtt(text,360),/00:00:03\.000 --> 00:06:00\.000\n\u200B/);
+  assert.equal(finishWebVtt(text,3),text);
+  assert.throws(()=>finishWebVtt("WEBVTT",3));
 });

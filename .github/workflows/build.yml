@@ -55,6 +55,8 @@ jobs:
         continue-on-error: true
         run: node scripts/check-sources.mjs
       - name: Compile web application
+        env:
+          VITE_MANAGED_PLAYBACK: "1"
         run: npm run build
       - name: Install browser and media fixture tools
         run: |

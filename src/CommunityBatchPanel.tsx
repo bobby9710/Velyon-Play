@@ -1,12 +1,17 @@
 import {useEffect,useRef,useState} from "react";
-import {FolderOpen,Upload,Trash2} from "lucide-react";
+import {FolderOpen,Upload,Trash2,ImageIcon,RefreshCw} from "lucide-react";
 import {transferFile,type Transfer} from "./storageUpload";
 import {batchLimit,maxMkvInputBytes,dailyUploadFiles,dailyUploadBytes,exceedsBatchUploadLimit,uploadCandidates,episodeCoordinates,episodeKey,normalizedTitle,type RejectedFile} from "./communityBatch";
 import {isMkv} from "./mkvPlan";
 import {releaseConvertedFile} from "./mkvDisk";
 import type {ImportDraft} from "./catalogImport";
 type Row={id:number;file:File;draft?:ImportDraft;ref:{current?:Transfer;prepared?:File};sent:number;conversion?:number;status:"queued"|"converting"|"uploading"|"done"|"error";error?:string};
-type Props={identify:(name:string)=>Promise<ImportDraft>;onComplete:()=>Promise<void>;onBusy:(value:boolean)=>void};
+type Props={identify:(name:string,hint?:string)=>Promise<ImportDraft>;onComplete:()=>Promise<void>;onBusy:(value:boolean)=>void};
+function BatchCover({image,title}:{image:string;title:string}){
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>setFailed(false),[image]);
+  return <div className="vc-batch-cover">{image&&!failed?<img loading="lazy" src={image} alt={"Capa de "+title} onError={()=>setFailed(true)}/>:<ImageIcon aria-label="Capa indisponível" size={28}/>}</div>
+}
 export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   const [rows,setRows]=useState<Row[]>([]);
   const [busy,setBusy]=useState(false);
@@ -70,7 +75,8 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
           }
           const file=row.ref.prepared||row.file;
           patch(row.id,{status:"uploading"});
-          await transferFile(file,row.draft!,row.ref,sent=>patch(row.id,{sent:Math.min(row.file.size,Math.floor(sent/file.size*row.file.size))}));
+          const media=!row.draft!.image?await import("./communityMedia").then(m=>m.inspectVideo(file)):undefined;
+          await transferFile(file,{...row.draft!,durationMinutes:row.draft!.durationMinutes??media?.duration},row.ref,sent=>patch(row.id,{sent:Math.min(row.file.size,Math.floor(sent/file.size*row.file.size))}),media?.frame);
           await releaseConvertedFile(row.ref.prepared);delete row.ref.prepared;
           patch(row.id,{status:"done",sent:row.file.size})
         }catch(e){
@@ -85,6 +91,14 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
     setNotice(failed?failed+" envio(s) não concluído(s). Tente retomar os restantes nesta tela.":"Todos os arquivos foram enviados para análise.");
   })}
   const total=rows.reduce((n,r)=>n+r.file.size,0),sent=rows.reduce((n,r)=>n+r.sent,0),started=rows.some(r=>r.ref.current||r.ref.prepared||r.status==="done");
+  function refreshMetadata(row:Row){void run(async()=>{
+    if(!row.draft||row.ref.current||row.status==="done")return;
+    const d=row.draft;
+    const hint=(d.kind==="Filme"?d.title:d.seriesTitle+(d.year?" "+d.year:"")+" S"+d.season+"E"+d.episode)+(d.kind==="Filme"&&d.year?" "+d.year:"");
+    const next=await identify(row.file.name,hint);
+    if(next.metadataSources?.length)patch(row.id,{draft:{...d,...next,kind:d.kind,season:d.season,episode:d.episode},error:undefined});
+    setNotice(next.metadataSources?.length?"Metadados atualizados.":"Nenhuma correspondência confiável. Confira o título e o ano.");
+  })}
   function edit(row:Row,change:Partial<ImportDraft>){if(row.draft&&!row.ref.current&&row.status!=="done")patch(row.id,{draft:{...row.draft,...change}})}
   return <div className="vc-batch">
     <p>Até {batchLimit} vídeos por lote, {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia. MP4/WebM: até 5 GiB. MKV: até {maxMkvInputBytes/1024**3} GiB de entrada, convertido automaticamente conforme codecs e espaço disponível; MP4 final até 5 GiB.</p>
@@ -99,8 +113,18 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
         <div className="vc-line"><strong>{rows.length} vídeos · {(total/1024**3).toFixed(2)} GiB</strong><button type="button" className="secondary" disabled={started&&rows.some(r=>r.status!=="done")} onClick={()=>{setRows([]);setRejected([]);setAllowed(false)}}>Limpar lote</button></div>
         {rows.map(row=><article className="vc-batch-row" key={row.id}>
           <div className="vc-line"><strong>{row.file.name}</strong><span>{row.status==="done"?"Enviado":row.status==="converting"?"Convertendo MKV":row.status==="uploading"?"Enviando":row.status==="error"?"Falha":"Na fila"}</span>{(!started||row.status==="error"&&!row.ref.current&&!row.ref.prepared)&&<button type="button" className="secondary" aria-label={"Remover "+row.file.name} onClick={()=>setRows(old=>old.filter(r=>r.id!==row.id))}><Trash2 size={16}/></button>}</div>
+          {row.draft&&<div className="vc-batch-metadata">
+            <BatchCover image={row.draft.image} title={row.draft.seriesTitle||row.draft.title}/>
+            <div><strong>{row.draft.seriesTitle||row.draft.title}</strong>
+            <p>{[row.draft.year,row.draft.genre,row.draft.durationMinutes?Math.round(row.draft.durationMinutes)+" min":""].filter(Boolean).join(" · ")||"Metadados ainda não encontrados"}</p>
+            {!!row.draft.description&&<p className="vc-batch-synopsis">{row.draft.description}</p>}
+            <p>{row.draft.metadataSources?.join(" · ")||"Sem fonte confirmada"}</p>
+            <button type="button" className="secondary" disabled={!!row.ref.current||row.status==="done"} onClick={()=>refreshMetadata(row)}><RefreshCw size={14}/> Buscar metadados novamente</button></div>
+          </div>}
           {row.draft&&<fieldset className="vc-batch-fields" disabled={!!row.ref.current||row.status==="done"}>
             <label>Título<input value={row.draft.title} onChange={e=>edit(row,{title:e.target.value})} maxLength={250}/></label>
+            <label>Ano<input type="number" min={1888} max={2100} value={row.draft.year||""} onChange={e=>edit(row,{year:Number(e.target.value)||undefined})}/></label>
+            <label>Gênero<input value={row.draft.genre} maxLength={100} onChange={e=>edit(row,{genre:e.target.value})}/></label>
             <label>Tipo<select value={row.draft.kind} onChange={e=>edit(row,{kind:e.target.value as ImportDraft["kind"]})}><option>Filme</option><option>Série</option><option>Anime</option></select></label>
             {row.draft.kind!=="Filme"&&<><label>Obra<input value={row.draft.seriesTitle} onChange={e=>edit(row,{seriesTitle:e.target.value})} maxLength={250}/></label><label>Temporada<input type="number" min={1} value={row.draft.season} onChange={e=>edit(row,{season:Number(e.target.value)})}/></label><label>Episódio<input type="number" min={1} value={row.draft.episode} onChange={e=>edit(row,{episode:Number(e.target.value)})}/></label></>}
           </fieldset>}
@@ -112,7 +136,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
         {!rows.every(r=>r.draft)&&<button type="button" className="primary" onClick={identifyAll}>Identificar lote</button>}
         {rows.every(r=>r.draft)&&!rows.every(r=>r.status==="done")&&<>
           <label className="vc-check"><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/> Tenho autorização para distribuir todos estes vídeos.</label>
-          <button type="button" className="primary" disabled={!allowed||!valid} onClick={send}>{started?"Retomar pendentes":"Enviar lote para análise"}</button>
+          <button type="button" className="primary" disabled={!allowed||!valid} onClick={send}>{started||rows.some(r=>r.status==="error")?"Retomar pendentes":"Enviar lote para análise"}</button>
         </>}
         {started&&<><progress max={total} value={sent} aria-label="Progresso total"/><p>{rows.filter(r=>r.status==="done").length}/{rows.length} enviados · {Math.floor(sent/total*100)}% · Mantenha esta tela aberta.</p></>}
       </>}
