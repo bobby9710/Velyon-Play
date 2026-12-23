@@ -81,3 +81,5 @@
 .vc-batch-row .vc-line span{color:#c8b6ff;font-size:12px}
 @media(max-width:560px){.vc-batch-pickers,.vc-batch-fields{grid-template-columns:1fr}}
 .vc-batch-review{margin-top:12px;background:#201a30;padding:10px;border-radius:10px}
+
+.vc-batch-metadata{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px;align-items:start;margin:14px 0}.vc-batch-cover{aspect-ratio:2/3;display:grid;place-items:center;background:#211b2f;border-radius:8px;overflow:hidden;color:#aa9acf}.vc-batch-cover img{width:100%;height:100%;object-fit:cover}.vc-batch-metadata p{margin:4px 0 8px}.vc-batch-synopsis{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

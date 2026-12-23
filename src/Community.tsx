@@ -304,7 +304,7 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
           "Não foi possível consultar o armazenamento. Verifique sua conexão e tente novamente."}</p>
         <button type="button" data-focusable className="secondary" disabled={storage==="loading"} onClick={()=>void checkStorage()}>Verificar armazenamento</button>
       </div>}
-      {batchMode&&available&&<CommunityBatch identify={async name=>(await request(undefined,{action:"identify",fileName:name})).draft} onBusy={setBusy} onComplete={()=>load()}/>}
+      {batchMode&&available&&<CommunityBatch identify={async(name,hint)=>(await request(undefined,{action:"identify",fileName:name,hint})).draft} onBusy={setBusy} onComplete={()=>load()}/>}
       {!batchMode&&(!uploadMode||available)&&<form onSubmit={e=>{e.preventDefault();if(!busy)draft?send():identify()}}>
         <fieldset disabled={busy||(uploadMode&&!available)}>
           {uploadMode?<div>

@@ -35,6 +35,7 @@ test("limpa o nome de download sem perder episódios e busca somente o título r
   assert.equal(cleanCommunityName(file),"Não É Um Monstro");
   assert.equal(cleanCommunityName("Solo.Leveling.S02E04.1080p.WEB-DL.mp4"),"Solo Leveling S02E04");
   assert.equal(cleanCommunityName("1917.mp4"),"1917");
+  assert.equal(cleanCommunityName("Obra.Ficticia.2025.WEB-DL.1080p.x264.DUAL.5.1-ENCODER.mkv"),"Obra Ficticia 2025");
   process.env.TMDB_READ_TOKEN="fixture";
   const d=await identify("https://example.org/upload.mp4",file,async input=>{
     const query=new URL(input).searchParams.get("query");

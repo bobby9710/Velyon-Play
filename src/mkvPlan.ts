@@ -6,7 +6,7 @@ export function mkvDeviceLimit(memory?:number,mobile=false){
 export function browserMkvLimit(){
   return mkvDeviceLimit((navigator as Navigator&{deviceMemory?:number}).deviceMemory,/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
 }
-type Stream={index:number;codec_type:string;codec_name:string;pix_fmt?:string;width?:number;height?:number;level?:number;channels?:number;profile?:string;tags?:{language?:string};disposition?:{attached_pic?:number}};
+type Stream={index:number;codec_type:string;codec_name:string;codec_tag_string?:string;pix_fmt?:string;width?:number;height?:number;level?:number;channels?:number;profile?:string;tags?:{language?:string;title?:string};disposition?:{attached_pic?:number;default?:number;forced?:number}};
 export type Probe={streams:Stream[];format:{duration:string;format_name:string}};
 const video=(p:Probe)=>p.streams.filter(s=>s.codec_type==="video"&&!s.disposition?.attached_pic);
 const audio=(p:Probe)=>p.streams.filter(s=>s.codec_type==="audio");

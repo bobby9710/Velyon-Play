@@ -96,3 +96,28 @@ test("admin confirma seleção e aprova somente os itens escolhidos",async({page
   await expect(panel).toContainText("2 aprovado(s)");
   expect(approved).toEqual(["a","c"]);await expect(panel).toContainText("Vídeo b");
 });
+
+test("prévia dos metadados e nova busca antes de enviar o lote",async({page})=>{
+  const drafts=[];
+  await page.route("**/api/community",r=>{
+    if(r.request().method()==="GET")return r.fulfill({json:{list:[]}});
+    drafts.push(r.request().postDataJSON());
+    return r.fulfill({json:{draft:{title:"Obra fictícia",seriesTitle:"",kind:"Filme",season:1,episode:0,genre:"Drama",image:"https://example.org/poster.svg",description:"Sinopse fictícia",year:2025,durationMinutes:95,metadataSources:["TMDB"],url:""}}});
+  });
+  await page.route("https://example.org/poster.svg",r=>r.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100" height="150" fill="purple"/></svg>'}));
+  await page.route("**/api/storage",r=>r.fulfill({json:{enabled:true}}));
+  await page.goto("/");await page.locator("#app-sidebar").getByText("Comunidade",{exact:true}).click();
+  await page.getByRole("button",{name:"Enviar lote ou pasta"}).click();
+  const panel=page.locator(".vc-batch");
+  await panel.getByLabel("Selecionar vídeos").setInputFiles({name:"Obra.ficticia.2025.mkv",mimeType:"video/x-matroska",buffer:Buffer.from("fixture")});
+  await panel.getByRole("button",{name:"Identificar lote"}).click();
+  await expect(panel.getByAltText("Capa de Obra fictícia")).toBeVisible();
+  await expect(panel).toContainText("2025 · Drama · 95 min");
+  await expect(panel).toContainText("Sinopse fictícia");
+  await expect(panel.getByLabel("Ano")).toHaveValue("2025");
+  await panel.getByLabel("Título").fill("Título revisado");
+  await panel.getByRole("button",{name:"Buscar metadados novamente"}).click();
+  await expect(panel).toContainText("Metadados atualizados.");
+  expect(drafts[1].hint).toBe("Título revisado 2025");
+  await expect(panel.getByRole("button",{name:"Enviar lote para análise"})).toBeDisabled();
+});

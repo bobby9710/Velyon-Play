@@ -49,33 +49,40 @@ test("conversão em disco mantém vídeo H264, áudio 5.1, dois idiomas sem depe
     execFileSync("ffmpeg",["-v","error","-xerror","-i",dst,"-map","0:v","-map","0:a","-f","null","-"]);
   }finally{rmSync(root,{recursive:true,force:true})}
 });
-test("MKV grande é convertido no navegador e conserva a duração",async({},info)=>{
+test("MKV grande com áudio duplo e legendas é convertido no navegador e conserva a duração",async({},info)=>{
   test.setTimeout(600000);
   const root=info.outputPath("stream-large");mkdirSync(root,{recursive:true});const src=path.join(root,"Filme.mkv"),dst=path.join(root,"Filme.mp4");
   let context;
   try{
     // Synthetic CBR video yields real multi-GiB media, not a sparse placeholder.
     const seconds=Number(process.env.VELYON_LARGE_FIXTURE_SECONDS||360);
-    execFileSync("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=c=green:s=320x180:r=10","-t",String(seconds),"-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-b:v","45M","-minrate","45M","-maxrate","45M","-bufsize","45M","-x264-params","nal-hrd=cbr","-level","4.2",src]);
+    const sub=path.join(root,"pt.srt"),en=path.join(root,"en.srt");
+    writeFileSync(sub,"1\n00:00:01,000 --> 00:00:03,000\nLegenda teste\n");
+    writeFileSync(en,"1\n00:00:01,000 --> 00:00:03,000\nEnglish test\n");
+    execFileSync("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=c=green:s=320x180:r=10","-f","lavfi","-i","anullsrc=r=48000:cl=5.1","-f","lavfi","-i","sine=frequency=440","-i",sub,"-i",en,"-t",String(seconds),"-map","0:v","-map","1:a","-map","2:a","-map","3:s","-map","4:s","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-b:v","45M","-minrate","45M","-maxrate","45M","-bufsize","45M","-x264-params","nal-hrd=cbr","-level","4.2","-c:a:0","ac3","-c:a:1","aac","-c:s","srt","-metadata:s:a:0","language=por","-metadata:s:a:1","language=eng","-metadata:s:s:0","language=por","-metadata:s:s:1","language=eng",src]);
     const size=statSync(src).size;expect(size).toBeGreaterThan(1.8*1024**3);
     context=await chromium.launchPersistentContext(path.join(root,"profile"),{baseURL:"http://127.0.0.1:4173",acceptDownloads:true,downloadsPath:root,executablePath:process.env.VELYON_CHROMIUM_PATH||undefined});
     const page=context.pages()[0];await fixturePage(page);console.log("Quota de armazenamento:",await page.evaluate(()=>navigator.storage.estimate()));const result=await convert(page,src,undefined);
     expect(result.input).toBe(size);expect(result.output).toBeGreaterThan(size*.98);
     const p=probe(result.path);expect(p.streams[0].codec_name).toBe("h264");expect(Math.abs(Number(p.format.duration)-seconds)).toBeLessThan(1);
+    expect(p.streams.filter(s=>s.codec_type==="audio").map(s=>[s.codec_name,s.tags.language])).toEqual([["aac","por"],["aac","eng"]]);
+    expect(p.streams.filter(s=>s.codec_tag_string==="wvtt").map(s=>s.tags.language)).toEqual(["por","eng"]);
     for(const time of [0,seconds-2])execFileSync("ffmpeg",["-v","error","-xerror","-ss",String(time),"-i",result.path,"-t","1","-f","null","-"]);
     console.log("Tamanhos reais:",size,result.output,"bytes");
   }finally{await context?.close();rmSync(root,{recursive:true,force:true})}
 });
-test("legenda interna não é descartada pelo modo incremental",async({page},info)=>{
-  const root=info.outputPath("stream-sub");mkdirSync(root,{recursive:true});const src=path.join(root,"Filme.mkv"),sub=path.join(root,"Legenda.srt");
+test("legendas internas de texto são preservadas pelo modo incremental",async({page},info)=>{
+  test.setTimeout(180000);
+  const root=info.outputPath("stream-sub");mkdirSync(root,{recursive:true});const src=path.join(root,"Filme.mkv"),sub=path.join(root,"Legenda.srt"),dst=path.join(root,"Filme.mp4");
   try{
     writeFileSync(sub,"1\n00:00:00,100 --> 00:00:01,800\nLegenda fictícia\n");
-    execFileSync("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=s=160x90:r=10","-i",sub,"-t","2","-c:v","libx264","-c:s","srt",src]);
-    await fixturePage(page);await page.locator("#fixture-file").setInputFiles(src);
-    const result=await page.evaluate(async(workerUrl)=>{
-      const worker=new Worker(workerUrl,{type:"module"});try{return await new Promise(resolve=>{worker.onmessage=({data})=>{if(data.type==="error"||data.type==="done")resolve(data)};worker.postMessage({file:document.querySelector("#fixture-file").files[0],name:crypto.randomUUID()+".mp4"})})}finally{worker.terminate()}
-    },workerUrl);
-    expect(result.type).toBe("error");expect(result.message).toContain("legendas internas");
+    execFileSync("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=s=160x90:r=10","-i",sub,"-t","2","-c:v","libx264","-c:s","srt","-metadata:s:s:0","language=por",src]);
+    await fixturePage(page);await convert(page,src,dst,true);
+    const p=probe(dst);console.log(JSON.stringify(p.streams.map(s=>({codec:s.codec_name,tag:s.codec_tag_string,language:s.tags?.language}))));
+    const tracks=p.streams.filter(s=>s.codec_tag_string==="wvtt");expect(tracks).toHaveLength(1);
+    expect(tracks[0].tags.language).toBe("por");
+    const raw=execFileSync("ffprobe",["-v","error","-select_streams",String(tracks[0].index),"-show_packets","-show_data","-of","json",dst]);
+    expect(raw.toString()).toContain("Legenda");
   }finally{rmSync(root,{recursive:true,force:true})}
 });
 test("MKV real de aproximadamente 10 GB respeita o teto de saída sem upload parcial",async({},info)=>{
