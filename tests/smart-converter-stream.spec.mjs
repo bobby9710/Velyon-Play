@@ -2,6 +2,7 @@ import {test,expect,chromium} from "@playwright/test";
 import {execFileSync} from "node:child_process";
 import {mkdirSync,readdirSync,rmSync,statSync,writeFileSync,readFileSync} from "node:fs";
 import path from "node:path";
+import {readMp4Index,audioPatches,patchMp4Range,readTextSubtitleTracks} from "../scripts/mp4-playback.mjs";
 const assets=readdirSync("dist/assets");
 const workerUrl="/assets/"+assets.find(f=>/^mkvDisk\.worker-.*\.js$/.test(f));
 const converterUrl="/assets/"+assets.find(f=>/^mkvConvert-.*\.js$/.test(f));
@@ -122,14 +123,21 @@ test("MP4 convertido: áudio e legendas selecionáveis no player Velyon",async({
     writeFileSync(en,"1\n00:00:00,100 --> 00:00:05,000\nEnglish fixture\n");
     execFileSync("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=c=green:s=160x90:r=10","-f","lavfi","-i","sine=frequency=440","-f","lavfi","-i","sine=frequency=880","-i",pt,"-i",en,"-t","8","-map","0:v","-map","1:a","-map","2:a","-map","3:s","-map","4:s","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-c:s","srt","-metadata:s:a:0","language=por","-metadata:s:a:1","language=eng","-metadata:s:s:0","language=por","-metadata:s:s:1","language=eng",src]);
     await fixturePage(page);await convert(page,src,dst,true);
-    const title="Obra fictícia multifaixa",stream="https://video.blender.org/velyon-fixture.mp4",bytes=readFileSync(dst);
+    const title="Obra fictícia multifaixa",stream="https://drive.google.com/file/d/velyon-fixture1234/preview",bytes=readFileSync(dst);
+    const read=async(start,length)=>bytes.subarray(start,start+length),index=await readMp4Index(bytes.length,read);
+    const subtitles=await readTextSubtitleTracks(index,bytes.length,read);
+    const servedAudio=[];
     const item={id:"mkv-multitrack-test",title,kind:"Filme",genre:"Teste",description:"Teste",image:"https://example.org/cover.png",stream,license:"Teste",sourcePage:"https://example.org/fixture"};
     await page.route("**/catalog.json",r=>r.fulfill({json:{version:1,items:[item]}}));
-    await page.route(stream,r=>{
+    await page.route("**/api/community?playback=velyon-fixture1234*",r=>{
+      const query=new URL(r.request().url()).searchParams;
+      if(query.get("tracks")==="1")return r.fulfill({json:{audio:index.tracks.filter(t=>t.type==="soun").map(t=>({language:t.language})),subtitles}});
+      const selected=Number(query.get("audio")||"0"),patches=audioPatches(index,selected);
+      servedAudio.push(selected);
       const m=/^bytes=(\d+)-(\d*)$/.exec(r.request().headers().range||"");
-      if(!m)return r.fulfill({body:bytes,contentType:"video/mp4",headers:{"accept-ranges":"bytes"}});
+      if(!m)return r.fulfill({body:patchMp4Range(bytes,0,patches),contentType:"video/mp4",headers:{"accept-ranges":"bytes"}});
       const start=Number(m[1]),end=Math.min(m[2]?Number(m[2]):bytes.length-1,bytes.length-1);
-      return r.fulfill({status:206,body:bytes.subarray(start,end+1),contentType:"video/mp4",headers:{"accept-ranges":"bytes","content-range":`bytes ${start}-${end}/${bytes.length}`}});
+      return r.fulfill({status:206,body:patchMp4Range(bytes.subarray(start,end+1),start,patches),contentType:"video/mp4",headers:{"accept-ranges":"bytes","content-range":`bytes ${start}-${end}/${bytes.length}`}});
     });
     await page.goto("/");
     await page.getByRole("button",{name:"Pesquisar",exact:true}).first().click();
@@ -142,7 +150,21 @@ test("MP4 convertido: áudio e legendas selecionáveis no player Velyon",async({
     const audio=player.getByRole("combobox",{name:"Áudio"}),subs=player.getByRole("combobox",{name:"Legendas"});
     await expect.soft(audio.locator("option")).toHaveCount(2,{timeout:8000});
     await expect.soft(subs.locator("option")).toHaveCount(3,{timeout:8000});
-    if(await audio.count()&&await audio.locator("option").count()===2){await audio.selectOption({index:1});await expect(audio).toHaveValue("1");}
+    if(await audio.count()&&await audio.locator("option").count()===2){
+      await audio.selectOption({index:1});await expect(audio).toHaveValue("1");
+      await expect.poll(()=>servedAudio.includes(1)).toBeTruthy();
+      await expect.poll(()=>video.evaluate(v=>v.readyState)).toBeGreaterThanOrEqual(2);
+      const frequency=await video.evaluate(async v=>{
+        const ctx=new AudioContext(),source=ctx.createMediaElementSource(v),analyser=ctx.createAnalyser();
+        analyser.fftSize=4096;source.connect(analyser);analyser.connect(ctx.destination);
+        await ctx.resume();await v.play();
+        await new Promise(resolve=>setTimeout(resolve,500));
+        const data=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(data);
+        const peak=data.indexOf(Math.max(...data));const hz=peak*ctx.sampleRate/analyser.fftSize;
+        await ctx.close();return hz;
+      });
+      expect(Math.abs(frequency-880)).toBeLessThan(30);
+    }
     if(await subs.count()&&await subs.locator("option").count()===3){
       await subs.selectOption({index:1});
       await video.evaluate(v=>{v.currentTime=1;v.pause()});

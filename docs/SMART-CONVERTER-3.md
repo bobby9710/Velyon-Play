@@ -35,3 +35,21 @@ Local validation (2026-12-22): 2,024,481,888 → 2,024,463,475 bytes and 5,062,0
 - Teste local de remux em disco: MKV sintético 2.030.979.351 bytes, duração 360 s, H264, dois AAC em português e inglês e duas legendas em texto. Áudios foram decodificados separadamente (440 Hz e 880 Hz); o texto e o idioma de cada legenda foram inspecionados nos pacotes. É um teste do muxer em Node/FFmpeg, não a execução integral do worker browser.
 - O último cue podia se estender até o fim do MP4 em alguns leitores. A revisão preenche o intervalo final com cue transparente, preservando o tempo do último texto. O teste automatizado passa a verificar a duração, não só a presença da faixa.
 - O player agora expõe a seleção nativa de áudio em MP4 quando o navegador oferece AudioTrackList. A compatibilidade precisa ser comprovada no Chromium/WebView e nos demais clientes; a existência das faixas no contêiner não comprova que o player as reproduza ou permita trocá-las. O teste de aceitação com MP4 real convertido deve passar antes do merge.
+
+## Reprodução multifaixa — experimental (preview)
+O conversor incremental mantém as faixas no MP4 e grava um índice WebVTT
+limitado em uma caixa MP4 ignorável, evitando milhares de requisições somente
+para recuperar legendas. O reprodutor experimental usa HTTP Range em envios
+aprovados da Comunidade, e seleciona uma trilha AAC sem recodificação ou
+modificação do arquivo armazenado (as demais trilhas são marcadas como
+`free` na visão virtual do MP4). O servidor limita o índice, valida os
+intervalos e não aceita URLs arbitrárias. Links externos e arquivos que não
+integram o armazenamento gerenciado continuam no player oficial do Drive.
+
+A rota fica desligada por padrão e só aceita `VERCEL_ENV=preview` com
+`VELYON_MANAGED_PLAYBACK=1`. O frontend experimental usa
+`VITE_MANAGED_PLAYBACK=1`. Antes de habilitar produção, é obrigatório validar
+reprodução real do Drive, troca de áudio/legenda com mídia de mais de 1,8 GiB,
+consumo de banda/latência e compatibilidade física Android/TV. A simulação
+Playwright não substitui a validação do Drive. MP4 fragmentado, legendas
+gráficas ou tabelas/edições incompatíveis não são silenciosamente aceitos.

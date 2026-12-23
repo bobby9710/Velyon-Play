@@ -1,3 +1,4 @@
+import {subtitleTrailer} from "./subtitleTrailer";
 import {BlobSource,Conversion,Input,MATROSKA,MP4,Mp4OutputFormat,Output,StreamTarget,TextSubtitleSource} from "mediabunny";
 import {FFmpeg,FFFSType} from "@ffmpeg/ffmpeg";
 import coreURL from "@ffmpeg/core?url";
@@ -99,6 +100,12 @@ async function run(file:File,name:string){
       await Promise.all([c.execute(),...sources.map(async({source,text})=>{await source.add(text);source.close()})]);
       await output.finalize();
     }else await c.execute();
+    if(subtitles.length){
+      const trailer=subtitleTrailer(subtitles.map(({stream,text})=>({language:stream.tags?.language&&/^[a-z]{3}$/.test(stream.tags.language)?stream.tags.language:"und",vtt:text})));
+      if(size+trailer.length>smartMp4Limit)throw Error("O MP4 excederia 5 GiB, limite atual de envio.");
+      if(writer.write(trailer,{at:size})!==trailer.length)throw Error("Não foi possível salvar o índice de legendas.");
+      size+=trailer.length;
+    }
     writer.truncate(size);writer.flush();writer.close();writer=undefined;
     const result=await handle.getFile();
     validation=new Input({source:new BlobSource(result),formats:[MP4]});

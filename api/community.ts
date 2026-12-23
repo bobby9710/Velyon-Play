@@ -1,3 +1,4 @@
+import {communityPlayback} from "../scripts/community-playback.ts";
 import {shorts} from "../scripts/shorts.ts";
 import {shareApproved,DriveError,type Managed} from "../scripts/storage-drive.ts";
 import {cleanCommunityName} from "../scripts/community-title.ts";
@@ -150,7 +151,9 @@ export default async function handler(req:any,res:any){
   const cover=req.method==="GET"&&typeof req.query?.cover==="string";
   if(!owner&&!admin&&!cover)return res.status(401).json({error:"Entre na sua conta para participar."});
   if(req.headers.authorization&&!admin)return res.status(403).json({error:"Acesso administrativo inválido."});
-  if(!["GET","POST"].includes(req.method))return res.status(405).end();
+  const playback=typeof req.query?.playback==="string";
+  if(playback&&!owner)return res.status(401).end();
+  if(!["GET","POST"].includes(req.method)&&!(playback&&req.method==="HEAD"))return res.status(405).end();
   if(req.method==="POST"&&!admin&&!isAccountOrigin(req.headers.origin,req.headers.host))return res.status(403).end();
   const environment=process.env.VERCEL_ENV||"development";
   const uri=process.env.VELYON_MONGODB_URI?.trim();
@@ -158,6 +161,7 @@ export default async function handler(req:any,res:any){
   try{
     client??=new MongoClient(uri,{maxPoolSize:4,serverSelectionTimeoutMS:5000,ignoreUndefined:true});
     const db=client.db("velyon_play");
+    if(playback)return await communityPlayback(db,req,res,environment,req.query.playback);
     if(cover)return await serveCover(db,res,req.query.cover,environment,owner,admin);
     if(req.query?.shorts==="1"){
       if(!owner&&!(admin&&req.query.kids==="1"&&req.query.manage==="1"))return res.status(401).end();
