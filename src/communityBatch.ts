@@ -1,6 +1,7 @@
-import {isMkv,maxMkvBytes} from "./mkvPlan.ts";
+import {isMkv} from "./mkvPlan.ts";
 import type {ImportDraft} from "./catalogImport";
 export const batchLimit=50;
+export const maxMkvInputBytes=10*1024**3;
 export const dailyUploadFiles=200;
 export const maxUploadBytes=5*1024**3;
 export const dailyUploadBytes=100*1024**3;
@@ -20,13 +21,13 @@ export function uploadCandidates(files:Iterable<File>,options:{folder?:boolean;m
   for(const f of files){
     const name=f.webkitRelativePath||f.name;
     const key=name.normalize("NFC").toLowerCase()+":"+f.size;
-    const limit=isMkv(f.name)?options.mkvLimit??maxMkvBytes:maxUploadBytes;
+    const limit=isMkv(f.name)?options.mkvLimit??maxMkvInputBytes:maxUploadBytes;
     let failure:Omit<RejectedFile,"name">|undefined;
     if(!/\.(mp4|webm|mkv)$/i.test(f.name))failure={code:"format",reason:"Arquivo auxiliar ou formato não suportado."};
     else if((options.folder??!!f.webkitRelativePath)&&auxiliaryVideo(name))failure={code:"auxiliary",reason:"Vídeo auxiliar (tutorial, amostra, trailer ou extra)."};
     else if(!/^.{1,230}\.(mp4|webm|mkv)$/i.test(f.name))failure={code:"name",reason:"Nome inválido ou muito longo."};
     else if(!f.size)failure={code:"empty",reason:"Arquivo vazio."};
-    else if(f.size>limit)failure={code:"size",reason:"Tamanho "+(f.size/1024**3).toFixed(2)+" GiB excede "+(limit/1024**3).toFixed(2)+" GiB"+(isMkv(f.name)?" para conversão no navegador. Use o conversor local.":".")};
+    else if(f.size>limit)failure={code:"size",reason:"Tamanho "+(f.size/1024**3).toFixed(2)+" GiB excede "+(limit/1024**3).toFixed(2)+" GiB"+(isMkv(f.name)?" para o processamento selecionado.":".")};
     else if(seen.has(key))failure={code:"duplicate",reason:"Arquivo duplicado."};
     if(failure){rejected.push({name,...failure});continue}
     seen.add(key);accepted.push(f);

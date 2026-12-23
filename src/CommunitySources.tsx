@@ -7,7 +7,8 @@ const formats=[
   ["Google Drive","Compartilhe um arquivo de vídeo como leitor com qualquer pessoa que tenha o link. Cole o link do arquivo, não da pasta."],
   ["MP4","Cole o endereço HTTPS direto do arquivo .mp4."],
   ["WebM","Cole o endereço HTTPS direto do arquivo .webm."],
-  ["M3U8","Cole o endereço HTTPS direto da lista de reprodução HLS (.m3u8)."]
+  ["M3U8","Cole o endereço HTTPS direto da lista de reprodução HLS (.m3u8)."],
+  ["MKV","Link HTTPS direto. O player nativo pode abrir MKV; a web e a TV dependem dos codecs. Prefira converter para MP4 para maior compatibilidade."]
 ];
 function SourceIcon({index}:{index:number}){
   if(index===0)return <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -19,8 +20,8 @@ function SourceIcon({index}:{index:number}){
     <path fill="#ffba00" d="M16 2l8 14h-8l-4-7z"/><path fill="#2684fc" d="M8 16h8l4 7H4z"/>
     <path fill="#0066da" d="M0 16h8l-4 7z"/><path fill="#ea4335" d="M16 16h8l-4 7z"/>
   </svg>;
-  const Icon=[FileVideo,Film,ListVideo][index-2];
-  return <Icon aria-hidden="true" color={["#b69aff","#61d3ff","#63dfba"][index-2]}/>;
+  const Icon=[FileVideo,Film,ListVideo,FileVideo][index-2];
+  return <Icon aria-hidden="true" color={["#b69aff","#61d3ff","#63dfba","#a78bfa"][index-2]}/>;
 }
 function detect(value:string){
   try{

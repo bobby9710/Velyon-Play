@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState} from "react";
 import {FolderOpen,Upload,Trash2} from "lucide-react";
 import {transferFile,type Transfer} from "./storageUpload";
-import {batchLimit,dailyUploadFiles,dailyUploadBytes,exceedsBatchUploadLimit,uploadCandidates,episodeCoordinates,episodeKey,normalizedTitle,type RejectedFile} from "./communityBatch";
-import {isMkv,browserMkvLimit} from "./mkvPlan";
+import {batchLimit,maxMkvInputBytes,dailyUploadFiles,dailyUploadBytes,exceedsBatchUploadLimit,uploadCandidates,episodeCoordinates,episodeKey,normalizedTitle,type RejectedFile} from "./communityBatch";
+import {isMkv} from "./mkvPlan";
+import {releaseConvertedFile} from "./mkvDisk";
 import type {ImportDraft} from "./catalogImport";
 type Row={id:number;file:File;draft?:ImportDraft;ref:{current?:Transfer;prepared?:File};sent:number;conversion?:number;status:"queued"|"converting"|"uploading"|"done"|"error";error?:string};
 type Props={identify:(name:string)=>Promise<ImportDraft>;onComplete:()=>Promise<void>;onBusy:(value:boolean)=>void};
@@ -21,7 +22,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   },[busy]);
   function choose(files:FileList|null,folder=false){
     if(!files||lock.current)return;
-    const result=uploadCandidates(Array.from(files),{folder,mkvLimit:browserMkvLimit()});
+    const result=uploadCandidates(Array.from(files),{folder});
     const bytes=result.files.reduce((n,f)=>n+f.size,0);
     if(exceedsBatchUploadLimit(result.files.length,bytes)){setNotice("Selecione até "+batchLimit+" vídeos e "+dailyUploadBytes/1024**3+" GiB por lote.");return}
     setRejected(result.rejected);
@@ -70,7 +71,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
           const file=row.ref.prepared||row.file;
           patch(row.id,{status:"uploading"});
           await transferFile(file,row.draft!,row.ref,sent=>patch(row.id,{sent:Math.min(row.file.size,Math.floor(sent/file.size*row.file.size))}));
-          delete row.ref.prepared;
+          await releaseConvertedFile(row.ref.prepared);delete row.ref.prepared;
           patch(row.id,{status:"done",sent:row.file.size})
         }catch(e){
           failed++;patch(row.id,{status:"error",error:(e as Error).message});
@@ -86,8 +87,8 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   const total=rows.reduce((n,r)=>n+r.file.size,0),sent=rows.reduce((n,r)=>n+r.sent,0),started=rows.some(r=>r.ref.current||r.ref.prepared||r.status==="done");
   function edit(row:Row,change:Partial<ImportDraft>){if(row.draft&&!row.ref.current&&row.status!=="done")patch(row.id,{draft:{...row.draft,...change}})}
   return <div className="vc-batch">
-    <p>Até {batchLimit} vídeos por lote, {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia. MP4/WebM: até 5 GiB. MKV no navegador: até {Math.round(browserMkvLimit()/1024**2)} MiB. Áudio até 5.1 e legendas de texto compatíveis.</p>
-    <p><a href="/tools/velyon-smart-converter.py" download>Baixar conversor local para MKV grandes</a> · <a href="/tools/velyon-smart-converter.txt" target="_blank" rel="noreferrer">Como usar</a></p>
+    <p>Até {batchLimit} vídeos por lote, {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia. MP4/WebM: até 5 GiB. MKV: até {maxMkvInputBytes/1024**3} GiB de entrada, convertido automaticamente conforme codecs e espaço disponível; MP4 final até 5 GiB.</p>
+    <p>Não é necessário instalar conversor. Arquivos incompatíveis são informados sem envio.</p>
     <fieldset disabled={busy}>
       {!started&&<div className="vc-batch-pickers">
         <label><Upload size={18}/> Selecionar vídeos<input type="file" multiple accept=".mp4,.webm,.mkv" data-focusable onChange={e=>{choose(e.target.files);e.target.value=""}}/></label>

@@ -13,6 +13,8 @@ test("identifica fontes e preserva coordenadas do episódio",async()=>{
   assert.throws(()=>normalizeLink("https://drive.google.com/drive/folders/example"));
   assert.throws(()=>normalizeLink("http://example.org/file.mp4"));
   assert.throws(()=>normalizeLink("https://127.0.0.1/video.mp4"));
+  assert.equal(normalizeLink("https://example.org/filme.mkv"),"https://example.org/filme.mkv");
+  assert.throws(()=>normalizeLink("https://127.0.0.1/video.mkv"));
   process.env.TMDB_READ_TOKEN="fixture";
   const draft=await identify(url,"",async input=>String(input).includes("drive.google.com")
     ?new Response("<title>Minha.Serie.S02E04.Piloto.mp4 - Google Drive</title>")

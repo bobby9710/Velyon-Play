@@ -24,7 +24,9 @@ test("comunidade envia, revisa e publica sem expor a fila no catálogo",async({p
   const nav=name=>page.locator("#app-sidebar").getByRole("button",{name,exact:true}).click();
   await nav("Comunidade");
   const sources=page.getByRole("group",{name:"Fontes e formatos aceitos"});
-  await expect(sources.getByRole("button")).toHaveCount(5);
+  await expect(sources.getByRole("button")).toHaveCount(6);
+  await sources.getByText("MKV",{exact:true}).click();
+  await expect(page.locator("#vc-help")).toContainText("player nativo");
   await sources.getByText("Google Drive").click();
   await expect(page.getByLabel("Link do vídeo",{exact:true})).toBeFocused();
   await expect(page.locator("#vc-help")).toContainText("leitor");

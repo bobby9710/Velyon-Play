@@ -21,8 +21,8 @@ export function normalizeLink(input:string){
   const drive=drivePreview(url.href);
   if(drive)return drive;
   if(url.hostname==="drive.google.com")throw Error("Envie um arquivo do Drive, não uma pasta.");
-  if(!/\.(mp4|webm|m3u8)$/i.test(url.pathname)||!url.hostname.includes(".")||/^(?:\d+\.){3}\d+$|\.(local|localhost|internal)$/i.test(url.hostname))
-    throw Error("Use um vídeo do YouTube, um arquivo público do Drive ou um link HTTPS MP4, WebM ou M3U8.");
+  if(!/\.(mp4|webm|mkv|m3u8)$/i.test(url.pathname)||!url.hostname.includes(".")||/^(?:\d+\.){3}\d+$|\.(local|localhost|internal)$/i.test(url.hostname))
+    throw Error("Use um vídeo do YouTube, um arquivo público do Drive ou um link HTTPS MP4, WebM, MKV ou M3U8.");
   url.hash="";
   return url.href;
 }

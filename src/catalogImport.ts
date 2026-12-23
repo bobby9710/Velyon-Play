@@ -82,7 +82,7 @@ function filename(url: string) {
   const leaf = new URL(url).pathname.split("/").pop() ?? "";
   let decoded = leaf;
   try { decoded = decodeURIComponent(leaf); } catch {}
-  return decoded.replace(/\.(?:mp4|webm|m3u8)$/i, "").replace(/_/g, " ").slice(0, 250);
+  return decoded.replace(/\.(?:mp4|webm|mkv|m3u8)$/i, "").replace(/_/g, " ").slice(0, 250);
 }
 
 export function draftFromSource(url: string, metadata?: Partial<Pick<ImportDraft, "original" | "description" | "image" |

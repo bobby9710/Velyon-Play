@@ -40,6 +40,13 @@ test("pasta ignora tutoriais e extras antes de validar tamanho, sem perder os ep
   ],{folder:true,mkvLimit:1280*1024**2});
   assert.deepEqual(result.files.map(f=>f.name),["Obra S01E02.mp4"]);
   assert.deepEqual(result.rejected.map(f=>f.code),["size","auxiliary","auxiliary","auxiliary","format"]);
-  assert.match(result.rejected[0].reason,/conversor local/);
+  assert.match(result.rejected[0].reason,/processamento selecionado/);
   assert.equal(uploadCandidates([file("Tutorial de arte.mp4",500)],{folder:false}).files.length,1);
+});
+
+test("aceita MKV de 1,9, 5 e 10 GiB como entrada sem alterar a cota MP4",()=>{
+  const mkv=(size)=>({name:"Filme.mkv",size,webkitRelativePath:""});
+  for(const size of [1.9,5,10].map(n=>Math.floor(n*1024**3)))assert.equal(uploadCandidates([mkv(size)]).files.length,1);
+  assert.equal(uploadCandidates([mkv(10*1024**3+1)]).rejected[0].code,"size");
+  assert.equal(uploadCandidates([{...mkv(5*1024**3+1),name:"Filme.mp4"}]).rejected[0].code,"size");
 });
