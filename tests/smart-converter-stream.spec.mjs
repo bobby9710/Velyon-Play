@@ -127,7 +127,7 @@ test("MP4 convertido: áudio e legendas selecionáveis no player Velyon",async({
     const read=async(start,length)=>bytes.subarray(start,start+length),index=await readMp4Index(bytes.length,read);
     const subtitles=await readTextSubtitleTracks(index,bytes.length,read);
     const servedAudio=[];
-    const item={id:"mkv-multitrack-test",title,kind:"Filme",genre:"Teste",description:"Teste",image:"https://example.org/cover.png",stream,license:"Teste",sourcePage:"https://example.org/fixture"};
+    const item={id:"mkv-multitrack-test",title,kind:"Filme",genre:"Teste",description:"Teste",image:"https://example.org/cover.png",stream,license:"Teste",sourcePage:"https://example.org/fixture",audioLanguages:["pt-BR","en"],subtitleLanguages:["pt-BR","en"],durationMinutes:8/60};
     await page.route("**/catalog.json",r=>r.fulfill({json:{version:1,items:[item]}}));
     await page.route("**/api/community?playback=velyon-fixture1234*",r=>{
       const query=new URL(r.request().url()).searchParams;
@@ -142,7 +142,9 @@ test("MP4 convertido: áudio e legendas selecionáveis no player Velyon",async({
     await page.goto("/");
     await page.getByRole("button",{name:"Pesquisar",exact:true}).first().click();
     await page.getByLabel("Pesquisar no catálogo").fill(title);
-    await page.locator(".media-card").filter({hasText:title}).first().click();
+    const card=page.locator(".media-card").filter({hasText:title}).first();
+    await expect(card).toBeVisible({timeout:15000});
+    await card.click();
     await page.getByRole("dialog").getByRole("button",{name:"Assistir",exact:true}).click();
     const player=page.locator(".player-overlay"),video=player.locator("video");
     await expect.poll(()=>video.evaluate(v=>v.readyState)).toBeGreaterThanOrEqual(2);
