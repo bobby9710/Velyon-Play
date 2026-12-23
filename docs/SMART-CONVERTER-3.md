@@ -30,3 +30,8 @@ Local validation (2026-12-22): 2,024,481,888 → 2,024,463,475 bytes and 5,062,0
 - O conversor incremental extrai legendas internas de texto em WebVTT por WORKERFS (limites de memória explícitos), incorpora as faixas no MP4 e valida quantidade e idiomas antes do envio. O vídeo original nunca é alterado. Legendas gráficas continuam bloqueadas, e estilos ASS/SSA podem não ser mantidos.
 - A presença da faixa WebVTT no contêiner não garante que todos os players/clientes a exponham. Validar seleção e renderização de legendas em dispositivos reais antes de liberar em produção.
 - Testes sintéticos cobrem áudio duplo com legendas em dois idiomas, metadados em lote e integridade de saída. O fluxo continua sujeito à autorização de distribuição e aprovação administrativa.
+
+### Gate de reprodução multifaixa
+- Teste local de remux em disco: MKV sintético 2.030.979.351 bytes, duração 360 s, H264, dois AAC em português e inglês e duas legendas em texto. Áudios foram decodificados separadamente (440 Hz e 880 Hz); o texto e o idioma de cada legenda foram inspecionados nos pacotes. É um teste do muxer em Node/FFmpeg, não a execução integral do worker browser.
+- O último cue podia se estender até o fim do MP4 em alguns leitores. A revisão preenche o intervalo final com cue transparente, preservando o tempo do último texto. O teste automatizado passa a verificar a duração, não só a presença da faixa.
+- O player agora expõe a seleção nativa de áudio em MP4 quando o navegador oferece AudioTrackList. A compatibilidade precisa ser comprovada no Chromium/WebView e nos demais clientes; a existência das faixas no contêiner não comprova que o player as reproduza ou permita trocá-las. O teste de aceitação com MP4 real convertido deve passar antes do merge.

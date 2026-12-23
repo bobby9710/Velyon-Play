@@ -34,3 +34,15 @@ export function validateConversion(before:Probe,after:Probe){
     if(old.length!==now.length||now.some((s,i)=>!codec(s)||(s.codec_type==="audio"&&s.channels!==old[i].channels)||(old[i].tags?.language&&old[i].tags?.language!=="und"&&old[i].tags?.language!==s.tags?.language)))throw Error("A conversão não preservou todas as faixas de áudio ou legendas.");
   }
 }
+
+// Some MP4 readers extend the final subtitle sample to the movie duration.
+// A transparent trailing cue stops the final real subtitle at its original end.
+export function finishWebVtt(text:string,durationSeconds:number){
+  const timestamps=[...text.matchAll(/^[ \t]*(?:(?:\d{2,}:)?\d{2}:\d{2}\.\d{3})[ \t]+-->[ \t]+((?:\d{2,}:)?\d{2}:\d{2}\.\d{3})(?:[ \t]|$)/gm)];
+  const toMs=(stamp:string)=>stamp.split(":").reduce((n,v)=>n*60+Number(v),0)*1000;
+  const end=Math.round(timestamps.reduce((max,m)=>Math.max(max,toMs(m[1])),0));
+  const duration=Math.round(durationSeconds*1000);
+  const fmt=(ms:number)=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,"0")).join(":")+"."+String(ms%1000).padStart(3,"0");
+  if(!timestamps.length||!Number.isFinite(duration)||end<=0)throw Error("Não foi possível validar os tempos das legendas.");
+  return text.trimEnd()+"\n\n"+(duration>end+1?fmt(end)+" --> "+fmt(duration)+"\n\u200B\n\n":"");
+}

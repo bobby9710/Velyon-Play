@@ -3,7 +3,7 @@ import {FFmpeg,FFFSType} from "@ffmpeg/ffmpeg";
 import coreURL from "@ffmpeg/core?url";
 import wasmURL from "@ffmpeg/core/wasm?url";
 import {conversionFolder,smartMp4Limit} from "./mkvDiskStorage";
-import type {Probe} from "./mkvPlan";
+import {finishWebVtt,type Probe} from "./mkvPlan";
 
 const scope=self as unknown as {onmessage:((e:MessageEvent<{file:File;name:string}>)=>void)|null;postMessage:(value:unknown)=>void};
 const message=(type:string,fields:object={})=>scope.postMessage({type,...fields});
@@ -34,7 +34,7 @@ async function probe(file:File,extract=false):Promise<{info:Probe;subtitles:{str
         if(typeof data==="string"||data.byteLength>=subtitleLimit||(total+=data.byteLength)>32*1024**2)throw Error("Legendas acima do limite seguro de conversão.");
         const text=new TextDecoder().decode(data);
         if(!text.startsWith("WEBVTT")||!text.includes("-->"))throw Error("Não foi possível preservar uma faixa de legendas vazia ou inválida.");
-        subtitles.push({stream,text:text.trimEnd()+"\n\n"});
+        subtitles.push({stream,text:finishWebVtt(text,Number(info.format.duration))});
         await ff.deleteFile(path);
       }
     }

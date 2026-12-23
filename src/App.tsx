@@ -102,6 +102,12 @@ function episodeCode(item: Item) {
 function progressOf(id:string){try{return Math.max(0,Number(localStorage.getItem(profileKey("velyon-progress-" + id)))||0)}catch{return 0}}
 function Brand(){return <div className="brand"><img className="brand-icon" src={iconUrl} alt=""/><span>Velyon <b>Play</b></span></div>}
 type TrackPreference = { lang?: string; name?: string };
+type NativeAudioTrack={enabled:boolean;language?:string;label?:string};
+type NativeAudioTrackList=EventTarget&ArrayLike<NativeAudioTrack>;
+function nativeAudioTracks(video:HTMLVideoElement|undefined|null){
+  return (video as (HTMLVideoElement&{audioTracks?:NativeAudioTrackList})|undefined|null)?.audioTracks;
+}
+
 function trackPreference(kind: "audio" | "subtitle"): TrackPreference | "off" | undefined {
   try { return JSON.parse(localStorage.getItem(profileKey("velyon-track-" + kind)) || "null") ?? undefined; }
   catch { return undefined; }
@@ -123,6 +129,11 @@ setAudio([]); setSubs([]); setLevels([]); setQuality(-1); setResolution(0);setSu
 const nativeTracks=()=>Array.from(v.textTracks).filter(t=>t.kind==="subtitles"||t.kind==="captions");
 const syncNativeTracks=()=>{if(hls)return;const tracks=nativeTracks();tracks.forEach((t,i)=>{t.mode=i===subtitleChoice.current?"showing":"disabled"});setSubs(tracks.map((t,id)=>({id,name:t.label||t.language||"Legenda "+(id+1)})))};
 v.textTracks.addEventListener("addtrack",syncNativeTracks);v.addEventListener("loadedmetadata",syncNativeTracks);
+const syncNativeAudio=()=>{if(hls)return;const tracks=Array.from(nativeAudioTracks(v)||[]);setAudio(tracks.map((t,id)=>({id,name:t.label||t.language||"Áudio "+(id+1)})));setAudioId(tracks.findIndex(t=>t.enabled))};
+const nativeAudioList=nativeAudioTracks(v);
+nativeAudioList?.addEventListener("addtrack",syncNativeAudio);nativeAudioList?.addEventListener("removetrack",syncNativeAudio);nativeAudioList?.addEventListener("change",syncNativeAudio);
+v.addEventListener("loadedmetadata",syncNativeAudio);
+
 const start = async () => {
   const isHls = /\.m3u8(?:$|[?#])/i.test(source);
   const nativeHls = v.canPlayType("application/vnd.apple.mpegurl");
@@ -151,7 +162,7 @@ engine.current=hls;const refresh=()=>{if(!hls)return;if(subtitleChoice.current==
   });
 };
 void start().catch(error);
-return()=>{disposed=true;clearTimeout(timer);clearTimeout(startup);save(failed);v.removeEventListener("loadedmetadata",restore);v.removeEventListener("timeupdate",saveProgress);v.removeEventListener("ended",saveProgress);v.removeEventListener("ended",next);clearInterval(watchdog);v.removeEventListener("ended",liveEnded);v.removeEventListener("timeupdate",progress);v.removeEventListener("playing",playing);v.removeEventListener("waiting",waiting);v.removeEventListener("error",error);v.textTracks.removeEventListener("addtrack",syncNativeTracks);v.removeEventListener("loadedmetadata",syncNativeTracks);hls?.destroy();engine.current=null;v.pause();v.removeAttribute("src");v.load()}},[item.id,live,attempt,source]);
+return()=>{disposed=true;clearTimeout(timer);clearTimeout(startup);save(failed);v.removeEventListener("loadedmetadata",restore);v.removeEventListener("timeupdate",saveProgress);v.removeEventListener("ended",saveProgress);v.removeEventListener("ended",next);clearInterval(watchdog);v.removeEventListener("ended",liveEnded);v.removeEventListener("timeupdate",progress);v.removeEventListener("playing",playing);v.removeEventListener("waiting",waiting);v.removeEventListener("error",error);v.textTracks.removeEventListener("addtrack",syncNativeTracks);v.removeEventListener("loadedmetadata",syncNativeTracks);nativeAudioList?.removeEventListener("addtrack",syncNativeAudio);nativeAudioList?.removeEventListener("removetrack",syncNativeAudio);nativeAudioList?.removeEventListener("change",syncNativeAudio);v.removeEventListener("loadedmetadata",syncNativeAudio);hls?.destroy();engine.current=null;v.pause();v.removeAttribute("src");v.load()}},[item.id,live,attempt,source]);
 if(!source&&!refreshing&&(item.youtubeId||item.spallaLiveId))return <EmbeddedPlayer item={item} onClose={onClose} onPrevious={onPrevious} onNext={onNext} nextTitle={nextTitle} autoAdvance={autoAdvance} onChannel={onChannel}/>;
 return <div className={"player-overlay premium-player"+(live?" live-player":!isMusic(item)?" vod-player":"")+(item.driveId?" drive-video":"")+(controlsVisible?"":" controls-hidden")} ref={frame} onPointerMove={reveal} onPointerDown={reveal} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd} onTouchCancel={swipe.onTouchCancel} onKeyDown={reveal} onFocus={reveal}><header><button autoFocus data-focusable aria-label="Voltar" onClick={onClose}><ArrowLeft/><span className="live-control-text"> Voltar</span></button><strong>{item.title}</strong>{live&&<><span className="live-label">AO VIVO</span><button className="channel-skip" data-focusable aria-label="Canal anterior" title="Canal anterior" onClick={()=>onChannel?.(-1)}><ArrowLeft/><span className="live-control-text"> Anterior</span></button><button className="channel-skip" data-focusable aria-label="Próximo canal" title="Próximo canal" onClick={()=>onChannel?.(1)}><ChevronRight/><span className="live-control-text"> Próximo</span></button></>}<>{!live&&onPrevious&&<button data-focusable aria-label="Episódio anterior" onClick={onPrevious}><ArrowLeft/> Anterior</button>}{!live&&onNext&&<button data-focusable aria-label="Próximo episódio" onClick={onNext}>Próximo <ChevronRight/></button>}</>{episodePicker}<button data-focusable aria-label={document.fullscreenElement?"Sair da tela cheia":"Tela cheia"} onClick={toggleFullscreen}><Maximize size={17}/><span className="live-control-text">{document.fullscreenElement?"Sair da tela cheia":"Tela cheia"}</span></button><button data-focusable aria-label="Reconectar" onClick={retry}><RotateCw size={17}/><span className="live-control-text">Reconectar</span></button></header>{source?<><div className={"premium-stage"+(item.kind==="Canal"?" smart-live-stage":!isMusic(item)?" smart-vod-stage":"")}><video ref={ref} onVolumeChange={e=>setMuted(e.currentTarget.muted)} crossOrigin={item.cloudDrive?"use-credentials":undefined} style={{objectFit:item.kind==="Canal"||fit==="auto"?"contain":fit,transform:item.kind==="Canal"||fit==="auto"?`scale(${fitZoom})`:undefined}} autoPlay playsInline onClick={()=>{if(!controlsVisible)reveal();else togglePlayback()}} onPlay={()=>{setPaused(false);setShowNext(false)}} onPause={()=>setPaused(true)} onTimeUpdate={e=>{setClock(e.currentTarget.currentTime);setResolution(e.currentTarget.videoHeight)}} onDurationChange={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}/></div>{item.intro && !live && clock >= item.intro.start && clock < item.intro.end && item.intro.end < duration &&
   <button data-focusable className="primary skip-intro" onClick={()=>{if(ref.current && item.intro) ref.current.currentTime=item.intro.end}}>Pular abertura</button>}
@@ -164,6 +175,13 @@ if(hls?.audioTracks[n]) {
   rememberTrack("audio", hls.audioTracks[n]);
   hls.audioTrack=n;
   setAudioId(n);
+} else if(!hls&&ref.current) {
+  const tracks=Array.from(nativeAudioTracks(ref.current)||[]);
+  if(tracks[n]){
+    tracks.forEach((t,i)=>{t.enabled=i===n});
+    rememberTrack("audio",{lang:tracks[n].language,name:tracks[n].label});
+    setAudioId(n);
+  }
 }}}>{audio.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>}{subs.length>0&&<select data-focusable aria-label="Legendas" value={subId} onChange={e=>{const n=Number(e.target.value);const hls=engine.current;
 if(hls && (n===-1 || hls.subtitleTracks[n])) {
   subtitleChoice.current=n;

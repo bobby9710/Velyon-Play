@@ -1,6 +1,6 @@
 import {test,expect,chromium} from "@playwright/test";
 import {execFileSync} from "node:child_process";
-import {mkdirSync,readdirSync,rmSync,statSync,writeFileSync} from "node:fs";
+import {mkdirSync,readdirSync,rmSync,statSync,writeFileSync,readFileSync} from "node:fs";
 import path from "node:path";
 const assets=readdirSync("dist/assets");
 const workerUrl="/assets/"+assets.find(f=>/^mkvDisk\.worker-.*\.js$/.test(f));
@@ -67,7 +67,7 @@ test("MKV grande com áudio duplo e legendas é convertido no navegador e conser
     const p=probe(result.path);expect(p.streams[0].codec_name).toBe("h264");expect(Math.abs(Number(p.format.duration)-seconds)).toBeLessThan(1);
     expect(p.streams.filter(s=>s.codec_type==="audio").map(s=>[s.codec_name,s.tags.language])).toEqual([["aac","por"],["aac","eng"]]);
     expect(p.streams.filter(s=>s.codec_tag_string==="wvtt").map(s=>s.tags.language)).toEqual(["por","eng"]);
-    for(const time of [0,seconds-2])execFileSync("ffmpeg",["-v","error","-xerror","-ss",String(time),"-i",result.path,"-t","1","-f","null","-"]);
+    for(const time of [0,seconds-2])execFileSync("ffmpeg",["-v","error","-xerror","-ss",String(time),"-i",result.path,"-t","1","-map","0:v","-map","0:a","-f","null","-"]);
     console.log("Tamanhos reais:",size,result.output,"bytes");
   }finally{await context?.close();rmSync(root,{recursive:true,force:true})}
 });
@@ -82,7 +82,10 @@ test("legendas internas de texto são preservadas pelo modo incremental",async({
     const tracks=p.streams.filter(s=>s.codec_tag_string==="wvtt");expect(tracks).toHaveLength(1);
     expect(tracks[0].tags.language).toBe("por");
     const raw=execFileSync("ffprobe",["-v","error","-select_streams",String(tracks[0].index),"-show_packets","-show_data","-of","json",dst]);
-    expect(raw.toString()).toContain("Legenda");
+    const packets=JSON.parse(raw).packets;
+    const cue=packets.find(p=>p.data?.includes("Legenda"));
+    expect(cue).toBeTruthy();
+    expect(Math.abs(Number(cue.duration_time)-1.7)).toBeLessThan(.06);
   }finally{rmSync(root,{recursive:true,force:true})}
 });
 test("MKV real de aproximadamente 10 GB respeita o teto de saída sem upload parcial",async({},info)=>{
@@ -108,4 +111,42 @@ test("MKV real de aproximadamente 10 GB respeita o teto de saída sem upload par
     });
     expect(count).toBe(0);console.log("MKV validado no limite:",statSync(src).size,"bytes; bloqueio seguro sem MP4 parcial");
   }finally{await context?.close();rmSync(root,{recursive:true,force:true})}
+});
+
+test("MP4 convertido: áudio e legendas selecionáveis no player Velyon",async({page},info)=>{
+  test.setTimeout(180000);
+  const root=info.outputPath("player-multitrack");mkdirSync(root,{recursive:true});
+  const src=path.join(root,"fixture.mkv"),pt=path.join(root,"pt.srt"),en=path.join(root,"en.srt"),dst=path.join(root,"fixture.mp4");
+  try{
+    writeFileSync(pt,"1\n00:00:00,100 --> 00:00:05,000\nLegenda ficticia\n");
+    writeFileSync(en,"1\n00:00:00,100 --> 00:00:05,000\nEnglish fixture\n");
+    execFileSync("ffmpeg",["-v","error","-y","-f","lavfi","-i","color=c=green:s=160x90:r=10","-f","lavfi","-i","sine=frequency=440","-f","lavfi","-i","sine=frequency=880","-i",pt,"-i",en,"-t","8","-map","0:v","-map","1:a","-map","2:a","-map","3:s","-map","4:s","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-c:s","srt","-metadata:s:a:0","language=por","-metadata:s:a:1","language=eng","-metadata:s:s:0","language=por","-metadata:s:s:1","language=eng",src]);
+    await fixturePage(page);await convert(page,src,dst,true);
+    const title="Obra fictícia multifaixa",stream="https://video.blender.org/velyon-fixture.mp4",bytes=readFileSync(dst);
+    const item={id:"mkv-multitrack-test",title,kind:"Filme",genre:"Teste",description:"Teste",image:"https://example.org/cover.png",stream,license:"Teste",sourcePage:"https://example.org/fixture"};
+    await page.route("**/catalog.json",r=>r.fulfill({json:{version:1,items:[item]}}));
+    await page.route(stream,r=>{
+      const m=/^bytes=(\d+)-(\d*)$/.exec(r.request().headers().range||"");
+      if(!m)return r.fulfill({body:bytes,contentType:"video/mp4",headers:{"accept-ranges":"bytes"}});
+      const start=Number(m[1]),end=Math.min(m[2]?Number(m[2]):bytes.length-1,bytes.length-1);
+      return r.fulfill({status:206,body:bytes.subarray(start,end+1),contentType:"video/mp4",headers:{"accept-ranges":"bytes","content-range":`bytes ${start}-${end}/${bytes.length}`}});
+    });
+    await page.goto("/");
+    await page.getByRole("button",{name:"Pesquisar",exact:true}).first().click();
+    await page.getByLabel("Pesquisar no catálogo").fill(title);
+    await page.locator(".media-card").filter({hasText:title}).first().click();
+    await page.getByRole("dialog").getByRole("button",{name:"Assistir",exact:true}).click();
+    const player=page.locator(".player-overlay"),video=player.locator("video");
+    await expect.poll(()=>video.evaluate(v=>v.readyState)).toBeGreaterThanOrEqual(2);
+    // Both tracks need to be selectable and captions actually become active, not just exist in the file.
+    const audio=player.getByRole("combobox",{name:"Áudio"}),subs=player.getByRole("combobox",{name:"Legendas"});
+    await expect.soft(audio.locator("option")).toHaveCount(2,{timeout:8000});
+    await expect.soft(subs.locator("option")).toHaveCount(3,{timeout:8000});
+    if(await audio.count()&&await audio.locator("option").count()===2){await audio.selectOption({index:1});await expect(audio).toHaveValue("1");}
+    if(await subs.count()&&await subs.locator("option").count()===3){
+      await subs.selectOption({index:1});
+      await video.evaluate(v=>{v.currentTime=1;v.pause()});
+      await expect.poll(()=>video.evaluate(v=>Array.from(v.textTracks).some(t=>t.mode==="showing"&&Array.from(t.activeCues||[]).some(c=>c.text?.includes("Legenda ficticia"))))).toBeTruthy();
+    }
+  }finally{rmSync(root,{recursive:true,force:true})}
 });
