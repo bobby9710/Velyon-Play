@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -1608,4 +1608,27 @@ test("navegador celular mantém rotação livre ao trocar episódios do Drive e 
   await page.keyboard.press("Escape");
   await expect(player(page)).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>window.rotationCalls.at(-1))).toBe("unlock");
+});
+
+test("Drive integrado reconhece capítulos do arquivo por Range e avança nos créditos",async({page})=>{
+ const meta=join(fixtureDir,"drive-cues.txt"),file=join(fixtureDir,"drive-cues.mp4");
+ writeFileSync(meta,";FFMETADATA1\n"+[[0,12,"Recap"],[12,40,"Opening"],[40,160,"Episode"],[160,180,"End credits"]].map(([a,b,t])=>`[CHAPTER]\nTIMEBASE=1/1000\nSTART=${a*1000}\nEND=${b*1000}\ntitle=${t}\n`).join(""));
+ execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=blue:s=64x36:r=1","-i",meta,"-map","0:v","-map_metadata","1","-map_chapters","1","-t","180","-c:v","libx264","-pix_fmt","yuv420p",file]);
+ const bytes=readFileSync(file);
+ const episodes=directFixtures.filter(x=>x.kind==="Série").map((e,i)=>({...e,id:"drive-cues-"+i,driveId:"cues"+i,seriesId:"drive-cues",seriesTitle:"Temporada Drive teste",stream:undefined}));
+ await page.route("**/api/drive/catalog",r=>r.fulfill({json:{items:episodes}}));
+ let probes=0;
+ await page.route("**/api/drive/video/cues*",r=>{if(r.request().headers().range==="bytes=0-0")probes++;return serveMP4Bytes(r,bytes)});
+ await page.goto("/");await openCatalog(page,"Séries");await card(page,"Temporada Drive teste").click();
+ await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.duration)).toBeGreaterThan(170);
+ await expect.poll(()=>probes).toBeGreaterThan(0);
+ await media(page).evaluate(v=>{v.currentTime=15});
+ await player(page).getByRole("button",{name:"Pular abertura"}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(40);
+ await media(page).evaluate(v=>{v.currentTime=161});
+ const prompt=player(page).getByRole("region",{name:"Próximo episódio"});
+ await expect(prompt).toBeVisible();
+ await prompt.getByRole("button",{name:"Assistir agora"}).click();
+ await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
 });

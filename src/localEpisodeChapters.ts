@@ -1,7 +1,8 @@
 import {recognizeChapters,type Chapter} from "./episodeRecognition.ts";
 import type {EpisodeCues} from "./episodeCues.ts";
 const maxMetadata=8*1024*1024;
-const read=async(file:Blob,offset:number,length:number)=>new Uint8Array(await file.slice(offset,offset+length).arrayBuffer());
+type ChapterSource={size:number;read:(start:number,end:number)=>Promise<Uint8Array>};
+const read=(file:ChapterSource,offset:number,length:number)=>file.read(offset,Math.min(file.size,offset+length));
 const utf8=new TextDecoder();
 function uint(bytes:Uint8Array,start:number,end:number){let value=0;for(let i=start;i<end;i++)value=value*256+bytes[i];return Number.isSafeInteger(value)?value:NaN}
 function vint(b:Uint8Array,o:number,id=false){
@@ -19,7 +20,7 @@ function elements(b:Uint8Array,start=0,end=b.length){
  for(let o=start;o<end&&out.length<2000;){const h=ebmlHeader(b,o);if(!h||!Number.isFinite(h.size)||h.start+h.size>end)break;out.push({id:h.id,start:h.start,end:h.start+h.size});o=h.start+h.size}
  return out;
 }
-async function mkv(file:Blob){
+async function mkv(file:ChapterSource){
  let pos=0,segment=0,chapterAt:number|undefined,infoAt:number|undefined;
  for(let i=0;i<8&&pos<file.size;i++){const h=ebmlHeader(await read(file,pos,16));if(!h)return;if(h.id===0x18538067){segment=pos+h.start;break}if(!Number.isFinite(h.size))return;pos+=h.start+h.size}
  if(!segment)return;
@@ -78,7 +79,7 @@ function boxes(b:Uint8Array,start=0,end=b.length){
   result.push({type,start:o+header,end:o+n});o+=n;
  }return result;
 }
-async function mp4(file:Blob){
+async function mp4(file:ChapterSource){
  let offset=0;
  for(let i=0;i<128&&offset+8<=file.size;i++){
   const head=await read(file,offset,16);let size=uint(head,0,4),header=8;
@@ -101,6 +102,8 @@ async function mp4(file:Blob){
  }
 }
 /** Read only container metadata from a user-selected local file, never decode or upload it. */
-export async function identifyLocalChapters(file:Blob):Promise<EpisodeCues>{
+export async function identifySourceChapters(file:ChapterSource):Promise<EpisodeCues>{
  try{const head=await read(file,0,12);const parsed=head[0]===0x1a&&head[1]===0x45&&head[2]===0xdf&&head[3]===0xa3?await mkv(file):await mp4(file);return parsed?recognizeChapters(parsed.chapters,parsed.duration):{}}catch{return {}}
 }
+
+export function identifyLocalChapters(file:Blob){return identifySourceChapters({size:file.size,read:async(start,end)=>new Uint8Array(await file.slice(start,end).arrayBuffer())})}
