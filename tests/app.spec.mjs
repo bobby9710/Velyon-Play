@@ -49,7 +49,8 @@ const directFixtures = [
 let fixtureDir;
 let mp4;
 
-function serveMP4(route, bytes=mp4) {
+function serveMP4(route) { return serveMP4Bytes(route, mp4); }
+function serveMP4Bytes(route, bytes) {
   const match = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || "");
   if (!match) return route.fulfill({ body: bytes, contentType: "video/mp4" });
   const start = Number(match[1]);
@@ -160,7 +161,7 @@ test("reconhece capítulos disponíveis no player sem editar o catálogo",async(
   const file=join(fixtureDir,"chapters-length.mp4");
   execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=blue:s=32x18:r=1","-t","180","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",file]);
   const bytes=readFileSync(file);
-  await page.route("https://video.blender.org/velyon-chapters.mp4",r=>serveMP4(r,bytes));
+  await page.route("https://video.blender.org/velyon-chapters.mp4",r=>serveMP4Bytes(r,bytes));
   await page.route("**/catalog.json",r=>r.fulfill({json:{version:1,items:directFixtures.map(item=>({...item,stream:"https://video.blender.org/velyon-chapters.mp4"}))}}));
   await page.goto("/");await openCatalog(page,"Séries");await card(page,"Série de Teste").click();
   await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
