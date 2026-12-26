@@ -1,0 +1,27 @@
+name: Free-TV source validation
+on:
+  push:
+    branches: [preview/smart-live]
+    paths:
+      - .github/workflows/free-tv-audit.yml
+      - scripts/audit-free-tv-source.py
+permissions:
+  contents: read
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Decode the confirmed first-party sources twice
+        run: |
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 scripts/audit-free-tv-source.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: free-tv-source-validation
+          path: free-tv-source-validation.json
+          retention-days: 7

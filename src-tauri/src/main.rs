@@ -6,6 +6,7 @@ async fn desktop_play(url: String, position: Option<f64>, title: Option<String>,
         let mut command = std::process::Command::new("mpv");
         let start=position.unwrap_or(0.0);
         let live=live.unwrap_or(false);
+        if live { command.arg("--fullscreen"); }
         if !live && start.is_finite() && start>0.0 {command.arg(format!("--start={start}"));}
         if let Some(name)=title {command.arg(format!("--force-media-title={name}"));}
         // Use MPV's native watch-later mechanism in a unique temporary directory.
@@ -20,4 +21,10 @@ async fn desktop_play(url: String, position: Option<f64>, title: Option<String>,
         if status.success(){Ok(saved.or(Some(0.0)))}else{Err(format!("MPV encerrou com {status}"))}
     }).await.map_err(|e|e.to_string())?
 }
-fn main(){tauri::Builder::default().invoke_handler(tauri::generate_handler![desktop_play]).run(tauri::generate_context!()).expect("Falha ao iniciar Velyon Play");}
+#[tauri::command]
+async fn channel_fullscreen(window: tauri::Window, enabled: bool) -> Result<bool, String> {
+    let previous = window.is_fullscreen().map_err(|e| e.to_string())?;
+    if previous != enabled { window.set_fullscreen(enabled).map_err(|e| e.to_string())?; }
+    Ok(previous)
+}
+fn main(){tauri::Builder::default().invoke_handler(tauri::generate_handler![desktop_play, channel_fullscreen]).run(tauri::generate_context!()).expect("Falha ao iniciar Velyon Play");}

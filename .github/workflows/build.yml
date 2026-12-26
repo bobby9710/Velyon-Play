@@ -4,6 +4,7 @@ on:
     branches: [main, develop]
     paths:
       - 'src/**'
+      - 'api/**'
       - 'scripts/**'
       - 'vercel.json'
       - 'public/**'
@@ -18,6 +19,7 @@ on:
   pull_request:
     paths:
       - 'src/**'
+      - 'api/**'
       - 'scripts/**'
       - 'vercel.json'
       - 'public/**'
@@ -47,10 +49,14 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Validate catalog
         run: node scripts/validate-catalog.mjs
+      - name: Run complete unit and API test suite (Mongo integration runs separately)
+        run: node --test scripts/tests/*.test.mjs
       - name: Probe catalog sources (diagnostic)
         continue-on-error: true
         run: node scripts/check-sources.mjs
       - name: Compile web application
+        env:
+          VITE_MANAGED_PLAYBACK: "1"
         run: npm run build
       - name: Install browser and media fixture tools
         run: |
@@ -58,6 +64,19 @@ jobs:
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Test web playback and navigation
         run: npm test
+      - name: Validate mandatory login and synchronized profiles
+        env:
+          VITE_PROFILE_SYNC: '1'
+        run: |
+          npm run build
+          npx playwright test tests/account-gate.spec.mjs tests/music-sync.spec.mjs
+          npx playwright test tests/experiencia.spec.mjs --grep "perfil.*favoritos ao segundo aparelho|conta restaura favoritos no Principal"
+      - name: Validate central source-monitor UI
+        env:
+          VITE_SOURCE_MONITOR: '1'
+        run: |
+          npm run build
+          npx playwright test tests/experiencia.spec.mjs --grep "admin exibe métricas centralizadas por plataforma"
       - name: Validate output
         shell: bash
         run: |

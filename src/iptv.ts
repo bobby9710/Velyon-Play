@@ -1,5 +1,6 @@
 import type {Item} from "./catalog";
-import {httpsUrl} from "./catalogValidation";
+import {httpsUrl} from "./catalogValidation.ts";
+import {liveIdentity} from "./liveIdentity.ts";
 export const IPTV_BR="https://iptv-org.github.io/iptv/countries/br.m3u";
 export const IPTV_FULL = "https://raw.githubusercontent.com/iptv-com/iptv/main/lists/brazil.m3u";
 export const IPTV_PLAYLISTS = [
@@ -26,8 +27,9 @@ export function parseIPTV(text:string, sourcePage=IPTV_BR):Item[]{
  const title=entry.replace(/^#EXTINF:(?:[^",]|"[^"]*")*,/,"").trim();if(!title)continue;
  const identity=attr("tvg-id")||title;
  const channelTitle=title.replace(/\s*\(\d{3,4}p\)(?=\s*(?:\[|$))/i,"").trim();const id="iptv-br-"+encodeURIComponent(identity.toLowerCase());
- const old=channels.get(id);if(old){if(old.stream!==url.href&&!old.sources?.includes(url.href))old.sources=[...(old.sources||[]),url.href];continue}
- const logo=attr("tvg-logo");channels.set(id,{id,title:channelTitle,kind:"Canal",genre:attr("group-title")||"TV brasileira",description:"Transmissão ao vivo de uma lista externa.",image:httpsUrl(logo)||import.meta.env.BASE_URL+"favicon.svg",stream:url.href,sourcePage,epgId:attr("tvg-id")||undefined});
+ const key=liveIdentity(attr("tvg-id"))||id;
+ const old=channels.get(key);if(old){if(old.stream!==url.href&&!old.sources?.includes(url.href))old.sources=[...(old.sources||[]),url.href];continue}
+ const logo=attr("tvg-logo");channels.set(key,{id,title:channelTitle,kind:"Canal",genre:attr("group-title")||"TV brasileira",description:"Transmissão ao vivo de uma lista externa.",image:httpsUrl(logo)||(import.meta.env?.BASE_URL??"/")+"favicon.svg",stream:url.href,sourcePage,epgId:attr("tvg-id")||undefined});
  if(channels.size>=2000)break;
  }return [...channels.values()];
 }

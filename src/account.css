@@ -1,0 +1,55 @@
+.account-screen {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 1.25rem;
+  background: radial-gradient(ellipse at 50% 0, #241639, #0c0b12 70%);
+  color: #f7f4ff;
+}
+
+.account-card {
+  width: min(100%, 26rem);
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid #403552;
+  border-radius: 1rem;
+  background: #17131f;
+}
+
+.account-brand {
+  margin: 0;
+  color: #c4a6ff;
+  font-weight: 700;
+}
+
+.account-card h1 { margin: .5rem 0 1.25rem; }
+.account-card form, .account-card label { display: grid; gap: .5rem; }
+.account-card form { gap: 1rem; }
+
+.account-card input, .account-card button {
+  min-height: 3rem;
+  padding: .65rem .85rem;
+  border: 1px solid #645474;
+  border-radius: .5rem;
+  font: inherit;
+}
+
+.account-card input { background: #0e0c15; color: inherit; width: 100%; }
+.account-card button { background: #c4a6ff; color: #1d112e; font-weight: 700; cursor: pointer; }
+.account-card .account-switch { background: transparent; color: #e2cfff; }
+.account-card button:disabled { opacity: .7; cursor: wait; }
+.account-card :focus-visible { outline: 3px solid #e2cfff; outline-offset: 3px; }
+.account-card [role="alert"] { margin: 0 0 .5rem; color: #ffb9ba; }
+
+.account-settings .account-email { display:grid; gap:.35rem; padding:.9rem 0; border-bottom:1px solid #403552; }
+.account-email span { color:#afa2c4; font-size:.86rem; }
+.account-email strong { overflow-wrap:anywhere; font-size:1.05rem; }
+.account-settings-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; margin:1rem 0; }
+.account-settings-actions button,.profile-actions button { display:inline-flex; align-items:center; gap:.5rem; }
+.account-password-form { display:grid; gap:.8rem; max-width:32rem; padding:1rem 0; }
+.account-password-form label { display:grid; gap:.4rem; }
+.account-password-form input { width:100%; padding:.8rem; border:1px solid #514168; background:#15101f; color:inherit; border-radius:.55rem; font:inherit; }
+.account-password-form button { justify-self:start; }
+.account-password-form small { color:#baadcb; }
+.account-password-form [role="alert"], .account-logout-error { color:#ffb9ba; }
+.sidebar .nav-logout { color:#f2b9be; }
+.sidebar .account-logout-error { font-size:.8rem; padding:0 .6rem; }

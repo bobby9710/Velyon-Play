@@ -1,0 +1,58 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {mkdtempSync,writeFileSync,rmSync,openAsBlob} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {recognizeChapters,mergeRecognizedCues,recognizeRepeatedSequences,visualSignature} from '../../src/episodeRecognition.ts';
+import {identifyLocalChapters} from '../../src/localEpisodeChapters.ts';
+const cs=[{start:0,end:12,title:'Recapitulação'},{start:12,end:40,title:'Abertura'},{start:40,end:160,title:'Episódio'},{start:160,end:180,title:'Créditos finais'}];
+test('capítulos identificados em português e inglês; marcações manuais vencem',()=>{
+ assert.deepEqual(recognizeChapters(cs,180),{intro:{start:12,end:40},creditsStart:160});
+ assert.deepEqual(recognizeChapters(cs.map((c,i)=>({...c,title:['Recap','Opening','Episode','End credits'][i]})),180),{intro:{start:12,end:40},creditsStart:160});
+ assert.deepEqual(mergeRecognizedCues({intro:{start:0,end:10}},recognizeChapters(cs,180)),{intro:{start:0,end:10},creditsStart:160});
+});
+test('não corta cena pós-créditos, título ambíguo, duração inválida ou capítulos sobrepostos',()=>{
+ assert.equal(recognizeChapters([...cs.slice(0,3),{start:160,end:174,title:'Créditos finais'},{start:174,end:180,title:''}],180).creditsStart,undefined);
+ assert.deepEqual(recognizeChapters([{start:0,end:30,title:'Opening recap'},{start:150,end:180,title:'After credits'}],180),{});
+ assert.deepEqual(recognizeChapters(cs,Infinity),{});
+ assert.deepEqual(recognizeChapters([...cs,{start:150,end:180,title:'Ending'}],180),{});
+ assert.deepEqual(recognizeChapters([...cs,{start:NaN,end:180,title:'Cena'}],180),{});
+});
+const sig=(seed)=>Array.from({length:144},(_,i)=>((Math.imul(i+seed,2654435761)>>>((i+seed)%20))%50)-25);
+const frames=(start,seed,n)=>Array.from({length:n},(_,i)=>({time:start+i*4,signature:sig(seed+i)}));
+test('reconhece sequência recorrente apenas quando três episódios concordam',()=>{
+ const episodes=[0,4,8].map((offset,i)=>({duration:600,opening:[...frames(offset,100+i*100,3),...frames(offset+12,42,9),...frames(offset+48,600+i*30,3)],closing:frames(579,200,6)}));
+ const out=recognizeRepeatedSequences(episodes);
+ assert.deepEqual(out[0],{intro:{start:12,end:44},creditsStart:579});
+ assert.deepEqual(out[1].intro,{start:16,end:48});
+ assert.deepEqual(recognizeRepeatedSequences(episodes.slice(0,2)),[{},{}]);
+});
+test('rejeita frames estáticos e créditos que não terminam no fim de todos os episódios',()=>{
+ const flat=new Uint8ClampedArray(16*9*4);assert.equal(visualSignature(flat),undefined);
+ const episodes=[0,1,2].map(i=>({duration:600,opening:Array.from({length:10},(_,j)=>({time:j*4,signature:sig(7)})),closing:frames(i===2?535:579,200,6)}));
+ assert.deepEqual(recognizeRepeatedSequences(episodes),[{},{},{}]);
+});
+test('arquivos reais fictícios MKV e MP4 com capítulos, sem ler a mídia inteira',{skip:spawnSync('ffmpeg',['-version']).status!==0},async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'velyon-chapters-'));
+ try{
+  const meta=join(dir,'chapters.txt'),mkv=join(dir,'test.mkv'),mp4=join(dir,'test.mp4');
+  writeFileSync(meta,';FFMETADATA1\n'+cs.map(c=>'[CHAPTER]\nTIMEBASE=1/1000\nSTART='+c.start*1000+'\nEND='+c.end*1000+'\ntitle='+c.title+'\n').join(''));
+  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=blue:s=32x18:r=1','-i',meta,'-map','0:v','-map_metadata','1','-map_chapters','1','-t','180','-c:v','libx264','-pix_fmt','yuv420p',mkv]);
+  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-i',mkv,'-c','copy',mp4]);
+  for(const f of [mkv,mp4])assert.deepEqual(await identifyLocalChapters(await openAsBlob(f)),{intro:{start:12,end:40},creditsStart:160});
+  assert.deepEqual(await identifyLocalChapters(new Blob(['invalid'])),{});
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});
+test('marcações confirmadas sobrevivem à validação da Comunidade e publicação, não aos filmes',async()=>{
+ const {validateDraft}=await import('../../api/community.ts');
+ const {importedEntries}=await import('../../src/catalogImport.ts');
+ const draft={url:'https://example.org/episode.mp4',title:'Piloto',original:'',kind:'Série',seriesTitle:'Obra fictícia',season:1,episode:1,genre:'Drama',description:'Fictício',image:'https://example.org/poster.png',intro:{start:12,end:40},creditsStart:160};
+ const validated=validateDraft(draft);
+ assert.deepEqual(validated.intro,draft.intro);
+ const {entries}=importedEntries([validated],[],'Autorizado',()=> 'new');
+ assert.equal(entries[0].creditsStart,160);
+ assert.deepEqual(entries[0].intro,draft.intro);
+ assert.throws(()=>validateDraft({...draft,creditsStart:10}));
+ assert.equal(validateDraft({...draft,kind:'Filme'}).intro,undefined);
+});

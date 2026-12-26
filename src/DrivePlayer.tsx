@@ -1,40 +1,36 @@
-import { useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { useRef } from "react";
+import { ArrowLeft, ChevronRight, Maximize } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Item } from "./catalog";
+import { apiUrl } from "./apiBase";
+import { toggleVideoScreen } from "./VideoTools";
 
-export default function DrivePlayer({ item, onClose, onNext }: {
-  item: Item;
-  onClose: () => void;
-  onNext?: () => void;
+// Only the existing, authorized acervo routes may provide direct media.
+// Never substitute raw Google download links or proxy arbitrary public IDs.
+export function drivePlaybackSources(item: Item): string[] | undefined {
+  if (!item.driveId) return undefined;
+  const id = encodeURIComponent(item.driveId);
+  if (item.cloudDrive) return [apiUrl("/api/acervo?id=" + id)];
+  const local = apiUrl("/api/drive/video/" + id);
+  return [local, local + "?convert=1"];
+}
+
+// A shared Drive link may not expose playable bytes to Velyon. Keep Google's
+// official embed, with Velyon's full-viewport shell and sensor rotation.
+export default function DrivePreviewPlayer({ item, preview, episodePicker, onClose, onPrevious, onNext }: {
+  item: Item; preview: string; episodePicker?: ReactNode; onClose: () => void;
+  onPrevious?: () => void; onNext?: () => void;
 }) {
-  const [convert, setConvert] = useState(false);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const video = useRef<HTMLVideoElement>(null);
-  const source = "/api/drive/video/" + encodeURIComponent(item.driveId!) + (convert ? "?convert=1" : "");
-
-  return <div className="player-overlay premium-player">
+  const root = useRef<HTMLDivElement>(null);
+  return <div ref={root} className="player-overlay premium-player vod-player drive-preview-player">
+    <iframe src={preview} title={item.title} allow="autoplay; fullscreen" allowFullScreen />
     <header>
-      <button data-focusable autoFocus onClick={onClose}><ArrowLeft/> Voltar</button>
+      <button data-focusable autoFocus aria-label="Voltar" onClick={onClose}><ArrowLeft size={20}/><span>Voltar</span></button>
       <strong>{item.title}</strong>
-      {onNext && <button data-focusable onClick={onNext}>Próximo episódio</button>}
-      <button data-focusable onClick={() => void video.current?.requestFullscreen?.().catch(() => {})}>Tela cheia</button>
+      {onPrevious && <button data-focusable aria-label="Episódio anterior" onClick={onPrevious}><ArrowLeft size={18}/></button>}
+      {onNext && <button data-focusable aria-label="Próximo episódio" onClick={onNext}><ChevronRight size={18}/></button>}
+      {episodePicker}
+      <button data-focusable aria-label="Tela cheia" onClick={()=>toggleVideoScreen(root.current)}><Maximize size={20}/></button>
     </header>
-    <div className="premium-stage">
-      <video ref={video} key={attempt} src={source} controls autoPlay playsInline
-        onError={() => {
-          if (!convert) setConvert(true);
-          else setError(true);
-        }}
-        onPlaying={() => setError(false)} />
-    </div>
-    {error && <div className="player-empty">
-      <section><p role="status">Não foi possível reproduzir o vídeo do acervo. Verifique o acesso ao arquivo e se o FFmpeg está instalado.</p>
-      <button className="secondary" onClick={() => {
-        setError(false);
-        setConvert(false);
-        setAttempt(value => value + 1);
-      }}>Tentar novamente</button></section>
-    </div>}
   </div>;
 }

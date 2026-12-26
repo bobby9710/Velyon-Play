@@ -1,0 +1,435 @@
+{
+  "testedAt": "2026-12-21",
+  "channels": {
+    "adessotv.br": {
+      "sourceId": "1inwoqf",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "amazonsat.br": {
+      "sourceId": "6kdhx5",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "ararunatv.br": {
+      "sourceId": "1808dms",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "aratuon.br": {
+      "sourceId": "122zj1a",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "awtv.br": {
+      "sourceId": "v8863j",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "bemmaistv.br": {
+      "sourceId": "ex8pck",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "boasnovas.br": {
+      "sourceId": "krdkv0",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "canal25jundiai.br": {
+      "sourceId": "k2ac64",
+      "audioLanguage": "unknown",
+      "resolution": "768x432"
+    },
+    "canal38.br": {
+      "sourceId": "8z2l8x",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "canalfdr.br": {
+      "sourceId": "1ucxdkz",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "canalmetropolitanodenoticias.br": {
+      "sourceId": "19g419k",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "chromatv.br": {
+      "sourceId": "1s4biu8",
+      "audioLanguage": "unknown",
+      "resolution": "854x480"
+    },
+    "classiquetv.br": {
+      "sourceId": "15wianc",
+      "audioLanguage": "unknown",
+      "resolution": "640x302"
+    },
+    "combrasil.br": {
+      "sourceId": "1ou39m4",
+      "audioLanguage": "por",
+      "resolution": "1024x576"
+    },
+    "conectamaistv.br": {
+      "sourceId": "3zl0nw",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "conexaotv.br": {
+      "sourceId": "12bqoa3",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "demaistv.br": {
+      "sourceId": "1otnwms",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "despertartv.br": {
+      "sourceId": "156cbeo",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "elytv.br": {
+      "sourceId": "80nz3w",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "eutv.br": {
+      "sourceId": "qriazw",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "falalitoral.br": {
+      "sourceId": "1b5o6hc",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "fontetv.br": {
+      "sourceId": "wswhpg",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "gospelcartoon.br": {
+      "sourceId": "yea0zg",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "gospelmovietv.br": {
+      "sourceId": "s557eg",
+      "audioLanguage": "unknown",
+      "resolution": "640x356"
+    },
+    "istv.br": {
+      "sourceId": "1qgd3gd",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "j3newstv.br": {
+      "sourceId": "eeyplc",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "kpoptvplay.br": {
+      "sourceId": "1uywyzd",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "lamorerockshowwebtv.br": {
+      "sourceId": "1r2sjen",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "lke.br": {
+      "sourceId": "18tty0w",
+      "audioLanguage": "und",
+      "resolution": "1024x576"
+    },
+    "loading.br": {
+      "sourceId": "1rr1z4k",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "ntv.br": {
+      "sourceId": "163wixn",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "odiatv.br": {
+      "sourceId": "1w6ad9a",
+      "audioLanguage": "unknown",
+      "resolution": "800x450"
+    },
+    "petloverstv.br": {
+      "sourceId": "1q6k2z7",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "plenatv.br": {
+      "sourceId": "kea444",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "plenitudetv.br": {
+      "sourceId": "12tfpz6",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "rbatv.br": {
+      "sourceId": "sy8vu0",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "recordtvsaopaulo.br": {
+      "sourceId": "1xgxaa1",
+      "audioLanguage": "por",
+      "resolution": "854x480"
+    },
+    "redebrasil.br": {
+      "sourceId": "lq8i5s",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "redegospel.br": {
+      "sourceId": "17xro62",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "redemeionorte.br": {
+      "sourceId": "10b8jvo",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "redeminas.br": {
+      "sourceId": "8t59p3",
+      "audioLanguage": "unknown",
+      "resolution": "426x240"
+    },
+    "redengt.br": {
+      "sourceId": "djygik",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "redesptv.br": {
+      "sourceId": "1j3rrlg",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "redetvmais.br": {
+      "sourceId": "ii141d",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "sbtinterior.br": {
+      "sourceId": "icx0ih",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "sbtnacional.br": {
+      "sourceId": "pgdiit",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "sbtnews.br": {
+      "sourceId": "zs35nv",
+      "audioLanguage": "por",
+      "resolution": "320x180"
+    },
+    "sbtnovamutum.br": {
+      "sourceId": "155qjw",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "sictv.br": {
+      "sourceId": "13xar5h",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "soutv.br": {
+      "sourceId": "a29b8u",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "stztv.br": {
+      "sourceId": "11n7bvi",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "timesbrasil.br": {
+      "sourceId": "z1w78g",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "tvacritica.br": {
+      "sourceId": "1xzeafg",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvaldeia.br": {
+      "sourceId": "iizj48",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "tvaliancacatarinense.br": {
+      "sourceId": "181hsps",
+      "audioLanguage": "unknown",
+      "resolution": "856x480"
+    },
+    "tvalternativa.br": {
+      "sourceId": "4vsg82",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvarapuan.br": {
+      "sourceId": "91x0m3",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "tvbrusque.br": {
+      "sourceId": "1enovsh",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvcaravelas.br": {
+      "sourceId": "3cd70",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvcidadeverdecuiaba.br": {
+      "sourceId": "e2g30n",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvclube.br": {
+      "sourceId": "11dyypk",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvcommaceio.br": {
+      "sourceId": "1sqpl82",
+      "audioLanguage": "unknown",
+      "resolution": "854x480"
+    },
+    "tvcomunitaria.br": {
+      "sourceId": "15isuxc",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "tvdifusao.br": {
+      "sourceId": "13utdjs",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvguara.br": {
+      "sourceId": "oqr6el",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvguarapari.br": {
+      "sourceId": "zh2as1",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvideonews.br": {
+      "sourceId": "i6rboe",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvitape.br": {
+      "sourceId": "wkwqtv",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvlatinasat.br": {
+      "sourceId": "148y5lx",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvlifeamerica.br": {
+      "sourceId": "wvqfdx",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvmaismarica.br": {
+      "sourceId": "1qio1sh",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvmegabrejo.br": {
+      "sourceId": "1bhq369",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvnbn.br": {
+      "sourceId": "1j34cf0",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvpadrecicero.br": {
+      "sourceId": "13kozy4",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvpassofundo.br": {
+      "sourceId": "1nurk23",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvpetropolis.br": {
+      "sourceId": "9o0k0d",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvsaoraimundo.br": {
+      "sourceId": "1z0gsl3",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvseries.br": {
+      "sourceId": "r75wu8",
+      "audioLanguage": "unknown",
+      "resolution": "480x360"
+    },
+    "tvterceiroanjo.br": {
+      "sourceId": "1lwee76",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "tvufop.br": {
+      "sourceId": "lj2l6u",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvuniversal.br": {
+      "sourceId": "cky5m",
+      "audioLanguage": "unknown",
+      "resolution": "640x360"
+    },
+    "tvvilareal.br": {
+      "sourceId": "1usb4ad",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "tvzoom.br": {
+      "sourceId": "1anh5si",
+      "audioLanguage": "unknown",
+      "resolution": "1920x1080"
+    },
+    "umatv.br": {
+      "sourceId": "bbpopg",
+      "audioLanguage": "unknown",
+      "resolution": "720x1280"
+    },
+    "unisultv.br": {
+      "sourceId": "1o7l3re",
+      "audioLanguage": "unknown",
+      "resolution": "1280x720"
+    },
+    "vejaplustv.br": {
+      "sourceId": "84mddi",
+      "audioLanguage": "und",
+      "resolution": "640x360"
+    }
+  }
+}

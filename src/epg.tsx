@@ -78,9 +78,11 @@ export function useGuide(enabled: boolean) {
   }
 
   useEffect(() => {
+    if (!enabled) return;
+    setNow(Date.now());
     const clock = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(clock);
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     setGuide(new Map());
@@ -135,7 +137,7 @@ export function GuideSettings({ url, setUrl, status }: {
   const [input, setInput] = useState(url === defaultUrl ? "" : url);
   const [invalid, setInvalid] = useState(false);
 
-  return <details className="guide-settings">
+  return <details className="guide-settings" open>
     <summary data-focusable>Guia de programação (EPG)</summary>
     <form onSubmit={event => {
       event.preventDefault();
@@ -157,7 +159,7 @@ export function GuideSettings({ url, setUrl, status }: {
         setInvalid(false);
         setUrl("");
       }}>Usar grade padrão</button>}
-      <p role="status">{invalid ? "Informe um endereço HTTPS válido." : status}</p>
+      <p role="status">{invalid ? "Informe um endereço HTTPS válido." : status}</p><small>Configuração salva neste dispositivo. A grade padrão é utilizada nos demais dispositivos.</small>
     </form>
   </details>;
 }

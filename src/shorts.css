@@ -1,0 +1,313 @@
+.main:has(.vs-feed){padding-bottom:0}
+.vs-feed{position:relative;display:flex;flex-direction:column;isolation:isolate;height:calc(100dvh - 72px);min-height:420px;outline:none;color:#faf9ff;overscroll-behavior:contain;touch-action:pan-x}
+.vs-feed:before{content:"";position:absolute;inset:0 calc(-1 * var(--gutter));z-index:-1;background:radial-gradient(ellipse at 48% 52%,#30204b85,transparent 66%)}
+.vs-feed button{border:0;background:none;color:inherit;cursor:pointer;font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:color .16s,background .16s,transform .16s}
+.vs-feed button:active{transform:scale(.93)}
+.vs-feed button:disabled{opacity:.6;cursor:default}
+.vs-feed button:focus-visible{outline:2px solid #c9abff;outline-offset:2px}
+.vs-head,.vs-comments header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vs-head{padding:3px 0 16px}
+.vs-head h1{display:flex;gap:10px;align-items:center;margin:0;font-size:clamp(21px,2vw,30px);letter-spacing:-.04em}
+.vs-head h1 svg{color:#b799ff}
+.vs-head>div{display:flex;padding:4px;border-radius:32px;background:#191923;border:1px solid #ffffff10}
+.vs-head button,.vs-empty button{font-size:14px;font-weight:600;padding:10px 17px;border-radius:30px;color:#c0bfd0}
+.vs-head button[aria-pressed=true],.vs-empty button{color:white;background:linear-gradient(125deg,#7146e4,#984de2)}
+.vs-head .vs-add{color:#dacaff;background:#2a213e}
+.vs-layout,.vs-empty{display:flex;align-items:center;justify-content:center;flex:1;min-height:0;gap:18px;padding-bottom:12px}
+.vs-column{height:100%;width:min(44dvh,100% - 95px);min-width:230px;display:flex;flex-direction:column;animation:vs-enter .26s cubic-bezier(.2,.75,.25,1)}
+.vs-media{position:relative;flex:1;min-height:200px;border-radius:22px;overflow:hidden;background:#101018 center/cover;box-shadow:0 14px 50px #0006,0 0 0 1px #ffffff12;display:grid;place-items:center}
+.vs-media iframe,.vs-media video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;object-fit:contain}
+.vs-meta{display:grid;gap:4px;padding:12px 4px 1px}
+.vs-meta strong{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-meta span,.vs-comments small{font-size:13px;color:#bfb9d1}
+.vs-actions{display:flex;flex-direction:column;gap:clamp(4px,1.2vh,16px)}
+.vs-actions button{flex-direction:column;min-width:58px;font-size:11px;font-weight:600;padding:2px}
+.vs-actions svg,.vs-sound{box-sizing:border-box;width:47px;height:47px;border-radius:50%;padding:12px;background:#242430;stroke-width:1.85;transition:background .15s}
+.vs-actions button:hover svg{background:#3c354f}
+.vs-actions button[aria-pressed=true] svg{color:#bb94ff;background:#382653;animation:vs-pop .35s ease-out}
+.vs-actions button:first-child[aria-pressed=true] svg{color:#ff5986;background:#4b2034}
+.vs-sound{position:absolute;bottom:12px;right:12px;background:#111a!important}
+.vs-comments{display:flex;flex-direction:column;width:min(31vw,355px);max-height:100%;height:580px;min-width:220px;border:1px solid #ffffff18;background:#171722;border-radius:20px;overflow:hidden;animation:vs-enter .22s ease-out}
+.vs-comments header,.vs-comments form{padding:16px;gap:8px;display:flex;align-items:center;border-bottom:1px solid #ffffff15}
+.vs-comments>div{overflow:auto;flex:1;padding:0 16px;touch-action:pan-y;overscroll-behavior:contain}
+.vs-comments article{padding:15px 0;border-bottom:1px solid #ffffff12;font-size:14px;overflow-wrap:anywhere}
+.vs-comments article button{float:right}
+.vs-comments article b{color:#d6bdff}
+.vs-comments p{margin:8px 0;color:#e4e2eb;white-space:pre-wrap}
+.vs-comments input{width:100%;min-width:0;border-radius:18px;padding:12px;border:1px solid #39374c;background:#0d0d16;color:white;font-size:16px}
+.vs-comments form button{color:#c2a1ff}
+.vs-empty{flex-direction:column;text-align:center}
+.vs-empty h2{font-size:20px;margin:0}
+.vs-notice{position:absolute;left:0;top:4rem;max-width:215px;border-radius:14px;padding:12px;background:#352652;color:white;font-size:14px}
+.vs-loader{animation:vs-pulse 1s infinite alternate}
+@keyframes vs-pulse{to{opacity:.45}}
+@keyframes vs-enter{from{transform:translateY(calc(var(--step,1) * 24px));opacity:.4}}
+@keyframes vs-pop{45%{transform:scale(1.22)}}
+@media(max-width:960px){
+.vs-head h1,.vs-add span{display:none}
+.vs-head .vs-add{padding:10px}
+.vs-head button{font-size:13px;padding:9px 12px}
+.vs-layout:has(.vs-comments) .vs-column,.vs-layout:has(.vs-comments) .vs-actions{display:none}
+.vs-comments{width:100%;height:100%}
+}
+@media(max-width:600px){
+.vs-feed{height:calc(100dvh - 123px - env(safe-area-inset-bottom));min-height:370px}
+.vs-head{padding:3px 0 9px}
+.vs-layout{flex-direction:column;gap:6px;padding-bottom:6px}
+.vs-column{width:100%;min-height:0;flex:1}
+.vs-meta{padding:8px 2px 0;gap:1px}
+.vs-meta strong{font-size:14px}
+.vs-actions{flex-direction:row;width:100%;align-items:center;justify-content:space-between;gap:0}
+.vs-actions button{min-width:39px;font-size:10px;gap:2px}
+.vs-actions svg{width:36px;height:36px;padding:8px}
+.vs-media{border-radius:16px}
+}
+@media(prefers-reduced-motion:reduce){.vs-feed *{animation:none!important;transition:none!important}}
+
+.vs-meta:before{content:"";display:none}
+@media(pointer:coarse){.vs-meta:before{display:block;margin:0 auto 3px;background:#8d839f;border-radius:9px;width:38px;height:4px}}
+@media(max-width:360px){.vs-head button{font-size:12px;padding:9px 8px}.vs-actions button{min-width:32px;font-size:9px}}
+.vs-iframe{position:absolute;inset:0}
+.vs-feed{touch-action:pan-x;user-select:none}
+.vs-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.vs-description{display:grid;min-width:0;gap:4px;flex:1}
+.vs-player-controls{display:flex;gap:5px;flex:none}
+.vs-player-controls button{width:34px;height:34px;border-radius:10px;background:#242430}
+.vs-player-controls button:hover{background:#49365e}
+.vs-gesture{display:flex;justify-content:center;align-items:center;gap:6px;min-height:32px;margin-top:6px;border:1px solid #ffffff10;border-radius:10px;color:#c1b4d8;font-size:12px;background:#171622;cursor:grab;touch-action:none;user-select:none}
+.vs-gesture:active{cursor:grabbing;background:#2f2544}
+.vs-meta:before{display:none!important}
+.vs-actions{gap:clamp(3px,.65vh,10px)}
+.vs-actions svg{width:43px;height:43px;padding:11px}
+.vs-actions .vs-auto[aria-pressed=true] svg{color:#bc9dff;background:#413067}
+.vs-actions .vs-auto[aria-pressed=false] svg{color:#928b9e}
+.vs-actions button span{white-space:nowrap}
+@media(max-height:690px) and (min-width:601px){.vs-actions svg{width:35px;height:35px;padding:8px}.vs-actions{gap:2px}.vs-actions button{gap:2px}}
+@media(max-width:600px){
+  .vs-actions{gap:1px}
+  .vs-actions button{min-width:0;font-size:9px;gap:3px;flex:1;padding:2px 0}
+  .vs-actions svg{width:34px;height:34px;padding:8px}
+  .vs-actions .vs-auto span{font-size:9px;white-space:normal;text-align:center}
+  .vs-gesture{min-height:31px;margin-top:5px}
+  .vs-meta{gap:5px}
+}
+/* Kids keeps an independent, calm feed; no public social controls. */
+.vs-kids .vs-head{flex-wrap:wrap;justify-content:space-between}
+.vs-kids .vs-head>div{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.vs-kids .vs-head>div button{flex:none}
+.vs-kids .vs-empty p{max-width:340px;color:#c9c4d9;text-align:center;margin:0}
+.vs-kids .vs-kids-start>svg{color:#c5b3ff}
+.vs-feed .vs-replay{background:#382a60;color:white;padding:14px 18px;z-index:1;border-radius:12px}
+@media(max-width:600px){.vs-kids .vs-head>div{width:100%;border-radius:14px}.vs-kids .vs-head>div button{font-size:12px;padding:9px 12px}.vs-kids .vs-actions{justify-content:center;gap:12px}.vs-kids .vs-actions button{flex:initial;min-width:54px}}
+
+/* One consistent vertical stage; the third-party player's own UI stays unobstructed. */
+.vs-meta{padding:7px 3px 0}
+.vs-description{gap:2px}
+.vs-meta strong{font-size:14px;line-height:1.35}
+.vs-meta span{font-size:12px;line-height:1.3}
+.vs-gesture{min-height:27px;margin-top:4px;font-size:11px;background:transparent;border-color:#ffffff0f}
+.vs-gesture svg{width:15px;height:15px}
+.vs-feed .vs-replay{flex:none;min-height:34px;padding:6px 10px;font-size:12px;border-radius:10px}
+@supports (aspect-ratio:9/16){
+  .vs-column{height:auto;flex:0 0 auto;min-width:200px;width:min(420px,calc(56.25dvh - 118px),calc(100% - 85px));max-width:100%}
+  .vs-media{flex:none;width:100%;aspect-ratio:9/16;min-height:200px;border-radius:18px;background-size:contain;background-repeat:no-repeat}
+  @supports (height:1cqh){
+    .vs-layout{container-type:size}
+    .vs-column{width:min(420px,max(200px,calc(56.25cqh - 42px)),calc(100% - 85px))}
+    .vs-layout:has(.vs-comments) .vs-column{width:min(420px,max(200px,calc(56.25cqh - 42px)),48%)}
+  }
+  @media(max-width:600px){
+    .vs-column{width:min(100%,max(200px,calc(56.25dvh - 144px)));min-height:0}
+    .vs-media{border-radius:15px}
+    @supports(height:1cqh){.vs-column{width:min(100%,max(200px,calc(56.25cqh - 75px)))}}
+  }
+}
+
+/* Kids viewing room */
+.app.kids-shorts-page{background:#100e1e;min-height:100dvh}
+.kids-shorts-page .topbar,.kids-shorts-page .mobile-bottom,.vs-kids:before{display:none}
+.kids-shorts-page .main{padding:0 clamp(14px,2vw,36px)}
+.kids-shorts-page .sidebar{background:#17142a;height:100dvh}
+.kids-shorts-page .sidebar nav{flex:1;display:flex;flex-direction:column}
+.kids-shorts-page .sidebar .nav-item.active{background:#362c63;box-shadow:none}
+.kids-shorts-page .sidebar .nav-item:last-child{margin-top:auto;border:1px solid #665b8c;border-radius:12px}
+.vs-kids{height:100dvh;min-height:460px;padding:clamp(10px,2vh,24px) 0 max(8px,env(safe-area-inset-bottom))}
+.vs-kids .vs-head{padding:0 0 12px;gap:10px;flex:none}
+.vs-kids .vs-heading{display:flex;align-items:center;gap:7px}
+.vs-kids .vs-heading h1{display:block;font-size:clamp(22px,2vw,32px);letter-spacing:-.035em}
+.vs-kids .vs-heading button{padding:9px;color:#c6bfdc}
+.vs-kids .vs-heading .vs-menu,.vs-kids .vs-heading .vs-exit{display:none}
+[data-immersive=true] .vs-kids .vs-heading .vs-menu{display:flex}
+.vs-kids .vs-head>div{border:none;background:none;gap:8px;padding:4px;border-radius:0;touch-action:pan-x}
+.vs-kids .vs-head>div button{font-size:14px;padding:11px clamp(11px,1vw,18px);color:var(--fg,#c9baff);background:var(--bg,#2a2348);border:1px solid transparent}
+.vs-kids .vs-head>div button:nth-child(2){--fg:#a3d8ff;--bg:#173253}
+.vs-kids .vs-head>div button:nth-child(3){--fg:#ffda80;--bg:#432e0f}
+.vs-kids .vs-head>div button:nth-child(4){--fg:#ffa7cf;--bg:#43203c}
+.vs-kids .vs-head>div button:nth-child(5){--fg:#87efcf;--bg:#113b38}
+.vs-kids .vs-head>div button:nth-child(6){--fg:#d2cdf4;--bg:#252340}
+.vs-kids .vs-head>div button[aria-pressed=true]{color:#17112e;background:var(--fg,#bca7ff);font-weight:750}
+.vs-kids .vs-layout{padding:0;justify-content:center;align-items:center}
+.vs-kids .vs-column{position:relative;width:min(510px,calc(56.25dvh - 82px),calc(100% - 168px));display:grid;grid-template-columns:minmax(0,1fr) 36px;grid-template-rows:auto 40px;align-items:center}
+.vs-kids .vs-media{grid-column:1/-1;background-color:#272346;border-radius:21px}
+.vs-kids .vs-meta{padding:0;min-width:0;cursor:grab;touch-action:none}
+.vs-kids .vs-description{display:flex;align-items:baseline;gap:6px;overflow:hidden}
+.vs-kids .vs-description strong{font-size:14px}
+.vs-kids .vs-description span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%;flex:none}
+.vs-kids .vs-description span:before{content:"·  "}
+.vs-kids .vs-kids-auto{grid-column:2;grid-row:2;width:36px;height:36px;border-radius:50%;color:#aaa3bf}
+.vs-kids .vs-kids-auto[aria-pressed=true]{color:#cdbaff;background:#382b62}
+.vs-kids .vs-actions{position:absolute;left:calc(100% + 16px);top:calc(50% - 20px);transform:translateY(-50%);align-items:center;gap:clamp(8px,1.35vh,16px)}
+.vs-kids .vs-actions button{padding:0;background:#27243f;border-radius:50%;width:50px;height:50px;min-width:0;flex:none;color:#eeeaff}
+.vs-kids .vs-actions button:nth-child(3){width:64px;height:64px;background:#ffd179;color:#402701}
+.vs-kids .vs-actions button:nth-child(4){background:#bba4ff;color:#251948}
+.vs-kids .vs-actions button[aria-pressed=true]{color:#dbceff;background:#523d91}
+.vs-kids .vs-actions button svg{width:23px;height:23px;background:none;padding:0;color:inherit}
+.vs-kids .vs-actions button:nth-child(3) svg{fill:currentColor;width:26px;height:26px}
+.vs-kids .vs-actions button span{display:none}
+.vs-kids button:disabled{opacity:.47;cursor:default}
+@media(hover:hover){.vs-kids button:hover:not(:disabled){filter:brightness(1.18)}}
+@supports(height:1cqh){.vs-kids .vs-column{width:min(510px,calc(56.25cqh - 23px),calc(100% - 168px))}}
+@media(max-width:1100px){
+ .vs-kids .vs-heading{width:100%}
+ .vs-kids .vs-immersive{margin-left:auto}
+ .vs-kids .vs-head>div{width:100%}
+}
+@media(max-width:600px){
+ .vs-kids{padding-top:max(8px,env(safe-area-inset-top));min-height:540px}
+ .vs-kids .vs-head{gap:4px;padding-bottom:6px}
+ .vs-kids .vs-heading .vs-menu,.vs-kids .vs-heading .vs-exit{display:flex}
+ .vs-kids .vs-heading .vs-exit{padding:7px 13px;border:1px solid #655c85;font-size:13px}
+ .vs-kids .vs-heading .vs-menu{margin-left:-7px}
+ .vs-kids .vs-head>div{gap:7px;margin-left:-3px}
+ .vs-kids .vs-head>div button{font-size:13px;padding:9px 13px}
+ .vs-kids .vs-head>div svg{display:none}
+ .vs-kids .vs-column{width:min(100%,calc(56.25dvh - 124px));grid-template-rows:auto 38px 62px}
+ .vs-kids .vs-description{justify-content:center;padding-left:36px}
+ .vs-kids .vs-description span{display:none}
+ .vs-kids .vs-description strong{font-size:13px}
+ .vs-kids .vs-actions{position:static;grid-column:1/-1;transform:none;gap:clamp(5px,2vw,12px);width:max-content;justify-self:center}
+ .vs-kids .vs-actions button{width:clamp(42px,12vw,50px);height:clamp(42px,12vw,50px)}
+ .vs-kids .vs-actions button:nth-child(3){width:60px;height:60px}
+ .vs-kids .vs-actions button:is(:nth-child(2),:nth-child(4)) svg{transform:rotate(-90deg)}
+ @supports(height:1cqh){.vs-kids .vs-column{width:min(100%,calc(56.25cqh - 57px))}}
+}
+
+.vs-kids .vs-heading small{font-size:12px;white-space:nowrap;color:#d0c2f8;order:0}
+.vs-kids .vs-heading .vs-immersive{order:1}
+.vs-kids .vs-heading .vs-exit{order:2}
+.vs-kids .vs-head>div.vs-topics{flex:1 1 360px;scrollbar-width:none;scroll-padding:6px}
+.vs-kids .vs-head .vs-topics button:nth-child(6n+7){--fg:#93efbc;--bg:#143c2e}
+.vs-kids .vs-head .vs-topics button:nth-child(6n+8){--fg:#ffadc5;--bg:#412137}
+.vs-kids .vs-head .vs-topics button:nth-child(6n+9){--fg:#ffdb88;--bg:#432f15}
+.vs-kids .vs-head .vs-topics button:nth-child(6n+10){--fg:#8de1fd;--bg:#173451}
+@media(max-width:1100px){.vs-kids .vs-head>div.vs-topics{flex-basis:100%;scrollbar-width:none}}
+@media(max-width:360px){.vs-kids .vs-heading small{display:none}}
+
+/* Fullscreen is a continuous feed, not a separate player. Keep actions outside
+   the video so YouTube attribution and its native controls remain available. */
+.vs-media video{touch-action:none}
+.vs-feed .vs-fullscreen-toggle{flex:none;width:34px;height:34px;background:#242430;border-radius:10px}
+.vs-feed .vs-fullscreen-toggle:hover{background:#49365e}
+.vs-kids .vs-fullscreen-toggle{background:#27243f}
+.vs-kids .vs-description{padding-left:0}
+body:has(.vs-fullscreen){overflow:hidden}
+.app:has(.vs-fullscreen) .sidebar,.app:has(.vs-fullscreen) .topbar,.app:has(.vs-fullscreen) .mobile-bottom{display:none!important}
+.vs-feed.vs-fullscreen{position:fixed;inset:0;z-index:100;height:100dvh;min-height:0;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#08070d;overflow:hidden;box-sizing:border-box}
+.vs-fullscreen:before,.vs-fullscreen .vs-head,.vs-fullscreen .vs-gesture{display:none!important}
+.vs-fullscreen .vs-layout{padding:0;gap:12px;container-type:size}
+.vs-fullscreen .vs-column{width:min(calc(56.25dvh - 40px),calc(100% - 85px));max-width:none;min-width:0}
+.vs-fullscreen .vs-media{border-radius:0;min-height:0}
+@media(max-width:600px){
+  .vs-feed.vs-fullscreen{padding-left:0;padding-right:0}
+  .vs-fullscreen .vs-layout{gap:4px}
+  .vs-fullscreen .vs-column{flex:0 0 auto;width:min(100%,calc(56.25dvh - 64px))}
+  .vs-fullscreen .vs-meta{padding:5px 8px 0}
+  .vs-fullscreen .vs-actions{padding:0 6px}
+}
+@supports(height:1cqh){
+  .vs-fullscreen .vs-column{width:min(calc(56.25cqh - 34px),calc(100% - 85px))}
+  @media(max-width:600px){
+    .vs-fullscreen .vs-column{width:min(100%,calc(56.25cqh - 58px))}
+  }
+}
+
+/* Adult Shorts adopts the rounded controls and lilac palette of the Kids
+   viewing room. Playback, feed navigation and social actions are unchanged. */
+.vs-feed:not(.vs-kids){color:#f6f1ff}
+.vs-feed:not(.vs-kids):not(.vs-fullscreen):before{background:radial-gradient(ellipse at 50% 40%,#38275885,transparent 75%),#100e1b}
+.vs-feed:not(.vs-kids) .vs-head>div{background:none;border:0;border-radius:0;padding:3px;gap:7px}
+.vs-feed:not(.vs-kids) .vs-head>div button{color:#cbbaff;background:#29233f;border:1px solid #ffffff0e;border-radius:30px}
+.vs-feed:not(.vs-kids) .vs-head>div button:nth-child(2){color:#a3d8ff;background:#173253}
+.vs-feed:not(.vs-kids) .vs-head>div button:nth-child(3){color:#ffda80;background:#432e0f}
+.vs-feed:not(.vs-kids) .vs-head>div button[aria-pressed=true]{color:#211638;background:#c1abff;font-weight:750;border-color:transparent}
+.vs-feed:not(.vs-kids) .vs-head .vs-add{background:#33284d;color:#d9c6ff;border-radius:50%;width:42px;height:42px;padding:0}
+@media(min-width:961px){.vs-feed:not(.vs-kids) .vs-head .vs-add{width:auto;border-radius:30px;padding:0 15px}}
+.vs-feed:not(.vs-kids):not(.vs-fullscreen) .vs-media{border-radius:21px;box-shadow:0 0 0 1px #b3a1e014,0 8px 35px #0005;background-color:#272346}
+.vs-feed:not(.vs-kids) .vs-player-controls{gap:5px}
+.vs-feed:not(.vs-kids) .vs-player-controls button,.vs-feed:not(.vs-kids) .vs-fullscreen-toggle{border-radius:50%;background:#27243f;color:#eeeaff;width:36px;height:36px}
+.vs-feed:not(.vs-kids) .vs-player-controls button:first-child{background:#ffd179;color:#402701}
+.vs-feed:not(.vs-kids) .vs-actions svg{background:#27243f;color:#eeeaff}
+.vs-feed:not(.vs-kids) .vs-actions button:is([aria-label="Anterior"],[aria-label="Próximo"]) svg{background:#bba4ff;color:#251948}
+.vs-feed:not(.vs-kids) .vs-actions button[aria-pressed=true] svg{background:#523d91;color:#dbceff}
+.vs-feed:not(.vs-kids) .vs-actions button[aria-label="Curtir"][aria-pressed=true] svg{background:#4b2034;color:#ff5986}
+.vs-feed:not(.vs-kids) .vs-gesture{background:#1a172b;color:#bfb1de;border-color:#a599d01c;border-radius:30px}
+@media(max-width:600px){
+  .vs-feed:not(.vs-kids) .vs-head>div{gap:5px;padding-left:0;min-width:0}
+  .vs-feed:not(.vs-kids) .vs-head>div button{padding:9px clamp(7px,2.4vw,13px);font-size:clamp(11px,3.25vw,13px)}
+  .vs-feed:not(.vs-kids) .vs-head .vs-add{flex:none;width:36px;height:36px}
+  .vs-feed:not(.vs-kids) .vs-actions svg{width:36px;height:36px}
+}
+
+/* Adult feed: a single compact control group, no duplicate YouTube actions. */
+.vs-feed:not(.vs-kids) .vs-column{position:relative}
+.vs-feed:not(.vs-kids) .vs-meta{cursor:grab;touch-action:none}
+.vs-feed:not(.vs-kids) .vs-adult-actions{position:absolute;left:100%;margin-left:12px;top:50%;transform:translateY(-50%);align-items:center;gap:5px}
+.vs-feed:not(.vs-kids) .vs-adult-actions button{min-width:44px;min-height:44px;padding:0;flex:none}
+.vs-feed:not(.vs-kids) .vs-adult-actions .vs-play-button svg{background:#ffd179;color:#402701;fill:currentColor;width:48px;height:48px}
+@media(max-width:600px){
+  .vs-feed:not(.vs-kids) .vs-adult-actions{position:static;transform:none;margin:4px 0 0;justify-content:center;gap:clamp(1px,1vw,5px);padding:0;flex:none}
+  .vs-feed:not(.vs-kids) .vs-adult-actions button{min-width:0;min-height:42px;flex:1;max-width:52px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions svg{width:38px;height:38px;padding:9px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions .vs-play-button svg{width:44px;height:44px;padding:11px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions .vs-replay span{display:none}
+  .vs-feed:not(.vs-kids) .vs-column{width:min(100%,max(160px,calc(56.25dvh - 130px)))}
+  .vs-feed:not(.vs-kids).vs-fullscreen .vs-column{width:min(100%,calc(56.25dvh - 59px))}
+  @supports(height:1cqh){
+    .vs-feed:not(.vs-kids) .vs-column{width:min(100%,max(160px,calc(56.25cqh - 53px)))}
+    .vs-feed:not(.vs-kids).vs-fullscreen .vs-column{width:min(100%,calc(56.25cqh - 53px))}
+  }
+}
+@media(max-height:520px) and (min-width:601px){
+  .vs-feed:not(.vs-kids) .vs-adult-actions{gap:1px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions button{min-height:32px;min-width:32px}
+  .vs-feed:not(.vs-kids) .vs-adult-actions svg,.vs-feed:not(.vs-kids) .vs-adult-actions .vs-play-button svg{width:32px;height:32px;padding:7px}
+}
+
+
+/* Immersive Kids: give the player the whole available rectangle, without
+   cropping the embed or covering any of its own controls. The exit is
+   reserved in a slim corner bar outside the video. */
+.vs-feed.vs-kids.vs-fullscreen{
+  padding:max(env(safe-area-inset-top,0px),var(--velyon-kids-cutout-top,0px)) max(env(safe-area-inset-right,0px),var(--velyon-kids-cutout-right,0px)) max(env(safe-area-inset-bottom,0px),var(--velyon-kids-cutout-bottom,0px)) max(env(safe-area-inset-left,0px),var(--velyon-kids-cutout-left,0px));
+  background:#000;
+}
+.vs-kids.vs-fullscreen .vs-kids-fullscreen-bar{
+  display:flex;flex:none;justify-content:flex-end;align-items:center;height:40px;padding:0 4px;
+}
+.vs-kids.vs-fullscreen .vs-kids-fullscreen-exit{
+  width:40px;height:40px;border-radius:12px;color:#e8e3f3;background:#16141d;
+}
+.vs-kids.vs-fullscreen .vs-layout{width:100%;height:auto;flex:1;min-height:0;padding:0;gap:0}
+.vs-kids.vs-fullscreen .vs-column{
+  display:flex;flex:1 1 auto;width:100%;height:100%;max-width:none;min-width:0;min-height:0;
+}
+.vs-kids.vs-fullscreen .vs-media{
+  flex:1 1 auto;width:100%;height:100%;min-height:0;aspect-ratio:auto;border-radius:0;box-shadow:none;background-color:#000;
+}
+.vs-kids.vs-fullscreen .vs-meta,.vs-kids.vs-fullscreen .vs-actions,.vs-kids.vs-fullscreen .vs-kids-auto{display:none!important}
+
+/* A tall phone should devote its upper edge to the video; the exit stays
+   in a small bottom corner outside the embedded player's controls. */
+@media(max-width:600px) and (orientation:portrait){
+  .vs-kids.vs-fullscreen .vs-kids-fullscreen-bar{order:1}
+}

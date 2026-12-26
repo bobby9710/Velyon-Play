@@ -1,0 +1,45 @@
+.vks-admin{display:grid;gap:16px;min-width:0}
+.vks-admin .vc-panel{padding:20px;border:1px solid #ffffff13;border-radius:15px;background:#151620;min-width:0}
+.vks-top,.vks-channel,.vks-actions,.vks-tabs,.vks-filters,.vks-page{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vks-top,.vks-channel{justify-content:space-between}
+.vks-header h2{display:flex;align-items:center;gap:9px;margin:0;font-size:22px}
+.vks-header h2 svg{color:#b9a0ff}
+.vks-header p,.vks-admin p{color:#b9b7cb;font-size:14px;line-height:1.5}
+.vks-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.vks-stats>div{background:#1c1b2b;border:1px solid #ffffff12;border-radius:12px;padding:14px;display:grid;gap:4px}
+.vks-stats strong{font-size:25px;color:#e1d7ff}
+.vks-stats span,.vks-video-info>span:not(.vks-status),.vks-channel-info>span:not(.vks-status){font-size:12px;color:#b9b7cb}
+.vks-add{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.vks-add label{display:grid;gap:6px;font-size:12px}
+.vks-admin input,.vks-admin select{min-width:0;width:100%;background:#10111b;color:#eae7fa;border:1px solid #3b354b;border-radius:8px;padding:10px;font:inherit}
+.vks-input{flex:1;min-width:160px}.vks-filters .vks-input{display:flex;align-items:center;gap:6px}.vks-filters select{width:auto;max-width:100%}
+.vks-tabs{margin-bottom:14px}.vks-tabs button[aria-pressed=true]{background:#6d42c9;color:#fff}
+.vks-status{display:inline-flex;align-self:flex-start;width:max-content;font-size:11px;font-weight:700;padding:4px 8px;border-radius:20px;background:#26483b;color:#9af0c3}
+.vks-status.blocked{background:#4b242e;color:#f6a4ac}.vks-status.removed{background:#363648;color:#d2d0df}
+.vks-warning{color:#f8c477!important}
+.vks-channels{display:grid;gap:10px}
+.vks-channel{border:1px solid #ffffff13;border-radius:12px;padding:12px;background:#191a25}
+.vks-channel-info{display:grid;gap:5px;min-width:0;flex:1}.vks-channel-info strong{overflow-wrap:anywhere}
+.vks-admin a{display:inline-flex;gap:5px;align-items:center;color:#c7b2ff;font-size:12px;width:fit-content;text-decoration:underline}
+.vks-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(245px,100%),1fr));gap:12px}
+.vks-video{min-width:0;overflow:hidden;border:1px solid #ffffff13;border-radius:12px;background:#191a25}
+.vks-thumb{aspect-ratio:16/9;background:#0b0c15;position:relative;display:grid;place-items:center;color:#b9b7cb;font-size:12px}.vks-thumb img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}.vks-thumb small{position:absolute;bottom:7px;right:7px;background:#090a11c9;padding:3px 6px;border-radius:4px;color:#fff}
+.vks-video-info{padding:12px;display:grid;gap:8px}.vks-video-info strong{font-size:14px;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.vks-admin button.secondary,.vks-admin button.primary{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px;min-height:36px;padding:8px 10px}
+.vks-admin .vks-danger{color:#f1a0a7}.vks-block-channel{justify-self:start}.vks-page{justify-content:center;margin-top:16px}
+.vks-confirm{position:fixed;inset:0;z-index:2000;background:#000a;display:grid;place-items:center;padding:16px}.vks-confirm>div{max-width:450px;width:100%}.vks-confirm h3{margin-top:0}.vks-toast{position:fixed;bottom:20px;right:20px;z-index:2100;padding:14px 18px;border-radius:12px;background:#245344;color:#eaffe8;box-shadow:0 8px 32px #0005;max-width:calc(100vw - 40px)}.vks-toast.is-error{background:#7b2934;color:#ffe8e9}
+@media(max-width:600px){.vks-admin .vc-panel{padding:12px}.vks-stats{gap:5px}.vks-stats>div{padding:8px}.vks-stats strong{font-size:19px}.vks-stats span{font-size:10px}.vks-channel-info{flex-basis:100%}.vks-add .vks-input{flex-basis:100%}.vks-filters select{max-width:100%;flex:1}.vks-grid{grid-template-columns:1fr}}
+
+.vks-import{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;flex-basis:100%;border-top:1px solid #ffffff14;padding-top:12px}
+.vks-import span{flex:1 1 240px;font-size:13px;line-height:1.5;color:#c5c1d8}
+.vks-admin label.vks-only{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;padding:8px 6px}
+.vks-admin .vks-only input[type=checkbox]{appearance:auto;accent-color:#9c78fc;width:18px;height:18px;margin:0;padding:0;cursor:pointer}
+
+.vks-goals{margin:12px 0;background:#1c1b2b;padding:14px;border-radius:12px;font-size:14px}
+.vks-goals summary{font-weight:650;cursor:pointer;color:#ded2ff}
+.vks-goals>div{display:grid;grid-template-columns:minmax(0,1fr) 32% 60px;align-items:center;gap:10px;margin-top:10px;font-size:13px}
+.vks-goals progress{width:100%;accent-color:#a98cfb;height:10px}
+.vks-editor{display:grid;gap:6px;min-width:0;flex:1 1 190px}
+.vks-editor label{display:grid;min-width:0;color:#c8c1db;font-size:12px;gap:3px}
+.vks-editor select{padding:7px;max-width:100%}
+.vks-channel .vks-channel-info{min-width:min(155px,100%)}
+.vks-video-info{grid-template-columns:minmax(0,1fr)}

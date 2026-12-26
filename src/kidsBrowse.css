@@ -1,0 +1,21 @@
+.kids-category-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:5px 3px 12px;margin-bottom:12px}
+.kids-category-nav::-webkit-scrollbar{display:none}
+.kids-category-nav button,.kids-section-heading button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;border-radius:14px;padding:10px 14px;min-height:44px;background:#20243a;border:1px solid #74749b55;color:#eceaff;font-weight:700}
+.kids-category-nav button[aria-current="page"]{background:#9c7aef;color:#171027;border-color:#c6afff}
+.kids-category-nav button:focus-visible,.kids-section-heading button:focus-visible,.kids-video-card:focus-visible{outline:3px solid #d2beff;outline-offset:2px}
+.kids-sections{display:grid;gap:28px}
+.kids-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.kids-section-heading h1,.kids-section-heading h2{margin:0;font-size:clamp(18px,2.2vw,28px)}
+.kids-section-heading button{font-size:13px;min-height:40px;padding:8px 12px}
+.kids-video-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px}
+.kids-video-card{display:flex;flex-direction:column;gap:0;text-align:left;overflow:hidden;border:1px solid #ffffff12;border-radius:17px;background:#171b2a;color:inherit;padding:0;width:100%;min-width:0}
+.kids-video-art{display:block;position:relative;width:100%;aspect-ratio:16/9;background:#252943;overflow:hidden}
+.kids-video-art img{display:block;width:100%;height:100%;object-fit:cover}
+.kids-video-duration{position:absolute;right:9px;bottom:9px;background:#111d;border-radius:6px;padding:4px 7px;color:#fff;font-weight:700;font-size:12px}
+.kids-video-copy{display:grid;gap:5px;padding:12px 14px;min-width:0}
+.kids-video-copy strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;line-height:1.3}
+.kids-video-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b9b7d2}
+.kids-more{margin:20px auto;display:block}
+@media(max-width:660px){.kids-category-nav{gap:6px;margin-bottom:8px}.kids-category-nav button{padding:9px 12px;font-size:13px}.kids-video-grid{grid-template-columns:minmax(0,1fr);gap:14px}.kids-sections{gap:24px}}
+.smart-tv .kids-video-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:420px){.kids-category-nav{flex-wrap:wrap;overflow:visible}.kids-category-nav button{flex:1 0 auto;padding:8px 9px;font-size:12px;min-height:42px}.kids-category-nav button svg{display:none}}

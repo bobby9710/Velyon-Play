@@ -1,3 +1,5 @@
+import {validEpisodeCues} from "./episodeCues.ts";
+import {parseMetadataSources} from "./metadataSources.ts";
 import type { Item } from "./catalog.ts";
 
 const kinds = new Set(["Filme", "Série", "Anime", "Canal"]);
@@ -18,6 +20,7 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
   }
 
   const ids = new Set<string>();
+  const episodes = new Set<string>();
   const parseItem = (entry: unknown): Item => {
     const item = entry as Item | null;
     if (!item || !text(item.id) || ids.has(item.id) || !kinds.has(item.kind) ||
@@ -47,20 +50,34 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
         throw new Error("Idioma inválido em " + item.id);
       }
     }
+    if (item.alternateTitles !== undefined && (!Array.isArray(item.alternateTitles) || !item.alternateTitles.every(text))) throw new Error("Títulos alternativos inválidos em " + item.id);
     if (item.sources !== undefined &&
         (!Array.isArray(item.sources) || !item.sources.every(url => !!httpsUrl(url)))) {
       throw new Error("Fonte inválida em " + item.id);
     }
-    if (item.year !== undefined && (!Number.isInteger(item.year) || item.year < 1888 || item.year > 2100) ||
+    if (item.addedAt !== undefined && (!Number.isSafeInteger(item.addedAt) || item.addedAt < 0) ||
+        item.year !== undefined && (!Number.isInteger(item.year) || item.year < 1888 || item.year > 2100) ||
         item.durationMinutes !== undefined && (!Number.isFinite(item.durationMinutes) || item.durationMinutes <= 0) ||
         [item.season, item.episode].some(n => n !== undefined && (!Number.isInteger(n) || n < 1)) ||
         [item.seriesId, item.seriesTitle, item.epgId, item.rating].some(value => value !== undefined && !text(value)) ||
         (item.demo !== undefined && typeof item.demo !== "boolean") ||
-        (item.silent !== undefined && typeof item.silent !== "boolean")) {
+        (item.silent !== undefined && typeof item.silent !== "boolean") ||
+        (item.kidsApproved !== undefined && typeof item.kidsApproved !== "boolean") ||
+        (item.kidsCategory !== undefined && !["music", "videos", "cartoons", "movies"].includes(item.kidsCategory))) {
       throw new Error("Metadados inválidos em " + item.id);
     }
+    if ((item.intro !== undefined || item.creditsStart !== undefined) &&
+        (!item.seriesId || !validEpisodeCues(item))) {
+      throw new Error("Intervalo de abertura ou créditos inválido em " + item.id);
+    }
+    if (item.seriesId) {
+      const episodeKey = JSON.stringify([item.kind, item.seriesId, item.season, item.episode]);
+      if (episodes.has(episodeKey)) throw new Error("Episódio duplicado em " + item.id);
+      episodes.add(episodeKey);
+    }
+    const metadataSources=parseMetadataSources(item.metadataSources);
     ids.add(item.id);
-    return { ...item, stream, sourcePage, image, sources: item.sources?.map(url => httpsUrl(url)!) };
+    return { ...item, stream, sourcePage, image, metadataSources, sources: item.sources?.map(url => httpsUrl(url)!) };
   };
   if (!allowPartial) return data.items.map(parseItem);
   const items: Item[] = [];
