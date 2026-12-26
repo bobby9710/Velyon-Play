@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -1608,4 +1608,80 @@ test("navegador celular mantém rotação livre ao trocar episódios do Drive e 
   await page.keyboard.press("Escape");
   await expect(player(page)).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>window.rotationCalls.at(-1))).toBe("unlock");
+});
+
+test("Drive integrado reconhece capítulos do arquivo por Range e avança nos créditos",async({page})=>{
+ const meta=join(fixtureDir,"drive-cues.txt"),file=join(fixtureDir,"drive-cues.mp4");
+ writeFileSync(meta,";FFMETADATA1\n"+[[0,12,"Recap"],[12,40,"Opening"],[40,160,"Episode"],[160,180,"End credits"]].map(([a,b,t])=>`[CHAPTER]\nTIMEBASE=1/1000\nSTART=${a*1000}\nEND=${b*1000}\ntitle=${t}\n`).join(""));
+ execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=blue:s=64x36:r=1","-i",meta,"-map","0:v","-map_metadata","1","-map_chapters","1","-t","180","-c:v","libx264","-pix_fmt","yuv420p",file]);
+ const bytes=readFileSync(file);
+ const episodes=directFixtures.filter(x=>x.kind==="Série").map((e,i)=>({...e,id:"drive-cues-"+i,driveId:"cues"+i,seriesId:"drive-cues",seriesTitle:"Temporada Drive teste",stream:undefined}));
+ await page.route("**/api/drive/catalog",r=>r.fulfill({json:{items:episodes}}));
+ let probes=0;
+ await page.route("**/api/drive/video/cues*",r=>{if(r.request().headers().range==="bytes=0-0")probes++;return serveMP4Bytes(r,bytes)});
+ await page.goto("/");await openCatalog(page,"Séries");await card(page,"Temporada Drive teste").click();
+ await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.duration)).toBeGreaterThan(170);
+ await expect.poll(()=>probes).toBeGreaterThan(0);
+ await media(page).evaluate(v=>{v.currentTime=15});
+ await player(page).getByRole("button",{name:"Pular abertura"}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(40);
+ await media(page).evaluate(v=>{v.currentTime=161});
+ const prompt=player(page).getByRole("region",{name:"Próximo episódio"});
+ await expect(prompt).toBeVisible();
+ await prompt.getByRole("button",{name:"Assistir agora"}).click();
+ await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
+});
+
+test("Drive sem capítulos tenta reconhecimento visual automaticamente, com episódio vizinho e sem Admin",async({page})=>{
+ test.setTimeout(90000);
+ const episodes=directFixtures.filter(x=>x.kind==="Série").map((e,i)=>({...e,id:"drive-visual-"+i,driveId:"visual"+i,seriesId:"drive-visual",seriesTitle:"Temporada visual fictícia",stream:undefined}));
+ const files=episodes.map((_,i)=>{
+  const file=join(fixtureDir,"visual-"+i+".mp4");
+  // Deterministic distinct 16×9 patterns every four seconds; the intro and
+  // ending are identical across files, while the story has independent frames.
+  const width=128,height=72,raw=Buffer.alloc(width*height*260);
+  for(let t=0;t<260;t++){
+   const phase=t<40?1000+Math.floor(t/4):t>=220?2000+Math.floor((t-220)/4):3000+i*1000+Math.floor(t/4);
+   let seed=phase;const cells=Array.from({length:144},()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return 35+(seed>>>24)%186});
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++)raw[t*width*height+y*width+x]=cells[Math.floor(y/8)*16+Math.floor(x/8)];
+  }
+  const rawFile=join(fixtureDir,"visual-"+i+".gray");writeFileSync(rawFile,raw);
+  execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","rawvideo","-pix_fmt","gray","-s","128x72","-r","1","-i",rawFile,"-c:v","libx264","-g","4","-pix_fmt","yuv420p","-movflags","+faststart",file]);
+  return readFileSync(file);
+ });
+ await page.route("**/api/drive/catalog",r=>r.fulfill({json:{items:episodes}}));
+ let rangePeers=new Set();
+ await page.route("**/api/drive/video/visual*",r=>{
+  const index=Number(new URL(r.request().url()).pathname.at(-1));
+  if(r.request().headers().range==="bytes=0-0")rangePeers.add(index);
+  return serveMP4Bytes(r,files[index]);
+ });
+ await page.goto("/");await openCatalog(page,"Séries");await card(page,"Temporada visual fictícia").click();
+ await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.duration)).toBeGreaterThan(250);
+ await expect.poll(()=>rangePeers.size,{timeout:25000}).toBe(3);
+ await media(page).evaluate(v=>{v.currentTime=15});
+ await expect(player(page).getByRole("button",{name:"Pular abertura"})).toBeVisible({timeout:25000});
+ await player(page).getByRole("button",{name:"Pular abertura"}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(32);
+ await media(page).evaluate(v=>{v.currentTime=237});
+ await expect(player(page).getByRole("region",{name:"Próximo episódio"})).toBeVisible({timeout:10000});
+});
+
+test("fullscreen negado mantém a sessão no viewport entre episódios",async({page})=>{
+ await page.addInitScript(()=>{
+  window.fullscreenAttempts=0;
+  Element.prototype.requestFullscreen=function(){window.fullscreenAttempts++;return Promise.reject(new DOMException("Denied","NotAllowedError"))};
+ });
+ await page.goto("/");await openCatalog(page,"Séries");await card(page,"Série de Teste").click();
+ await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+ await expect(page.locator("[data-playback-screen=viewport]")).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.fullscreenAttempts)).toBe(1);
+ await player(page).hover();
+ await player(page).getByRole("button",{name:"Próximo episódio",exact:true}).click();
+ await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
+ await expect(page.locator("[data-playback-screen=viewport]")).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.fullscreenAttempts)).toBe(1);
+ await expect.poll(()=>player(page).evaluate(el=>Math.abs(el.getBoundingClientRect().height-innerHeight)<2)).toBe(true);
 });

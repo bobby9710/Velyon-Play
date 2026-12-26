@@ -1,9 +1,12 @@
-import {ALL_FORMATS,BlobSource,CanvasSink,Input} from "mediabunny";
+import {createDriveRange} from "./driveEpisodeRange";
+import {ALL_FORMATS,BlobSource,CustomSource,CanvasSink,Input} from "mediabunny";
 import {visualSignature,visualStep,type EpisodeSignature,type VisualFrame} from "./episodeRecognition";
-self.onmessage=async(e:MessageEvent<File>)=>{
+self.onmessage=async(e:MessageEvent<File|{url:string}>)=>{
  let input:Input|undefined;
  try{
-  input=new Input({source:new BlobSource(e.data),formats:ALL_FORMATS});
+  const controller=new AbortController();
+  const source=e.data instanceof Blob?new BlobSource(e.data):new CustomSource({...createDriveRange(e.data.url,self.location.origin,controller.signal),maxCacheSize:8*1024*1024,prefetchProfile:"none",dispose:()=>controller.abort()});
+  input=new Input({source,formats:ALL_FORMATS});
   const track=await input.getPrimaryVideoTrack(),duration=await input.getDurationFromMetadata();
   if(!track||!duration||duration<180||duration>14400||!await track.canDecode())throw Error("unsupported");
   const start=await track.getFirstTimestamp();

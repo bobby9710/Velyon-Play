@@ -1,3 +1,4 @@
+import DriveEpisodeScanPanel from "./DriveEpisodeScanPanel";
 import {parseEpisodeCues} from "./episodeCues";
 import Guardian from "./admin/Guardian";
 import AdminPro from "./admin/AdminPro";
@@ -493,6 +494,11 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive,
           {item.seriesTitle ? item.seriesTitle + " · T" + item.season + " E" + item.episode + " · " : ""}{item.title}
         </option>)}
       </select></label>
+      {tab==="Editor"&&drive?.seriesId&&<DriveEpisodeScanPanel key={drive.seriesId+":"+drive.season} busy={busy} episodes={orderedDrive.filter(e=>e.seriesId===drive.seriesId&&e.season===drive.season&&e.driveId&&Number.isSafeInteger(e.episode)&&Number.isSafeInteger(e.season))}
+        onSave={async rows=>{
+          const changes=new Map(rows.map(({item,cues})=>[item.id,{key:item.id,title:item.title,season:item.season,episode:item.episode,intro:item.intro??cues.intro,creditsStart:item.creditsStart??cues.creditsStart}]));
+          if(!await publish(catalog.items,catalog.featuredIds,catalog.hiddenShelves,[...(catalog.driveEdits??[]).filter(e=>!changes.has(e.key)),...changes.values()]))throw Error("Não foi possível salvar.");
+        }}/>}
       <form ref={editor} tabIndex={-1} onSubmit={save}>
         <fieldset disabled={busy}>
           <legend>{selected ? "Editar título" : "Cadastrar título"}</legend>

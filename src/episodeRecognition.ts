@@ -67,7 +67,7 @@ function common(a:VisualFrame[],others:VisualFrame[][],terminal:boolean,duration
  if(choices.some(c=>c.n>=best.n-1&&(c.i+c.n<=best.i||best.i+best.n<=c.i)))return;
  return {start:a[best.i].time,end:a[best.i+best.n-1].time};
 }
-/** Only candidates for human review, never automatic cutting based on visual similarity. */
+/** Conservative visual candidates; callers must validate consensus and avoid skipping unverified scenes. */
 export function recognizeRepeatedSequences(episodes:readonly EpisodeSignature[]):EpisodeCues[]{
  if(episodes.length<3||episodes.length>12||episodes.some(e=>!Number.isFinite(e.duration)||e.duration<180||e.opening.length>65||e.closing.length>65))return episodes.map(()=>({}));
  return episodes.map((e,i)=>{
