@@ -71,3 +71,10 @@ test('marcações confirmadas sobrevivem à validação da Comunidade e publica�
  assert.throws(()=>validateDraft({...draft,creditsStart:10}));
  assert.equal(validateDraft({...draft,kind:'Filme'}).intro,undefined);
 });
+
+test('créditos com texto variável localizado mantêm consenso terminal, sem aceitar cena pós-créditos',()=>{
+ const episodes=[0,1,2].map(i=>({duration:600,opening:[],closing:frames(551,200,13).map(f=>({...f,signature:f.signature.map((v,j)=>j%16>=12&&Math.floor(j/16)<6?v+i*16:v)}))}));
+ assert.deepEqual(recognizeRepeatedSequences(episodes),Array.from({length:3},()=>({creditsStart:551})));
+ const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-1),{time:599,signature:sig(999)}]}:e);
+ assert.deepEqual(recognizeRepeatedSequences(post),[{},{},{}]);
+});

@@ -43,11 +43,27 @@ function similar(a:VisualFrame,b:VisualFrame){
  let d=0;for(let i=0;i<144;i++)d+=Math.abs(a.signature[i]-b.signature[i]);
  return d/144<=4; // conservative, exposure-normalized pixel distance
 }
+// Ending titles can change over a shared moving background. Require most
+// spatial tiles to agree, bound global distance, and retain terminal consensus.
+function similarClosing(a:VisualFrame,b:VisualFrame){
+ if(similar(a,b))return true;
+ if(a.signature.length!==144||b.signature.length!==144||black(a)||black(b))return false;
+ let global=0,matching=0;
+ for(let y=0;y<9;y+=3)for(let x=0;x<16;x+=4){
+  let distance=0;
+  for(let dy=0;dy<3;dy++)for(let dx=0;dx<4;dx++){
+   const i=(y+dy)*16+x+dx;
+   distance+=Math.abs(a.signature[i]-b.signature[i]);
+  }
+  global+=distance;if(distance/12<=4.5)matching++;
+ }
+ return matching>=9&&global/144<=8;
+}
 function distinct(frames:VisualFrame[]){
  return frames.slice(1).filter((f,i)=>!similar(f,frames[i])).length>=3;
 }
-function run(a:VisualFrame[],b:VisualFrame[],i:number,j:number){
- let n=0;while(i+n<a.length&&j+n<b.length&&similar(a[i+n],b[j+n])&&
+function run(a:VisualFrame[],b:VisualFrame[],i:number,j:number,terminal:boolean){
+ let n=0;while(i+n<a.length&&j+n<b.length&&(terminal?similarClosing(a[i+n],b[j+n]):similar(a[i+n],b[j+n]))&&
   (n===0||Math.abs(a[i+n].time-a[i+n-1].time-visualStep)<.1&&Math.abs(b[j+n].time-b[j+n-1].time-visualStep)<.1))n++;
  return n;
 }
@@ -57,7 +73,7 @@ function common(a:VisualFrame[],others:VisualFrame[][],terminal:boolean,duration
   const counts=others.map((b,k)=>{
    let max=0;
    for(let j=0;j<b.length;j++){
-    const n=run(a,b,i,j);
+    const n=run(a,b,i,j,terminal);
     if(terminal&&(!n||otherDurations[k]-b[j+n-1].time>1.1))continue;
     max=Math.max(max,n);
    }
