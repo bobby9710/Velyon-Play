@@ -43,11 +43,29 @@ if(first.format===2){
 edits=parseDriveEdits(edits);
 const effective=applyDriveEdits(catalog.items,edits);
 console.log('Authenticated preview; Drive entries:',catalog.items.length,'; shared metadata entries:',edits.length);
-const target = effective.filter(i => i.cloudDrive && typeof i.driveId === 'string' &&
-  [i.seriesTitle,i.title].some(t=>typeof t==='string' && t.trim().toLowerCase()==='solo leveling') &&
-  Number.isInteger(i.episode)).sort((a,b)=>(a.season??1)-(b.season??1)||a.episode-b.episode);
-if (target.length!==26 || new Set(target.map(i=>(i.season??1)+':'+i.episode)).size!==26 ||
-    new Set(target.map(i=>i.driveId)).size!==26) throw new Error('Expected exactly 26 distinct episodes; found '+target.length);
+const normalized=t=>typeof t==='string'?t.trim().toLowerCase():'';
+const eligible=effective.filter(i=>i.cloudDrive&&typeof i.driveId==='string'&&
+  typeof i.seriesId==='string'&&Number.isInteger(i.episode)&&i.episode>0);
+const sortEpisodes=(items)=>items.sort((a,b)=>(a.season??1)-(b.season??1)||a.episode-b.episode);
+const isComplete=items=>items.length===26 &&
+  new Set(items.map(i=>(i.season??1)+':'+i.episode)).size===26 &&
+  new Set(items.map(i=>i.driveId)).size===26 && new Set(items.map(i=>i.seriesId)).size===1 &&
+  new Set(items.map(i=>i.season??1)).size===1 && items.every(i=>i.episode<=26);
+let target=sortEpisodes(eligible.filter(i=>[i.seriesTitle,i.title].some(t=>normalized(t)==='solo leveling')));
+if(!isComplete(target)){
+  // The same 26-episode series was displayed as Online HD in this preview.
+  // Never choose by count alone: require the known label, unique series and complete episode numbering.
+  const groups=new Map();
+  for(const i of eligible){
+    if(!groups.has(i.seriesId))groups.set(i.seriesId,[]);
+    groups.get(i.seriesId).push(i);
+  }
+  const candidates=[...groups.values()].filter(g=>isComplete(g)&&
+    g.every(i=>[i.seriesTitle,i.title].some(t=>normalized(t)==='online hd')));
+  if(candidates.length!==1)throw new Error('Target series not uniquely identified. Eligible episode groups: '+[...groups.values()].map(g=>g.length).sort((a,b)=>b-a).join(','));
+  target=sortEpisodes(candidates[0]);
+  console.log('Matched known preview label Online HD.');
+}
 console.log('Selected',target.length,'distinct episodes; automatic recognition only.');
 const sources = target.map(i=>({season:i.season??1,episode:i.episode,url:'/api/acervo?id='+encodeURIComponent(i.driveId)}));
 const allowed = new Set(sources.map(e=>e.url));
