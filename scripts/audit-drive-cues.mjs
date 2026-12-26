@@ -2,14 +2,15 @@
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { appendFile } from 'node:fs/promises';
+import { applyDriveEdits, parseDriveEdits } from '../src/driveEdits.ts';
 
 const preview = 'https://velyon-play-p5jc3ajzw-roberts-projects-36e32c85.vercel.app';
 const endpoint = preview + '/api/acervo';
 const token = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 if (!token) throw new Error('Configure the CI-only VERCEL_AUTOMATION_BYPASS_SECRET before running this audit.');
 const headers = {'x-vercel-protection-bypass':token};
-const get = async (url) => {
-  const r = await fetch(url, {headers,redirect:'manual', signal:AbortSignal.timeout(60000)});
+const get = async (url, extraHeaders={}) => {
+  const r = await fetch(url, {headers:{...headers,...extraHeaders},redirect:'manual', signal:AbortSignal.timeout(60000)});
   if (!r.ok || !r.headers.get('content-type')?.includes('application/json')) {
     throw new Error('Preview access or response unavailable (HTTP '+r.status+')');
   }
@@ -19,11 +20,35 @@ const status = await get(endpoint+'?status=1');
 if (!status.configured || !status.publicAccess) throw new Error('Preview does not permit unauthenticated reads; stopping.');
 const catalog = await get(endpoint);
 if (catalog.warning || !Array.isArray(catalog.items)) throw new Error('Incomplete catalog; stopping.');
-const target = catalog.items.filter(i => i.cloudDrive && typeof i.driveId === 'string' &&
+// The player presents Drive entries after applying the shared catalog's
+// metadata edits, which may rename series and episode numbers.
+const sharedEndpoint=preview+'/api/catalog-shared';
+const accept={'Accept':'application/json; velyon-catalog=2'};
+const first=await get(sharedEndpoint,accept);
+let edits=[...(first.driveEdits??[])];
+if(first.format===2){
+  const seen=new Set();
+  let cursor=first.nextCursor;
+  while(cursor!==null){
+    if(typeof cursor!=='string'||seen.has(cursor)||seen.size>=200)throw new Error('Invalid shared catalog pagination.');
+    seen.add(cursor);
+    const page=await get(sharedEndpoint+'?cursor='+encodeURIComponent(cursor),accept);
+    if(page.format!==2||page.revision!==first.revision||
+      (page.driveEdits===undefined)!==(first.driveEdits===undefined))throw new Error('Shared catalog changed; stopping.');
+    edits.push(...(page.driveEdits??[]));
+    if(edits.length>10000)throw new Error('Shared catalog too large.');
+    cursor=page.nextCursor;
+  }
+}
+edits=parseDriveEdits(edits);
+const effective=applyDriveEdits(catalog.items,edits);
+console.log('Authenticated preview; Drive entries:',catalog.items.length,'; shared metadata entries:',edits.length);
+const target = effective.filter(i => i.cloudDrive && typeof i.driveId === 'string' &&
   [i.seriesTitle,i.title].some(t=>typeof t==='string' && t.trim().toLowerCase()==='solo leveling') &&
   Number.isInteger(i.episode)).sort((a,b)=>(a.season??1)-(b.season??1)||a.episode-b.episode);
 if (target.length!==26 || new Set(target.map(i=>(i.season??1)+':'+i.episode)).size!==26 ||
     new Set(target.map(i=>i.driveId)).size!==26) throw new Error('Expected exactly 26 distinct episodes; found '+target.length);
+console.log('Selected',target.length,'distinct episodes; automatic recognition only.');
 const sources = target.map(i=>({season:i.season??1,episode:i.episode,url:'/api/acervo?id='+encodeURIComponent(i.driveId)}));
 const allowed = new Set(sources.map(e=>e.url));
 const server = await createServer({
