@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 import { appendFile } from 'node:fs/promises';
 import { applyDriveEdits, parseDriveEdits } from '../src/driveEdits.ts';
 
-const preview = 'https://velyon-play-p5jc3ajzw-roberts-projects-36e32c85.vercel.app';
+const preview = 'https://velyon-play-8u0hb1xhk-roberts-projects-36e32c85.vercel.app';
 const endpoint = preview + '/api/acervo';
 const token = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 if (!token) throw new Error('Configure the CI-only VERCEL_AUTOMATION_BYPASS_SECRET before running this audit.');
@@ -107,7 +107,7 @@ try {
       const c=new AbortController();const timer=setTimeout(()=>c.abort(),15000);
       let chapters;
       try{chapters=await scanDriveChapters(source.url,c.signal)}finally{clearTimeout(timer)}
-      const signature=(!chapters.intro||chapters.creditsStart===undefined)?await scanEpisode({url:source.url}):null;
+      const signature=(!chapters.intro||chapters.creditsStart===undefined)?await scanEpisode({url:source.url},undefined,120000):null;
       window.auditRows.push({source,chapters,signature});
       return {opening:signature?.opening.length??0,closing:signature?.closing.length??0,chapters:!!chapters.intro||chapters.creditsStart!==undefined};
     };

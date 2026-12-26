@@ -4,7 +4,7 @@ import {createAutoCueDetector,selectCuePeers,cuesFromPeers} from '../../src/auto
 const source=(n,season=1)=>({url:'/api/acervo?id=fake'+n,episode:n,season});
 const sig=(seed)=>Array.from({length:144},(_,i)=>((Math.imul(i+seed,2654435761)>>>((i+seed)%20))%50)-25);
 const frames=(start,seed,n)=>Array.from({length:n},(_,i)=>({time:start+i*4,signature:sig(seed+i)}));
-const fixture=(n)=>({duration:600,opening:[...frames(0,100+n*100,3),...frames(12,42,9),...frames(48,600+n*30,3)],closing:frames(579,200,6)});
+const fixture=(n)=>({duration:600,opening:[...frames(0,100+n*100,3),...frames(12,42,9),...frames(48,600+n*30,33)],closing:frames(579,200,6)});
 test('peers are bounded to the current season, closest first, distinct files',()=>{
  assert.deepEqual(selectCuePeers(source(3),[source(3),source(7),source(2),source(2),source(4),source(1),source(5),source(8),source(3,2)]).map(e=>e.episode),[2,4,1,5]);
 });
@@ -33,4 +33,10 @@ test('no visual agreement, post-credit scene, or cancellation never invents cues
  const detector=createAutoCueDetector(async()=>({}),async()=>{ctl.abort();return fixture(1)});
  await detector(source(3),[source(1),source(2)],{},ctl.signal,()=>count++);
  assert.equal(count,1); // only initial no-evidence result, nothing after abort
+});
+
+test('incomplete visual scans are retried rather than cached',async()=>{
+ let calls=0;const detector=createAutoCueDetector(async()=>({}),async()=>{calls++;return {duration:600,opening:[],closing:[]}});
+ for(let i=0;i<2;i++)await detector(source(1),[source(1),source(2),source(3)],{},new AbortController().signal,()=>{});
+ assert.equal(calls,6);
 });

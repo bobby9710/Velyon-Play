@@ -1,5 +1,5 @@
 import type {EpisodeCues} from "./episodeCues.ts";
-import {mergeRecognizedCues,recognizeRepeatedSequences,type EpisodeSignature} from "./episodeRecognition.ts";
+import {completeVisualScan,mergeRecognizedCues,recognizeRepeatedSequences,type EpisodeSignature} from "./episodeRecognition.ts";
 
 export type DriveCueSource={url:string;episode?:number;season?:number};
 type Scan=(url:string,signal:AbortSignal)=>Promise<EpisodeSignature|null>;
@@ -38,7 +38,7 @@ export function createAutoCueDetector(chapters:Chapters,scan:Scan,maxCached=18){
   if(cached){cache.delete(url);cache.set(url,cached);return cached}
   if(signal.aborted)return null;
   const result=await scan(url,signal);
-  if(result&&!signal.aborted){cache.set(url,result);while(cache.size>maxCached)cache.delete(cache.keys().next().value!)}
+  if(result&&completeVisualScan(result)&&!signal.aborted){cache.set(url,result);while(cache.size>maxCached)cache.delete(cache.keys().next().value!)}
   return result;
  }
  return async (current:DriveCueSource,season:readonly DriveCueSource[],explicit:EpisodeCues,signal:AbortSignal,onCues:(c:EpisodeCues)=>void)=>{

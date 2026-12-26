@@ -25,6 +25,12 @@ export function mergeRecognizedCues(explicit:EpisodeCues,detected:EpisodeCues):E
 export type VisualFrame={time:number;signature:number[]};
 export type EpisodeSignature={duration:number;opening:VisualFrame[];closing:VisualFrame[]};
 export const visualStep=4;
+export const visualOpeningWindow=300;
+export const visualFrameLimit=80;
+/** A partially scanned window is useful evidence, but never a durable cache hit. */
+export function completeVisualScan(s:EpisodeSignature){
+ return s.opening.length>=6&&s.closing.length>=6&&s.duration-s.closing[s.closing.length-1].time<=1.1&&s.opening[s.opening.length-1].time>=Math.min(visualOpeningWindow,s.duration*.3)-2*visualStep;
+}
 export function visualSignature(data:Uint8ClampedArray,terminal=false):number[]|undefined{
  if(data.length!==16*9*4)return;
  const y:number[]=[];let sum=0,sq=0;
@@ -93,13 +99,13 @@ function common(a:VisualFrame[],others:VisualFrame[][],terminal:boolean,duration
 }
 /** Conservative visual candidates; callers must validate consensus and avoid skipping unverified scenes. */
 export function recognizeRepeatedSequences(episodes:readonly EpisodeSignature[]):EpisodeCues[]{
- if(episodes.length<3||episodes.length>12||episodes.some(e=>!Number.isFinite(e.duration)||e.duration<180||e.opening.length>65||e.closing.length>65))return episodes.map(()=>({}));
+ if(episodes.length<3||episodes.length>12||episodes.some(e=>!Number.isFinite(e.duration)||e.duration<180||e.opening.length>visualFrameLimit||e.closing.length>visualFrameLimit))return episodes.map(()=>({}));
  return episodes.map((e,i)=>{
   const other=episodes.filter((_,j)=>j!==i);
   const a=common(e.opening,other.map(x=>x.opening),false,e.duration,other.map(x=>x.duration));
   const b=common(e.closing,other.map(x=>x.closing),true,e.duration,other.map(x=>x.duration));
   // Skip only through the last matching sample, not the next unverified scene.
-  const result:EpisodeCues={...(a&&a.start<=Math.min(180,e.duration*.3)&&a.end-a.start>=20?{intro:a}:{}),...(b&&b.start>=e.duration*.85?{creditsStart:b.start}:{})};
+  const result:EpisodeCues={...(a&&a.start<=Math.min(240,e.duration*.3)&&a.end-a.start>=20?{intro:a}:{}),...(b&&b.start>=e.duration*.85?{creditsStart:b.start}:{})};
   return validEpisodeCues(result)?result:{};
  });
 }
