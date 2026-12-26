@@ -25,16 +25,21 @@ export function mergeRecognizedCues(explicit:EpisodeCues,detected:EpisodeCues):E
 export type VisualFrame={time:number;signature:number[]};
 export type EpisodeSignature={duration:number;opening:VisualFrame[];closing:VisualFrame[]};
 export const visualStep=4;
-export function visualSignature(data:Uint8ClampedArray):number[]|undefined{
+export function visualSignature(data:Uint8ClampedArray,terminal=false):number[]|undefined{
  if(data.length!==16*9*4)return;
  const y:number[]=[];let sum=0,sq=0;
  for(let i=0;i<data.length;i+=4){const l=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722);y.push(l);sum+=l;sq+=l*l}
  const mean=sum/y.length,sd=Math.sqrt(Math.max(0,sq/y.length-mean*mean));
- if(mean<18||mean>237||sd<18)return; // black, white, flat/static cards
+ // Captured black frames are evidence of continuity only in the closing window.
+ // Missing/transparent frames are never represented as black.
+ if(terminal&&mean<18&&sd<8&&y.every(v=>v<32)&&data.every((v,i)=>i%4!==3||v===255))return Array(144).fill(0);
+ if(mean>237||sd<(terminal?10:18)||(!terminal&&mean<18))return; // reject flat cards / opening black
  return y.map(v=>Math.round(Math.max(-3,Math.min(3,(v-mean)/sd))*16));
 }
+function black(f:VisualFrame){return f.signature.every(v=>v===0)}
 function similar(a:VisualFrame,b:VisualFrame){
  if(a.signature.length!==144||b.signature.length!==144)return false;
+ if(black(a)||black(b))return black(a)&&black(b);
  let d=0;for(let i=0;i<144;i++)d+=Math.abs(a.signature[i]-b.signature[i]);
  return d/144<=4; // conservative, exposure-normalized pixel distance
 }
@@ -53,13 +58,16 @@ function common(a:VisualFrame[],others:VisualFrame[][],terminal:boolean,duration
    let max=0;
    for(let j=0;j<b.length;j++){
     const n=run(a,b,i,j);
-    if(terminal&&(!n||otherDurations[k]-b[j+n-1].time>visualStep+1))continue;
+    if(terminal&&(!n||otherDurations[k]-b[j+n-1].time>1.1))continue;
     max=Math.max(max,n);
    }
    return max;
   });
   const n=Math.min(...counts);
-  if(n>=6&&distinct(a.slice(i,i+n))&&(terminal?duration-a[i+n-1].time<=visualStep+1:i+n+1<a.length))choices.push({i,n});
+  const evidence=a.slice(i,i+n).filter(f=>!black(f));
+  // Require six nonblank matching frames and genuine variation. A missing final
+  // sample is not proof of a terminal sequence; do not advance over unseen scenes.
+  if(evidence.length>=6&&distinct(evidence)&&(terminal?duration-a[i+n-1].time<=1.1:i+n+1<a.length))choices.push({i,n});
  }
  choices.sort((x,y)=>y.n-x.n);
  const best=choices[0];if(!best)return;

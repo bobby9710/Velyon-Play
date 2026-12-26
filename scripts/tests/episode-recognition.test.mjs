@@ -33,6 +33,21 @@ test('rejeita frames estáticos e créditos que não terminam no fim de todos os
  const episodes=[0,1,2].map(i=>({duration:600,opening:Array.from({length:10},(_,j)=>({time:j*4,signature:sig(7)})),closing:frames(i===2?535:579,200,6)}));
  assert.deepEqual(recognizeRepeatedSequences(episodes),[{},{},{}]);
 });
+test('créditos recorrentes com quadros pretos capturados no final, sem confundir amostras ausentes',()=>{
+ const rgba=new Uint8ClampedArray(16*9*4);for(let i=3;i<rgba.length;i+=4)rgba[i]=255;
+ const signature=visualSignature(rgba,true);
+ assert.deepEqual(signature,Array(144).fill(0));
+ assert.equal(visualSignature(rgba),undefined);
+ assert.equal(visualSignature(new Uint8ClampedArray(16*9*4),true),undefined);
+ const episodes=[0,1,2].map(()=>({duration:600,opening:[],closing:[...frames(571,200,6),{time:595,signature},{time:599,signature}]}));
+ assert.deepEqual(recognizeRepeatedSequences(episodes),Array.from({length:3},()=>({creditsStart:571})));
+ const missing=episodes.map((e,i)=>i===2?{...e,closing:e.closing.slice(0,-1)}:e);
+ assert.deepEqual(recognizeRepeatedSequences(missing),[{},{},{}]);
+ const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-1),{time:599,signature:sig(999)}]}:e);
+ assert.deepEqual(recognizeRepeatedSequences(post),[{},{},{}]);
+ const darkOnly=episodes.map(e=>({...e,closing:e.closing.map(f=>({...f,signature}))}));
+ assert.deepEqual(recognizeRepeatedSequences(darkOnly),[{},{},{}]);
+});
 test('arquivos reais fictícios MKV e MP4 com capítulos, sem ler a mídia inteira',{skip:spawnSync('ffmpeg',['-version']).status!==0},async()=>{
  const dir=mkdtempSync(join(tmpdir(),'velyon-chapters-'));
  try{

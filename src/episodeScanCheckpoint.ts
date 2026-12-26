@@ -3,7 +3,7 @@ import type {EpisodeSignature,VisualFrame} from "./episodeRecognition.ts";
 export type ScanRow={id:string;source:string;cues:EpisodeCues;signature:EpisodeSignature|null};
 type Checkpoint={key:string;updated:number;rows:ScanRow[]};
 type Store=Pick<Storage,"getItem"|"setItem"|"removeItem">;
-const slot="velyon-episode-scan-v2",ttl=7*86400000,maxChars=3_500_000;
+const slot="velyon-episode-scan-v3",ttl=7*86400000,maxChars=3_500_000;
 function framesOK(frames:VisualFrame[],duration:number){return Array.isArray(frames)&&frames.length<=65&&frames.every((f,i)=>f&&Number.isFinite(f.time)&&f.time>=0&&f.time<=duration&&(i===0||f.time>frames[i-1].time)&&Array.isArray(f.signature)&&f.signature.length===144&&f.signature.every(v=>Number.isInteger(v)&&Math.abs(v)<=48))}
 function signatureOK(s:EpisodeSignature){return s&&Number.isFinite(s.duration)&&s.duration>=180&&s.duration<=14400&&framesOK(s.opening,s.duration)&&framesOK(s.closing,s.duration)}
 function read(store:Store):Checkpoint|undefined{
