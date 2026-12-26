@@ -1,3 +1,4 @@
+import {validEpisodeCues,type EpisodeCues} from "./episodeCues.ts";
 import type {MetadataProvider} from "./metadataSources.ts";
 import type { Item } from "./catalog.ts";
 import { httpsUrl } from "./catalogValidation.ts";
@@ -8,7 +9,7 @@ export const importLimit = 20;
 export const importPageSizes = [5, 10, 20] as const;
 export type ImportPageSize = typeof importPageSizes[number];
 export type ImportKind = Exclude<Item["kind"], "Canal">;
-export type ImportDraft = {
+export type ImportDraft = EpisodeCues & {
   url: string;
   original: string;
   title: string;
@@ -239,6 +240,7 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
     if (!current && (!title || !image)) throw new Error("Revise o título e a capa HTTPS de cada item selecionado.");
     if (!current && !license.trim()) throw new Error("Informe a licença ou autorização para os novos títulos.");
     const episodic = draft.kind !== "Filme";
+    if(episodic&&!validEpisodeCues(draft))throw Error("Marcações de episódio inválidas.");
     if (episodic && (!seriesTitle || !Number.isInteger(draft.season) || draft.season < 1 ||
       !Number.isInteger(draft.episode) || draft.episode < 1)) {
       throw new Error("Informe a série, a temporada e o episódio de cada item selecionado.");
@@ -261,7 +263,7 @@ export function importedEntries(drafts: ImportDraft[], existing: Item[], license
       continue;
     }
     entries.push({
-      ...source, ...coordinates, id: "shared-" + newId(), title, kind: draft.kind, image: image!,
+      ...source, ...coordinates, ...(episodic?{...(draft.intro?{intro:draft.intro}:{}),...(draft.creditsStart!==undefined?{creditsStart:draft.creditsStart}:{})}:{}), id: "shared-" + newId(), title, kind: draft.kind, image: image!,
       genre: draft.genre.trim() || "Outros", description: draft.description.trim() || "Sinopse não disponível.",
       durationMinutes: draft.durationMinutes, year: draft.year, metadataSources:draft.metadataSources, trailerId: draft.trailerId, license: license.trim(),
     });

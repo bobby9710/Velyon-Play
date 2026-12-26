@@ -1,3 +1,4 @@
+import {parseEpisodeCues} from "./episodeCues";
 import Guardian from "./admin/Guardian";
 import AdminPro from "./admin/AdminPro";
 import {buildBatch,type BatchPatch} from "./admin/adminCatalog";
@@ -40,6 +41,7 @@ type Draft = {
   series: string;
   season: number;
   episode: number;
+  introStart?:string; introEnd?:string; creditsStart?:string;
   audio: string;
   subtitles: boolean;
   kidsApproved: boolean;
@@ -143,7 +145,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive,
       license: item.license || "",
       trailerId: item.trailerId,
       year: String(item.year ?? ""), duration: String(item.durationMinutes ?? ""), series: item.seriesTitle || "",
-      season: item.season ?? 1, episode: item.episode ?? 1, audio: item.audioLanguages?.[0] || "",
+      season: item.season ?? 1, episode: item.episode ?? 1, introStart:String(item.intro?.start??""),introEnd:String(item.intro?.end??""),creditsStart:String(item.creditsStart??""), audio: item.audioLanguages?.[0] || "",
       subtitles: item.subtitleLanguages?.includes("pt-BR") ?? false,
       kidsApproved: item.kidsApproved === true, kidsCategory:item.kidsCategory, metadataSources:item.metadataSources,
     } : empty);
@@ -252,6 +254,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive,
     const success = bulkTitle ? "Título aplicado aos " + (siblings.length + 1) + " episódios." : "Salvo e publicado no Velyon.";
     const addNext = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "next";
     try {
+      const cues=episodic?parseEpisodeCues(draft.introStart??"",draft.introEnd??"",draft.creditsStart??""):{};
       if (editingDrive) {
         if (!drive || !catalog) throw new Error("Arquivo indisponível. Atualize a lista.");
         const edits: DriveEdit[] = [{
@@ -265,11 +268,11 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive,
               driveItems.some(i => i.id !== selected && i.seriesId === drive.seriesId &&
                 i.season === draft.season && i.episode === draft.episode))
             throw new Error("Já existe um episódio com esse número na temporada.");
-          edits.push({ key: drive.id, title: draft.title.trim(), season: draft.season, episode: draft.episode });
+          edits.push({ key: drive.id, title: draft.title.trim(), season: draft.season, episode: draft.episode, ...cues });
         }
         if (bulkTitle) {
           for (const item of siblings) {
-            edits.push({ key: item.id, title: draft.title.trim(), season: item.season, episode: item.episode });
+            edits.push({ key: item.id, title: draft.title.trim(), season: item.season, episode: item.episode, intro:item.intro,creditsStart:item.creditsStart });
           }
         }
         const changed = new Set(edits.map(edit => edit.key));
@@ -299,7 +302,7 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive,
         audioLanguages: draft.audio ? [draft.audio] : undefined,
         subtitleLanguages: draft.subtitles ? ["pt-BR"] : undefined,
         kidsApproved: draft.kidsApproved || undefined, kidsCategory:draft.kidsCategory,
-        ...(episodic && { seriesId, seriesTitle, season: draft.season, episode: draft.episode }),
+        ...(episodic && { seriesId, seriesTitle, season: draft.season, episode: draft.episode,...cues }),
       };
       if (episodic && items.some(item => item.id !== selected && item.seriesId === seriesId &&
           item.season === entry.season && item.episode === entry.episode)) {
@@ -507,6 +510,12 @@ export default function SharedCatalogAdmin({ onUpdate, driveItems, refreshDrive,
             <label>Número do episódio<input data-focusable required type="number" min="1" value={draft.episode}
               onChange={event => update("episode", event.target.valueAsNumber || 0)}/></label>
           </>}
+          {episodic&&<fieldset><legend>Abertura e créditos (opcional)</legend>
+            <small>Informe tempos em segundos deste episódio. Deixe vazio quando não souber.</small>
+            <label>Início da abertura<input type="number" min="0" step="any" data-focusable value={draft.introStart??""} onChange={e=>update("introStart",e.target.value)}/></label>
+            <label>Fim da abertura<input type="number" min="0" step="any" data-focusable value={draft.introEnd??""} onChange={e=>update("introEnd",e.target.value)}/></label>
+            <label>Início dos créditos<input type="number" min="0" step="any" data-focusable value={draft.creditsStart??""} onChange={e=>update("creditsStart",e.target.value)}/></label>
+          </fieldset>}
           <label>{editingDrive && episodic ? "Título do episódio" : "Título"}<input data-focusable required maxLength={editingDrive ? 500 : 250} value={draft.title}
             onChange={event => update("title", event.target.value)}/></label>
           {siblings.length > 0 && <>

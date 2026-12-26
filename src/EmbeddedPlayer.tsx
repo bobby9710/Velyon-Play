@@ -1,6 +1,7 @@
 import {defaultCaptionsOff,type CaptionPlayer} from "./youtubeCaptions";
 import {countMusic} from "./musicHistory";
 import PlaybackLoader from "./PlaybackLoader";
+import EpisodeActions from "./EpisodeActions";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, SkipBack, SkipForward, RotateCw, Volume2, Maximize } from "lucide-react";
@@ -110,6 +111,8 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   preloadOnly?: boolean;
   onYoutubeReady?: (id: string) => void;
 }) {
+  const [timeline,setTimeline]=useState({position:0,duration:0,ended:false,paused:true});
+  const completed=useRef(false);
   const [loadedFrame, setLoadedFrame] = useState("");
   const [attempt, setAttempt] = useState(0);
   const iframe = useRef<HTMLIFrameElement>(null);
@@ -172,9 +175,11 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
     let pendingResume = 0;
     let started = false;
     let finished = false;
+    let lastSaved=0;
     let startupTimer: number | undefined;
     setNeedsSound(false);
     setMusicError(false);
+    setTimeline({position:0,duration:0,ended:false,paused:true});
     const blocked = () => {
       if (!active || preview.current || started) return;
       setNeedsSound(true);
@@ -186,7 +191,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
       const current = player.getCurrentTime();
       const duration = player.getDuration();
       try {
-        if (ended || duration > 0 && duration - current < 5) localStorage.removeItem(key);
+        if (completed.current || ended || duration > 0 && duration - current < 5) localStorage.removeItem(key);
         else if (current > 0) localStorage.setItem(key, String(current));
       } catch {}
     };
@@ -229,8 +234,9 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
               if (preview.current) return;
               if (started && player && !player.isMuted()) setNeedsSound(false);
               restoreProgress();
-              saveProgress();
-            }, 2500);
+              if(Date.now()-lastSaved>=2500){lastSaved=Date.now();saveProgress()}
+              if(player && started && !music) setTimeline({position:player.getCurrentTime(),duration:player.getDuration(),ended:finished,paused:player.getPlayerState()!==api.PlayerState.PLAYING});
+            }, 500);
           },
           onStateChange: event => {
             if (!active || preview.current) return;
@@ -245,7 +251,8 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
             }
             player = event.target;
             restoreProgress();
-            if (event.data === api.PlayerState.ENDED) { saveProgress(true); finished = true; if (shouldAdvance.current) nextAction.current?.(); }
+            if (event.data === api.PlayerState.ENDED) { saveProgress(true); finished = true; if (music && shouldAdvance.current) nextAction.current?.(); }
+            if (!music) setTimeline({position:player.getCurrentTime(),duration:player.getDuration(),ended:finished,paused:event.data!==api.PlayerState.PLAYING});
             else if (event.data === api.PlayerState.PAUSED) saveProgress();
           },
         },
@@ -276,7 +283,7 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
   }
 
   function toggleFullscreen() {
-    const node = live ? document.documentElement : container.current;
+    const node = document.documentElement;
     if (document.fullscreenElement) { void document.exitFullscreen().catch(() => setFallbackFullscreen(false)); return; }
     if (node?.requestFullscreen) void node.requestFullscreen().then(() => setFallbackFullscreen(false)).catch(() => setFallbackFullscreen(value => !value));
     else setFallbackFullscreen(value => !value);
@@ -299,5 +306,6 @@ export default function EmbeddedPlayer({ item, episodePicker, onClose, onPreviou
       sandbox={kids ? "allow-scripts allow-same-origin allow-presentation" : undefined}
       referrerPolicy="strict-origin-when-cross-origin"
       allow={live?"autoplay; encrypted-media; picture-in-picture":"fullscreen; autoplay; encrypted-media; picture-in-picture"} allowFullScreen={!live} src={source.href} />
+    {!preloadOnly&&!music&&!live&&item.youtubeId&&<EpisodeActions key={item.id} item={item} {...timeline} autoAdvance={autoAdvance} nextTitle={nextTitle} onSeek={time=>embeddedYouTubePlayers.get(item.id)?.seekTo(time,true)} onNext={onNext?()=>{completed.current=true;try{localStorage.removeItem(profileKey("velyon-progress-"+item.id))}catch{}onNext()}:undefined}/>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import {validEpisodeCues} from "../src/episodeCues.ts";
 import {communityPlayback} from "../scripts/community-playback.ts";
 import {shorts} from "../scripts/shorts.ts";
 import {shareApproved,DriveError,type Managed} from "../scripts/storage-drive.ts";
@@ -40,8 +41,10 @@ export function validateDraft(d:ImportDraft):ImportDraft{
   if(d.durationMinutes!==undefined&&(!Number.isFinite(d.durationMinutes)||d.durationMinutes<=0||d.durationMinutes>1440))throw new Invalid("Duração inválida.");
   if(d.year!==undefined&&(!Number.isInteger(d.year)||d.year<1888||d.year>2100))throw new Invalid("Ano inválido.");
   if(d.genre==="Shorts"&&d.durationMinutes&&d.durationMinutes>3)throw new Invalid("Shorts devem ter até 3 minutos.");
+  if(kind!=="Filme"&&!validEpisodeCues(d))throw new Invalid("Marcações de episódio inválidas.");
   let metadataSources;try{metadataSources=parseMetadataSources(d.metadataSources)}catch{throw new Invalid("Fonte de metadados inválida.")}
   return {title,kind,url,metadataSources,original:"",seriesTitle,season:kind==="Filme"?1:d.season,episode:kind==="Filme"?0:d.episode,
+    ...(kind!=="Filme"?{...(d.intro?{intro:{start:d.intro.start,end:d.intro.end}}:{}),...(d.creditsStart!==undefined?{creditsStart:d.creditsStart}:{})}:{}),
     image,genre:field(d.genre,100),description:field(d.description,4000),year:d.year,durationMinutes:d.durationMinutes};
 }
 

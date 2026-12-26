@@ -1,3 +1,4 @@
+import {validEpisodeCues} from "./episodeCues.ts";
 import {parseMetadataSources} from "./metadataSources.ts";
 import type { Item } from "./catalog.ts";
 
@@ -65,9 +66,9 @@ export function parseCatalog(manifest: unknown, base: string, allowPartial = fal
         (item.kidsCategory !== undefined && !["music", "videos", "cartoons", "movies"].includes(item.kidsCategory))) {
       throw new Error("Metadados inválidos em " + item.id);
     }
-    if (item.intro !== undefined && (!item.seriesId || !item.intro || !Number.isFinite(item.intro.start) ||
-        !Number.isFinite(item.intro.end) || item.intro.start < 0 || item.intro.end <= item.intro.start)) {
-      throw new Error("Intervalo de abertura inválido em " + item.id);
+    if ((item.intro !== undefined || item.creditsStart !== undefined) &&
+        (!item.seriesId || !validEpisodeCues(item))) {
+      throw new Error("Intervalo de abertura ou créditos inválido em " + item.id);
     }
     if (item.seriesId) {
       const episodeKey = JSON.stringify([item.kind, item.seriesId, item.season, item.episode]);

@@ -1,0 +1,81 @@
+import {validEpisodeCues,type EpisodeCues} from "./episodeCues.ts";
+
+export type Chapter={start:number;end:number;title:string};
+const fold=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase().replace(/[.:!?]+$/,"").trim();
+const opening=/^(?:abertura|tema de abertura|abertura oficial|opening|opening theme|opening credits|intro|introduction music|op|オープニング)(?:\s*[0-9]+)?$/;
+const closing=/^(?:creditos|creditos finais|creditos de encerramento|encerramento|end credits|closing credits|credits|ending|ending theme|outro|ed|エンディング)(?:\s*[0-9]+)?$/;
+
+/** A labelled non-terminal ending may contain an extra scene. Never auto-advance over it. */
+export function recognizeChapters(chapters:readonly Chapter[],duration:number):EpisodeCues{
+ if(!Number.isFinite(duration)||duration<60||chapters.length>500)return {};
+ if(chapters.some(c=>!Number.isFinite(c.start)||!Number.isFinite(c.end)||c.start<0||c.end<=c.start||c.end>duration+1||typeof c.title!=="string"))return {};
+ const sorted=[...chapters].sort((a,b)=>a.start-b.start);
+ if(sorted.some((c,i)=>i>0&&sorted[i-1].end>c.start+.05))return {};
+ const starts=sorted.filter(c=>opening.test(fold(c.title))&&c.start<=Math.min(240,duration*.35)&&c.end-c.start>=8&&c.end-c.start<=180&&c.end<duration);
+ const ends=sorted.filter(c=>closing.test(fold(c.title))&&c.start>=duration*.75&&duration-c.start>=5&&duration-c.start<=300&&Math.abs(c.end-duration)<=1&&!sorted.some(other=>other.start>c.start));
+ const result:EpisodeCues={...(starts.length===1?{intro:{start:starts[0].start,end:starts[0].end}}:{}),...(ends.length===1?{creditsStart:ends[0].start}:{})};
+ return validEpisodeCues(result)?result:{};
+}
+export function mergeRecognizedCues(explicit:EpisodeCues,detected:EpisodeCues):EpisodeCues{
+ const result={intro:explicit.intro??detected.intro,creditsStart:explicit.creditsStart??detected.creditsStart};
+ return validEpisodeCues(result)?result:explicit;
+}
+
+// Tiny downsampled visual signatures, not images, audio, or media payloads.
+export type VisualFrame={time:number;signature:number[]};
+export type EpisodeSignature={duration:number;opening:VisualFrame[];closing:VisualFrame[]};
+export const visualStep=4;
+export function visualSignature(data:Uint8ClampedArray):number[]|undefined{
+ if(data.length!==16*9*4)return;
+ const y:number[]=[];let sum=0,sq=0;
+ for(let i=0;i<data.length;i+=4){const l=(data[i]*.2126+data[i+1]*.7152+data[i+2]*.0722);y.push(l);sum+=l;sq+=l*l}
+ const mean=sum/y.length,sd=Math.sqrt(Math.max(0,sq/y.length-mean*mean));
+ if(mean<18||mean>237||sd<18)return; // black, white, flat/static cards
+ return y.map(v=>Math.round(Math.max(-3,Math.min(3,(v-mean)/sd))*16));
+}
+function similar(a:VisualFrame,b:VisualFrame){
+ if(a.signature.length!==144||b.signature.length!==144)return false;
+ let d=0;for(let i=0;i<144;i++)d+=Math.abs(a.signature[i]-b.signature[i]);
+ return d/144<=4; // conservative, exposure-normalized pixel distance
+}
+function distinct(frames:VisualFrame[]){
+ return frames.slice(1).filter((f,i)=>!similar(f,frames[i])).length>=3;
+}
+function run(a:VisualFrame[],b:VisualFrame[],i:number,j:number){
+ let n=0;while(i+n<a.length&&j+n<b.length&&similar(a[i+n],b[j+n])&&
+  (n===0||Math.abs(a[i+n].time-a[i+n-1].time-visualStep)<.1&&Math.abs(b[j+n].time-b[j+n-1].time-visualStep)<.1))n++;
+ return n;
+}
+function common(a:VisualFrame[],others:VisualFrame[][],terminal:boolean,duration:number,otherDurations:number[]){
+ const choices:{i:number;n:number}[]=[];
+ for(let i=0;i<a.length;i++){
+  const counts=others.map((b,k)=>{
+   let max=0;
+   for(let j=0;j<b.length;j++){
+    const n=run(a,b,i,j);
+    if(terminal&&(!n||otherDurations[k]-b[j+n-1].time>visualStep+1))continue;
+    max=Math.max(max,n);
+   }
+   return max;
+  });
+  const n=Math.min(...counts);
+  if(n>=6&&distinct(a.slice(i,i+n))&&(terminal?duration-a[i+n-1].time<=visualStep+1:i+n+1<a.length))choices.push({i,n});
+ }
+ choices.sort((x,y)=>y.n-x.n);
+ const best=choices[0];if(!best)return;
+ // Two disjoint candidates are ambiguous (recaps, trailers, duplicate sequences).
+ if(choices.some(c=>c.n>=best.n-1&&(c.i+c.n<=best.i||best.i+best.n<=c.i)))return;
+ return {start:a[best.i].time,end:a[best.i+best.n-1].time};
+}
+/** Only candidates for human review, never automatic cutting based on visual similarity. */
+export function recognizeRepeatedSequences(episodes:readonly EpisodeSignature[]):EpisodeCues[]{
+ if(episodes.length<3||episodes.length>12||episodes.some(e=>!Number.isFinite(e.duration)||e.duration<180||e.opening.length>65||e.closing.length>65))return episodes.map(()=>({}));
+ return episodes.map((e,i)=>{
+  const other=episodes.filter((_,j)=>j!==i);
+  const a=common(e.opening,other.map(x=>x.opening),false,e.duration,other.map(x=>x.duration));
+  const b=common(e.closing,other.map(x=>x.closing),true,e.duration,other.map(x=>x.duration));
+  // Skip only through the last matching sample, not the next unverified scene.
+  const result:EpisodeCues={...(a&&a.start<=Math.min(180,e.duration*.3)&&a.end-a.start>=20?{intro:a}:{}),...(b&&b.start>=e.duration*.85?{creditsStart:b.start}:{})};
+  return validEpisodeCues(result)?result:{};
+ });
+}

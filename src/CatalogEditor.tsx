@@ -132,6 +132,7 @@ export default function CatalogEditor({ active, previous, draft, setDraft, previ
         {current.intro && (["start","end"] as const).map(field => <label key={field}>{field === "start" ? "Início em segundos" : "Fim em segundos"}
           <input data-focusable type="number" min="0" step="any" value={current.intro![field]} onChange={e => edit({intro:{...current.intro!, [field]:Number(e.target.value)}})}/>
         </label>)}
+        <label>Início dos créditos (segundos)<input data-focusable type="number" min="0" step="any" value={current.creditsStart??""} onChange={e=>edit({creditsStart:e.target.value===""?undefined:Number(e.target.value)})}/></label>
       </fieldset>}
       <button data-focusable onClick={() => {
         if (!window.confirm("Remover esta entrada do rascunho?")) return;
