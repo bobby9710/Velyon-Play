@@ -1686,3 +1686,17 @@ test("fullscreen negado mantém a sessão no viewport entre episódios",async({p
  await expect.poll(()=>page.evaluate(()=>window.fullscreenAttempts)).toBe(1);
  await expect.poll(()=>player(page).evaluate(el=>Math.abs(el.getBoundingClientRect().height-innerHeight)<2)).toBe(true);
 });
+
+test("Drive cloud reconecta automaticamente e retoma sem desmontar a tela cheia",async({page})=>{
+ await page.addInitScript(()=>{Element.prototype.requestFullscreen=()=>Promise.reject(new DOMException("Denied","NotAllowedError"))});
+ const item={...directTitle,stream:undefined,title:"Recuperação fictícia Drive",id:"drive-recovery",driveId:"recovery",cloudDrive:true,kind:"Filme"};
+ await page.route("**/api/drive/catalog",r=>r.fulfill({json:{items:[item]}}));
+ await page.route("**/api/acervo?id=recovery",serveMP4);
+ await page.goto("/");await openCatalog(page,"Filmes");await card(page,item.title).click();
+ await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThan(1);
+ const before=await media(page).evaluate(v=>{const t=v.currentTime;v.dispatchEvent(new Event("error"));return t});
+ await expect(player(page).getByText("Reconectando automaticamente…")).toBeVisible();
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime),{timeout:12000}).toBeGreaterThan(before+.2);
+ await expect(page.locator("[data-playback-screen=viewport] > .player-overlay")).toBeVisible();
+});

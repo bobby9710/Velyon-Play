@@ -24,7 +24,10 @@ self.onmessage=async(e:MessageEvent<File|{url:string}>)=>{
   };
   const first=Array.from({length:Math.floor(Math.min(180,duration*.3)/visualStep)+1},(_,i)=>i*visualStep);
   const last=Array.from({length:Math.floor(Math.min(120,duration*.15)/visualStep)},(_,i)=>duration-1-(Math.floor(Math.min(120,duration*.15)/visualStep)-1-i)*visualStep);
-  const result:EpisodeSignature={duration,opening:await sample(first),closing:await sample(last)};
-  self.postMessage(result);
+  const result:EpisodeSignature={duration,opening:[],closing:[]};
+  try{result.closing=await sample(last)}catch{}
+  self.postMessage({kind:"partial",signature:result});
+  try{result.opening=await sample(first)}catch{}
+  self.postMessage({kind:"done",signature:result});
  }catch{self.postMessage(null)}finally{input?.dispose()}
 };

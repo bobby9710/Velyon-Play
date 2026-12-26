@@ -32,7 +32,7 @@ export function parseFolders(value = "") {
 });
 }
 
-const fields = "size,id,name,createdTime,mimeType,thumbnailLink,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
+const fields = "size,id,name,createdTime,mimeType,thumbnailLink,resourceKey,capabilities(canDownload),videoMediaMetadata(durationMillis,width,height),shortcutDetails(targetId,targetMimeType,targetResourceKey)";
 const seasonEpisodePattern = /(?:^|[^a-z0-9])(S(\d{1,3})[ ._-]*E(\d{1,4}))(?![a-z0-9])/i;
 const numberedEpisodePattern = /(?:^|[^a-z0-9])((?:EP(?:IS[ÓO]DIO)?|E)[ ._-]*(\d{1,4}))(?![a-z0-9])/i;
 const seasonFolderPattern = /^(?:season|temporada|s)[ ._-]*(\d+)$/i;
@@ -83,7 +83,7 @@ export function catalogEntry(file, context) {
     ...(Date.parse(file.createdTime) > 0 && { addedAt: Date.parse(file.createdTime) }),
     ...languages,
     description: "Arquivo da sua pasta no " + provider + ".", image: "/favicon.svg",
-    driveId: file.id, durationMinutes: Number.isFinite(duration) ? duration : undefined,
+    driveId: file.id, ...(Number.isInteger(file.videoMediaMetadata?.width)&&file.videoMediaMetadata.width>0&&Number.isInteger(file.videoMediaMetadata?.height)&&file.videoMediaMetadata.height>0?{sourceWidth:file.videoMediaMetadata.width,sourceHeight:file.videoMediaMetadata.height}:{}), durationMinutes: Number.isFinite(duration) ? duration : undefined,
     ...(episode && kind !== "Filme" && {
       seriesId: "cloud-series-" + provider + ":" + (context.seriesId || context.id) + ":" + seriesTitle, seriesTitle,
       season, episode,
