@@ -5,8 +5,11 @@ import { appendFile } from 'node:fs/promises';
 
 const preview = 'https://velyon-play-p5jc3ajzw-roberts-projects-36e32c85.vercel.app';
 const endpoint = preview + '/api/acervo';
+const token = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+if (!token) throw new Error('Configure the CI-only VERCEL_AUTOMATION_BYPASS_SECRET before running this audit.');
+const headers = {'x-vercel-protection-bypass':token};
 const get = async (url) => {
-  const r = await fetch(url, {redirect:'error', signal:AbortSignal.timeout(60000)});
+  const r = await fetch(url, {headers,redirect:'manual', signal:AbortSignal.timeout(60000)});
   if (!r.ok || !r.headers.get('content-type')?.includes('application/json')) {
     throw new Error('Preview access or response unavailable (HTTP '+r.status+')');
   }
@@ -34,7 +37,7 @@ const server = await createServer({
   });}}],
   server:{host:'127.0.0.1',port:4178,strictPort:true,proxy:{'/api/acervo':{
     target:preview,changeOrigin:true,secure:true,
-    configure(proxy){proxy.on('proxyReq',req=>{req.removeHeader('cookie');req.removeHeader('authorization');req.removeHeader('referer');});}
+    configure(proxy){proxy.on('proxyReq',req=>{req.removeHeader('cookie');req.removeHeader('authorization');req.removeHeader('referer');req.setHeader('x-vercel-protection-bypass',token);});}
   }}}
 });
 let browser;
