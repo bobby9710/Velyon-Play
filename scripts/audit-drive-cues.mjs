@@ -73,7 +73,7 @@ const server = await createServer({
   configFile:false, logLevel:'silent',
   plugins:[{name:'audit-page',configureServer(s){s.middlewares.use((req,res,next)=>{
     if(req.url==='/__audit'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Read-only audit</title>');return;}
-    if(req.url?.startsWith('/api/') && (!allowed.has(req.url)||req.method!=='GET'||!/^bytes=\\d+-\\d+$/.test(req.headers.range??''))){
+    if(req.url?.startsWith('/api/') && (!allowed.has(req.url)||req.method!=='GET'||!/^bytes=[0-9]+-[0-9]+$/.test(req.headers.range??''))){
       res.statusCode=403;res.end();return;
     }
     next();
@@ -89,6 +89,14 @@ try {
   browser = await chromium.launch({channel:'chrome',headless:true});
   const page=await browser.newPage();
   await page.goto('http://127.0.0.1:4178/__audit');
+  const probe=await page.evaluate(async url=>{
+    const response=await fetch(url,{headers:{Range:'bytes=0-0'},redirect:'error',cache:'no-store'});
+    const valid=response.status===206 && /^bytes 0-0\/[0-9]+$/.test(response.headers.get('content-range')??'');
+    await response.body?.cancel();
+    return {status:response.status,valid};
+  },sources[0].url);
+  console.log('Bounded range preflight:',JSON.stringify(probe));
+  if(!probe.valid)throw new Error('Byte-range preflight failed; no episode audit performed.');
   await page.evaluate(async()=>{
     const {scanEpisode}=await import('/src/episodeScan.ts');
     const {scanDriveChapters}=await import('/src/driveEpisodeChapters.ts');
