@@ -1691,12 +1691,25 @@ test("Drive cloud reconecta automaticamente e retoma sem desmontar a tela cheia"
  await page.addInitScript(()=>{Element.prototype.requestFullscreen=()=>Promise.reject(new DOMException("Denied","NotAllowedError"))});
  const item={...directTitle,stream:undefined,title:"Recuperação fictícia Drive",id:"drive-recovery",driveId:"recovery",cloudDrive:true,kind:"Filme"};
  await page.route("**/api/drive/catalog",r=>r.fulfill({json:{items:[item]}}));
- await page.route("**/api/acervo?id=recovery",serveMP4);
- await page.goto("/");await openCatalog(page,"Filmes");await card(page,item.title).click();
+ let mediaRequests=0;
+ await page.route("**/api/acervo?id=recovery",r=>{mediaRequests++;return serveMP4(r)});
+ await page.goto("/");
+ // Search directly: Drive titles can be beyond the first paginated film shelf.
+ await nav(page,"Pesquisar").click();
+ await page.getByPlaceholder("Buscar filmes, séries e canais...").fill(item.title);
+ await expect(card(page,item.title)).toBeVisible();
+ await card(page,item.title).click();
  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
  await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThan(1);
+ await media(page).evaluate(v=>{v.currentTime=6});
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(6);
+ const requestsBefore=mediaRequests;
  const before=await media(page).evaluate(v=>{const t=v.currentTime;v.dispatchEvent(new Event("error"));return t});
  await expect(player(page).getByText("Reconectando automaticamente…")).toBeVisible();
- await expect.poll(()=>media(page).evaluate(v=>v.currentTime),{timeout:12000}).toBeGreaterThan(before+.2);
+ await expect.poll(()=>mediaRequests,{timeout:8000}).toBeGreaterThan(requestsBefore);
+ await expect(media(page)).toBeVisible();
+ // After a new request, position must be restored immediately, not replayed from zero.
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime),{timeout:3000}).toBeGreaterThanOrEqual(before-.25);
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime),{timeout:3000}).toBeGreaterThan(before+.1);
  await expect(page.locator("[data-playback-screen=viewport] > .player-overlay")).toBeVisible();
 });
