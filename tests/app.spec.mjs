@@ -1676,12 +1676,13 @@ test("fullscreen negado mantém a sessão no viewport entre episódios",async({p
  });
  await page.goto("/");await openCatalog(page,"Séries");await card(page,"Série de Teste").click();
  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
- await expect(page.locator("[data-playback-screen=viewport]")).toBeVisible();
+ await expect(page.locator("[data-playback-screen=viewport] > .player-overlay")).toBeVisible();
+ await expect.poll(()=>player(page).evaluate(el=>Math.abs(el.getBoundingClientRect().height-innerHeight)<2)).toBe(true);
  await expect.poll(()=>page.evaluate(()=>window.fullscreenAttempts)).toBe(1);
  await player(page).hover();
  await player(page).getByRole("button",{name:"Próximo episódio",exact:true}).click();
  await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
- await expect(page.locator("[data-playback-screen=viewport]")).toBeVisible();
+ await expect(page.locator("[data-playback-screen=viewport] > .player-overlay")).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>window.fullscreenAttempts)).toBe(1);
  await expect.poll(()=>player(page).evaluate(el=>Math.abs(el.getBoundingClientRect().height-innerHeight)<2)).toBe(true);
 });
