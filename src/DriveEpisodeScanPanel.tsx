@@ -46,7 +46,7 @@ export default function DriveEpisodeScanPanel({episodes,busy,onSave}:{episodes:I
      const timer=setTimeout(stop,15000);
      try{cues=mergeRecognizedCues(item,await scanDriveChapters(url,timeout.signal))}finally{clearTimeout(timer);controller.signal.removeEventListener("abort",stop)}
      if(controller.signal.aborted)return;
-     if(!cues.intro||cues.creditsStart===undefined)signature=await scanEpisode({url},controller.signal);
+     if(!cues.intro||cues.creditsStart===undefined)signature=await scanEpisode({url},controller.signal,120000);
     }
     if(controller.signal.aborted)return;
     results.push({id:item.id,source:url??"",cues:{intro:cues.intro,creditsStart:cues.creditsStart},signature});
