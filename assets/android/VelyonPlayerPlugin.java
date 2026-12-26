@@ -111,6 +111,12 @@ public class VelyonPlayerPlugin extends Plugin {
         intent.putExtra("position", call.getLong("position", 0L));
         intent.putExtra("canPrevious", Boolean.TRUE.equals(call.getBoolean("canPrevious", false)));
         intent.putExtra("canNext", Boolean.TRUE.equals(call.getBoolean("canNext", false)));
+        intent.putExtra("episodeMode", Boolean.TRUE.equals(call.getBoolean("episodeMode", false)));
+        intent.putExtra("autoAdvance", Boolean.TRUE.equals(call.getBoolean("autoAdvance", false)));
+        intent.putExtra("introStart", call.getLong("introStart", -1L));
+        intent.putExtra("introEnd", call.getLong("introEnd", -1L));
+        intent.putExtra("creditsStart", call.getLong("creditsStart", -1L));
+        intent.putExtra("nextTitle", call.getString("nextTitle", "Próximo episódio"));
         startActivityForResult(call, intent, "finished");
     }
 

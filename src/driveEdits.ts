@@ -1,9 +1,10 @@
+import {validEpisodeCues,type EpisodeCues} from "./episodeCues.ts";
 import {parseMetadataSources,type MetadataProvider} from "./metadataSources.ts";
 import type { Item } from "./catalog";
 import { httpsUrl } from "./catalogValidation.ts";
 
 // Only presentation fields may be changed. Playback URLs, IDs and access stay with the scanner.
-export type DriveEdit = {
+export type DriveEdit = EpisodeCues & {
   key: string;
   title: string;
   season?: number;
@@ -30,7 +31,8 @@ export function parseDriveEdits(value: unknown): DriveEdit[] {
     if (episode !== undefined || season !== undefined) {
       if (!key.startsWith("drive-") || ![season, episode].every(n => Number.isSafeInteger(n) && n! > 0))
         throw new Error("Confira a temporada e o episódio.");
-      return { key, title, season, episode };
+      if(!validEpisodeCues(entry))throw new Error("Intervalo de abertura ou créditos inválido.");
+      return { key, title, season, episode, ...(entry.intro!==undefined?{intro:entry.intro}:{}), ...(entry.creditsStart!==undefined?{creditsStart:entry.creditsStart}:{}) };
     }
     if (typeof genre !== "string" || !genre.trim() || typeof description !== "string" ||
         typeof audio !== "string" || !["", "ja", "pt-BR", "en"].includes(audio) || typeof subtitles !== "boolean" ||
@@ -66,6 +68,8 @@ export function applyDriveEdits(items: Item[], edits?: DriveEdit[]) {
       result.title = episode.title;
       result.episode = episode.episode;
       result.season = episode.season;
+      if(episode.intro!==undefined)result.intro=episode.intro;
+      if(episode.creditsStart!==undefined)result.creditsStart=episode.creditsStart;
     }
     return result;
   });

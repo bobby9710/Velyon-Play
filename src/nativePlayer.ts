@@ -1,10 +1,12 @@
+import type { EpisodeCues } from "./episodeCues";
 import { profileKey } from "./profiles";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { sourceFailed, sourceWorked } from "./sources";
 
+type EpisodeOptions = EpisodeCues & {episodeMode?:boolean;autoAdvance?:boolean;nextTitle?:string};
 type NativeResult = "unavailable" | "failed" | "completed" | "closed" | "previous" | "next";
 const player = registerPlugin<{
-  play(options: { url: string; urls: string[]; title: string; position: number; live: boolean; canPrevious: boolean; canNext: boolean }): Promise<{
+  play(options: { url: string; urls: string[]; title: string; position: number; live: boolean; canPrevious: boolean; canNext: boolean; episodeMode?:boolean; autoAdvance?:boolean; introStart?:number; introEnd?:number; creditsStart?:number; nextTitle?:string }): Promise<{
     position: number; failed: boolean; completed?: boolean; channelDelta?: number; episodeDelta?: number; workedUrl?: string;
   }>;
   setLiveRemoteMode(options: { enabled: boolean }): Promise<void>;
@@ -32,7 +34,7 @@ export async function setLiveDisplayMode(enabled: boolean) {
   try { await player.setLiveDisplayMode({ enabled }); } catch { /* Legacy APK: keep immersive landscape until the new sensor-aware bridge is installed. */ await setVideoDisplayMode(enabled); }
 }
 
-export async function nativePlay(id: string, title: string, urls: string[], live = false, canPrevious = false, canNext = false): Promise<NativeResult> {
+export async function nativePlay(id: string, title: string, urls: string[], live = false, canPrevious = false, canNext = false, episode:EpisodeOptions = {}): Promise<NativeResult> {
   if (Capacitor.getPlatform() !== "android" || !Capacitor.isPluginAvailable("VelyonPlayer") || !urls.length) {
     return "unavailable";
   }
@@ -40,7 +42,7 @@ export async function nativePlay(id: string, title: string, urls: string[], live
   let position = 0;
   try { position = Math.max(0, Number(localStorage.getItem(key)) || 0) * 1000; } catch {}
   try {
-    const result = await player.play({ url: urls[0], urls, title, position: live ? 0 : Math.round(position), live, canPrevious: !live && canPrevious, canNext: !live && canNext });
+    const result = await player.play({ url: urls[0], urls, title, position: live ? 0 : Math.round(position), live, canPrevious: !live && canPrevious, canNext: !live && canNext, episodeMode: !live&&!!episode.episodeMode,autoAdvance:!!episode.autoAdvance, introStart:Math.round((episode.intro?.start??-1)*1000),introEnd:Math.round((episode.intro?.end??-1)*1000),creditsStart:Math.round((episode.creditsStart??-1)*1000),nextTitle:episode.nextTitle });
     try {
       if (live || result.completed) localStorage.removeItem(key);
       else if (!result.failed || result.position > 0) localStorage.setItem(key, String(result.position / 1000));

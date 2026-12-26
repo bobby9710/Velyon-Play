@@ -6,8 +6,8 @@ import { playbackRate, playbackRates } from "./experience";
 export function toggleVideoScreen(root: HTMLElement | null) {
   if (document.fullscreenElement) {
     void document.exitFullscreen().catch(() => {});
-  } else if (root?.requestFullscreen) {
-    void root.requestFullscreen().catch(() => {});
+  } else if (root && document.documentElement.requestFullscreen) {
+    void document.documentElement.requestFullscreen().catch(() => {});
   }
 }
 

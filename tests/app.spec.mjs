@@ -130,8 +130,30 @@ test("reproduz MP4, salva progresso e avança para o próximo episódio", async 
   await prompt.getByRole("button", { name: "Cancelar" }).press("Enter");
   await expect(prompt).toHaveCount(0);
   await media(page).evaluate(video => video.dispatchEvent(new Event("ended")));
+  await page.waitForTimeout(5500);
+  await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
+  await player(page).hover();
+  await player(page).getByRole("button", {name:"Próximo episódio",exact:true}).click();
   await expect(player(page).locator("header strong")).toHaveText("Terceiro episódio", {timeout: 10000});
   await expect.poll(() => page.evaluate(() => localStorage.getItem("velyon-progress-serie-teste-2"))).toBe(null);
+});
+
+test("créditos iniciam contagem de cinco segundos sem sair de tela cheia", async ({page}) => {
+  await page.route("**/catalog.json", route => route.fulfill({json:{version:1,items:directFixtures.map(item=>({...item,...(item.seriesId?{intro:{start:0,end:2},creditsStart:6}:{})}))}}));
+  await page.goto("/");
+  await openCatalog(page,"Séries");
+  await card(page,"Série de Teste").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>document.fullscreenElement===document.documentElement)).toBe(true);
+  await player(page).getByRole("button",{name:"Pular abertura"}).click();
+  await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(2);
+  await media(page).evaluate(v=>{v.currentTime=6.2});
+  const prompt=player(page).getByRole("region",{name:"Próximo episódio"});
+  await expect(prompt.getByText("Próximo episódio em 5 s")).toBeVisible();
+  await expect(player(page).locator("header strong")).toHaveText("Episódio inicial");
+  await expect(player(page).locator("header strong")).toHaveText("Segundo episódio",{timeout:8000});
+  await expect.poll(()=>page.evaluate(()=>document.fullscreenElement===document.documentElement)).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem("velyon-progress-serie-teste-1"))).toBe(null);
 });
 
 test("usa XMLTV configurável, agrupa IPTV e reproduz HLS pela fonte alternativa", async ({ page }) => {
@@ -564,7 +586,11 @@ test("lembra a preferência de sequência, pula abertura e recomenda outra séri
   await expect.poll(()=>media(page).evaluate(video=>video.currentTime)).toBeGreaterThanOrEqual(7);
   await media(page).evaluate(video=>{video.currentTime=video.duration-0.1;});
   await expect.poll(()=>media(page).evaluate(video=>video.ended)).toBe(true);
-  await expect(player(page).getByRole("region",{name:"Próximo episódio"})).toHaveCount(0);
+  const prompt=player(page).getByRole("region",{name:"Próximo episódio"});
+  await expect(prompt).toBeVisible();
+  await expect(prompt.getByRole("progressbar")).toHaveCount(0);
+  await prompt.getByRole("button",{name:"Assistir agora"}).click();
+  await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
 });
 
 test("valida e exporta edições mantendo os outros itens", async ({page}) => {
