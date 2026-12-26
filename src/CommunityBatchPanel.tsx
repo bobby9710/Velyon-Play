@@ -1,3 +1,6 @@
+import {identifyLocalChapters} from "./localEpisodeChapters";
+import {mergeRecognizedCues,recognizeRepeatedSequences,type EpisodeSignature} from "./episodeRecognition";
+import type {EpisodeCues} from "./episodeCues";
 import {useEffect,useRef,useState} from "react";
 import {FolderOpen,Upload,Trash2,ImageIcon,RefreshCw} from "lucide-react";
 import {transferFile,type Transfer} from "./storageUpload";
@@ -5,7 +8,7 @@ import {batchLimit,maxMkvInputBytes,dailyUploadFiles,dailyUploadBytes,exceedsBat
 import {isMkv} from "./mkvPlan";
 import {releaseConvertedFile} from "./mkvDisk";
 import type {ImportDraft} from "./catalogImport";
-type Row={id:number;file:File;draft?:ImportDraft;ref:{current?:Transfer;prepared?:File};sent:number;conversion?:number;status:"queued"|"converting"|"uploading"|"done"|"error";error?:string};
+type Row={suggested?:EpisodeCues;id:number;file:File;draft?:ImportDraft;ref:{current?:Transfer;prepared?:File};sent:number;conversion?:number;status:"queued"|"converting"|"uploading"|"done"|"error";error?:string};
 type Props={identify:(name:string,hint?:string)=>Promise<ImportDraft>;onComplete:()=>Promise<void>;onBusy:(value:boolean)=>void};
 function BatchCover({image,title}:{image:string;title:string}){
   const [failed,setFailed]=useState(false);
@@ -48,11 +51,12 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
       const group=coordinates&&normalizedTitle(coordinates.series);
       try{
         const cached=group?groups.get(group):undefined;
-        let draft=cached?{...cached,original:row.file.name,title:"Episódio "+coordinates!.episode,description:"",durationMinutes:undefined,season:coordinates!.season,episode:coordinates!.episode}:await identify(row.file.name);
+        let draft=cached?{...cached,original:row.file.name,title:"Episódio "+coordinates!.episode,description:"",durationMinutes:undefined,intro:undefined,creditsStart:undefined,season:coordinates!.season,episode:coordinates!.episode}:await identify(row.file.name);
         if(coordinates){
           draft={...draft,kind:draft.kind==="Anime"?"Anime":"Série",seriesTitle:draft.seriesTitle||coordinates.series,season:coordinates.season,episode:coordinates.episode};
           if(group&&!cached)groups.set(group,draft);
         }
+        if(draft.kind!=="Filme")draft={...draft,...mergeRecognizedCues(draft,await identifyLocalChapters(row.file))};
         patch(row.id,{draft,status:"queued",error:undefined});
       }catch(e){patch(row.id,{status:"error",error:(e as Error).message})}
     }
@@ -61,6 +65,24 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
   const keys=rows.map(r=>r.draft&&episodeKey(r.draft)).filter(Boolean);
   const duplicates=new Set(keys.filter((k,i)=>keys.indexOf(k)!==i));
   const valid=rows.length>0&&rows.every(r=>r.draft&&r.draft.title.trim()&&(r.draft.kind==="Filme"||r.draft.seriesTitle.trim()&&Number.isInteger(r.draft.season)&&r.draft.season>=1&&r.draft.season<100000&&Number.isInteger(r.draft.episode)&&r.draft.episode>=1&&r.draft.episode<100000))&&!duplicates.size;
+  function analyzeSequences(){void run(async()=>{
+    const groups=new Map<string,Row[]>();
+    for(const r of rows){
+      if(!r.draft||r.draft.kind==="Filme"||r.ref.current)continue;
+      const key=[r.draft.kind,normalizedTitle(r.draft.seriesTitle),r.draft.season].join("|");
+      groups.set(key,[...(groups.get(key)||[]),r]);
+    }
+    const group=[...groups.values()].find(g=>g.length>=3&&g.some(r=>!r.suggested&&(!r.draft?.intro||r.draft?.creditsStart===undefined)));
+    if(!group){setNotice("Selecione pelo menos três episódios distintos da mesma temporada.");return}
+    const candidates=group.slice(0,12),samples:EpisodeSignature[]=[],sampled:Row[]=[];
+    const {scanEpisode}=await import("./episodeScan");
+    for(const r of candidates){const sample=await scanEpisode(r.file);if(sample){samples.push(sample);sampled.push(r)}}
+    if(samples.length<3){setNotice("Não foi possível analisar três episódios neste dispositivo. O envio permanece disponível.");return}
+    const suggestions=recognizeRepeatedSequences(samples);
+    let count=0;
+    sampled.forEach((r,i)=>{const found=suggestions[i];const suggested={intro:r.draft?.intro?undefined:found.intro,creditsStart:r.draft?.creditsStart!==undefined?undefined:found.creditsStart};if(suggested.intro||suggested.creditsStart!==undefined){count++;patch(r.id,{suggested})}});
+    setNotice(count?count+" episódio(s) com sequências repetidas. Confira os tempos antes de usar.":"Nenhuma sequência repetida suficientemente confiável.");
+  })}
   function send(){void run(async()=>{
     if(!allowed||!valid)return;
     const queue=rows.filter(r=>r.status!=="done");let index=0,failed=0;
@@ -96,10 +118,10 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
     const d=row.draft;
     const hint=(d.kind==="Filme"?d.title:d.seriesTitle+(d.year?" "+d.year:"")+" S"+d.season+"E"+d.episode)+(d.kind==="Filme"&&d.year?" "+d.year:"");
     const next=await identify(row.file.name,hint);
-    if(next.metadataSources?.length)patch(row.id,{draft:{...d,...next,kind:d.kind,season:d.season,episode:d.episode},error:undefined});
+    if(next.metadataSources?.length)patch(row.id,{draft:{...d,...next,kind:d.kind,season:d.season,episode:d.episode,intro:d.intro,creditsStart:d.creditsStart},error:undefined});
     setNotice(next.metadataSources?.length?"Metadados atualizados.":"Nenhuma correspondência confiável. Confira o título e o ano.");
   })}
-  function edit(row:Row,change:Partial<ImportDraft>){if(row.draft&&!row.ref.current&&row.status!=="done")patch(row.id,{draft:{...row.draft,...change}})}
+  function edit(row:Row,change:Partial<ImportDraft>){if(row.draft&&!row.ref.current&&row.status!=="done")patch(row.id,{draft:{...row.draft,...change},...("seriesTitle" in change||"kind" in change||"season" in change||"episode" in change?{suggested:undefined}: {})})}
   return <div className="vc-batch">
     <p>Até {batchLimit} vídeos por lote, {dailyUploadFiles} vídeos ou {dailyUploadBytes/1024**3} GiB por dia. MP4/WebM: até 5 GiB. MKV: até {maxMkvInputBytes/1024**3} GiB de entrada, convertido automaticamente conforme codecs e espaço disponível; MP4 final até 5 GiB.</p>
     <p>Não é necessário instalar conversor. Arquivos incompatíveis são informados sem envio.</p>
@@ -128,6 +150,8 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
             <label>Tipo<select value={row.draft.kind} onChange={e=>edit(row,{kind:e.target.value as ImportDraft["kind"]})}><option>Filme</option><option>Série</option><option>Anime</option></select></label>
             {row.draft.kind!=="Filme"&&<><label>Obra<input value={row.draft.seriesTitle} onChange={e=>edit(row,{seriesTitle:e.target.value})} maxLength={250}/></label><label>Temporada<input type="number" min={1} value={row.draft.season} onChange={e=>edit(row,{season:Number(e.target.value)})}/></label><label>Episódio<input type="number" min={1} value={row.draft.episode} onChange={e=>edit(row,{episode:Number(e.target.value)})}/></label></>}
           </fieldset>}
+          {row.draft?.kind!=="Filme"&&row.draft&&(row.draft.intro||row.draft.creditsStart!==undefined)&&<div className="vc-line"><span>Marcações: {row.draft.intro&&"abertura "+row.draft.intro.start+"–"+row.draft.intro.end+" s. "}{row.draft.creditsStart!==undefined&&"créditos "+row.draft.creditsStart+" s."}</span><button type="button" className="secondary" disabled={!!row.ref.current} onClick={()=>edit(row,{intro:undefined,creditsStart:undefined})}>Limpar marcações</button></div>}
+          {row.suggested&&row.draft&&<div className="vc-panel"><p>Sequência visual sugerida: {row.suggested.intro&&"abertura "+row.suggested.intro.start+"–"+row.suggested.intro.end+" s. "}{row.suggested.creditsStart!==undefined&&"créditos "+row.suggested.creditsStart+" s."} Confira no vídeo (incluindo cenas pós-créditos).</p><button type="button" className="secondary" disabled={!!row.ref.current} onClick={()=>patch(row.id,{draft:{...row.draft!,...mergeRecognizedCues(row.draft!,row.suggested!)},suggested:undefined})}>Confirmar marcações</button> <button type="button" className="secondary" onClick={()=>patch(row.id,{suggested:undefined})}>Ignorar</button></div>}
           {row.error&&<p role="alert">{row.error}</p>}
           {row.draft&&duplicates.has(episodeKey(row.draft))&&<p role="alert">Episódio duplicado no lote.</p>}
           {row.status==="converting"&&<progress max={100} value={row.conversion||0} aria-label={"Conversão "+row.file.name}/>}
@@ -135,6 +159,7 @@ export default function CommunityBatch({identify,onComplete,onBusy}:Props){
         </article>)}
         {!rows.every(r=>r.draft)&&<button type="button" className="primary" onClick={identifyAll}>Identificar lote</button>}
         {rows.every(r=>r.draft)&&!rows.every(r=>r.status==="done")&&<>
+          {!started&&rows.filter(r=>r.draft?.kind!=="Filme").length>=3&&<button type="button" className="secondary" disabled={!valid} onClick={analyzeSequences}>Detectar aberturas e créditos (até 12 episódios)</button>}
           <label className="vc-check"><input type="checkbox" checked={allowed} onChange={e=>setAllowed(e.target.checked)}/> Tenho autorização para distribuir todos estes vídeos.</label>
           <button type="button" className="primary" disabled={!allowed||!valid} onClick={send}>{started||rows.some(r=>r.status==="error")?"Retomar pendentes":"Enviar lote para análise"}</button>
         </>}

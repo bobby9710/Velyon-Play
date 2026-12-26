@@ -121,3 +121,35 @@ test("prévia dos metadados e nova busca antes de enviar o lote",async({page})=>
   expect(drafts[1].hint).toBe("Título revisado 2025");
   await expect(panel.getByRole("button",{name:"Enviar lote para análise"})).toBeDisabled();
 });
+
+test("analisa sequências visuais locais de episódios no worker e requer confirmação",async({page},testInfo)=>{
+  test.setTimeout(95000);
+  const {execFileSync}=await import("node:child_process"),{mkdirSync,writeFileSync}=await import("node:fs"),{join}=await import("node:path");
+  const dir=testInfo.outputPath("episode-recognition");mkdirSync(dir,{recursive:true});
+  const files=[];
+  for(let episode=1;episode<=3;episode++){
+    const raw=Buffer.alloc(200*32*18*3);
+    for(let sec=0;sec<200;sec++){
+      let seed=((sec>=8&&sec<36||sec>=176)?1:episode+10)*100000+sec;
+      for(let y=0;y<18;y++)for(let x=0;x<32;x++){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        const i=((sec*18+y)*32+x)*3,v=(seed>>>24);raw[i]=v;raw[i+1]=v;raw[i+2]=v;
+      }
+    }
+    const file=join(dir,"Obra S01E0"+episode+".webm");
+    execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","rawvideo","-pixel_format","rgb24","-video_size","32x18","-framerate","1","-i","pipe:0","-c:v","libvpx","-g","1","-crf","10","-b:v","0",file],{input:raw});
+    files.push(file);
+  }
+  await page.route("**/api/community",r=>r.fulfill({json:r.request().method()==="GET"?{list:[]}:{draft:{title:"Piloto",seriesTitle:"Obra",kind:"Série",season:1,episode:1,genre:"Drama",image:"",description:"",url:""}}}));
+  await page.route("**/api/storage",r=>r.fulfill({json:{enabled:true}}));
+  await page.goto("/");await page.locator("#app-sidebar").getByText("Comunidade",{exact:true}).click();
+  await page.getByRole("button",{name:"Enviar lote ou pasta"}).click();
+  const panel=page.locator(".vc-batch");
+  await panel.getByLabel("Selecionar vídeos").setInputFiles(files);
+  await panel.getByRole("button",{name:"Identificar lote"}).click();
+  await panel.getByRole("button",{name:"Detectar aberturas e créditos (até 12 episódios)"}).click();
+  await expect(panel.getByRole("button",{name:"Confirmar marcações"})).toHaveCount(3,{timeout:70000});
+  await panel.getByRole("button",{name:"Confirmar marcações"}).first().click();
+  await expect(panel.getByText(/Marcações: abertura/)).toHaveCount(1);
+  await expect(panel.getByRole("button",{name:"Confirmar marcações"})).toHaveCount(2);
+});

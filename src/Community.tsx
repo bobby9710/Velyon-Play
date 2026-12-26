@@ -1,3 +1,5 @@
+import {identifyLocalChapters} from "./localEpisodeChapters";
+import {mergeRecognizedCues} from "./episodeRecognition";
 import {metadataLinks} from "./metadataSources";
 import {storageRequest,transferFile,type Transfer} from "./storageUpload";
 import CommunityBatch from "./CommunityBatchPanel";
@@ -115,6 +117,7 @@ function Fields({draft,change}:{draft:ImportDraft;change:(value:ImportDraft)=>vo
       <div className="vc-numbers">{(["season","episode"] as const).map(k=><label key={k}>{k==="season"?"Temporada":"Episódio"}
         <input data-focusable required type="number" min="1" value={draft[k]||""} onChange={e=>change({...draft,[k]:Number(e.target.value)})}/></label>)}</div>
     </>}
+    {draft.kind!=="Filme"&&(draft.intro||draft.creditsStart!==undefined)&&<div className="vc-wide"><p>Marcações detectadas/confirmadas: {draft.intro&&"abertura "+draft.intro.start+"–"+draft.intro.end+" s. "}{draft.creditsStart!==undefined&&"créditos "+draft.creditsStart+" s."}</p><button type="button" className="secondary" onClick={()=>change({...draft,intro:undefined,creditsStart:undefined})}>Limpar marcações</button></div>}
     {text("title",draft.kind==="Filme"?"Título":"Título do episódio")}
     <label>Ano<input data-focusable type="number" min={1888} max={2100} value={draft.year||""} onChange={e=>change({...draft,year:Number(e.target.value)||undefined})}/></label>
     <div className="vc-wide">{text("image","Capa HTTPS (opcional)")}</div>
@@ -207,7 +210,8 @@ export default function Community({adminKey,onPublish,shortMode=false}:{shortMod
         uploadMode&&file&&!isMkv(file.name)?inspectVideo(file):!uploadMode&&/\.(mp4|webm)(?:[?#]|$)/i.test(url)?inspectVideo(url):Promise.resolve({} as {duration?:number;frame?:string})
       ]);
       setFrame(media.frame);autoImage.current=result.draft.image||"";
-      setDraft({...result.draft,...(shortMode||!uploadMode&&/youtube\.com\/shorts\//i.test(url)?{kind:"Filme",genre:"Shorts"}:{}),durationMinutes:media.duration??result.draft.durationMinutes});
+      const cues=uploadMode&&file&&result.draft.kind!=="Filme"&&!shortMode?await identifyLocalChapters(file):{};
+      setDraft({...result.draft,...mergeRecognizedCues(result.draft,cues),...(shortMode||!uploadMode&&/youtube\.com\/shorts\//i.test(url)?{kind:"Filme",genre:"Shorts"}:{}),durationMinutes:media.duration??result.draft.durationMinutes});
       setNotice(result.draft.image?"Dados identificados. Confira a capa e os detalhes.":media.frame?"Título identificado e capa extraída do vídeo.":"Confira os dados. A capa será buscada novamente na aprovação.");
     });
   }

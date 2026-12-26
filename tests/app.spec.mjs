@@ -49,14 +49,14 @@ const directFixtures = [
 let fixtureDir;
 let mp4;
 
-function serveMP4(route) {
+function serveMP4(route, bytes=mp4) {
   const match = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || "");
-  if (!match) return route.fulfill({ body: mp4, contentType: "video/mp4" });
+  if (!match) return route.fulfill({ body: bytes, contentType: "video/mp4" });
   const start = Number(match[1]);
-  const stop = Math.min(match[2] ? Number(match[2]) : mp4.length - 1, mp4.length - 1);
+  const stop = Math.min(match[2] ? Number(match[2]) : bytes.length - 1, bytes.length - 1);
   if (start > stop) return route.fulfill({ status: 416 });
-  return route.fulfill({ status: 206, body: mp4.subarray(start, stop + 1), contentType: "video/mp4",
-    headers: { "accept-ranges": "bytes", "content-range": `bytes ${start}-${stop}/${mp4.length}` } });
+  return route.fulfill({ status: 206, body: bytes.subarray(start, stop + 1), contentType: "video/mp4",
+    headers: { "accept-ranges": "bytes", "content-range": `bytes ${start}-${stop}/${bytes.length}` } });
 }
 
 test.beforeAll(() => {
@@ -154,6 +154,28 @@ test("créditos iniciam contagem de cinco segundos sem sair de tela cheia", asyn
   await expect(player(page).locator("header strong")).toHaveText("Segundo episódio",{timeout:8000});
   await expect.poll(()=>page.evaluate(()=>document.fullscreenElement===document.documentElement)).toBe(true);
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem("velyon-progress-serie-teste-1"))).toBe(null);
+});
+
+test("reconhece capítulos disponíveis no player sem editar o catálogo",async({page})=>{
+  const file=join(fixtureDir,"chapters-length.mp4");
+  execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=blue:s=32x18:r=1","-t","180","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",file]);
+  const bytes=readFileSync(file);
+  await page.route("https://video.blender.org/velyon-chapters.mp4",r=>serveMP4(r,bytes));
+  await page.route("**/catalog.json",r=>r.fulfill({json:{version:1,items:directFixtures.map(item=>({...item,stream:"https://video.blender.org/velyon-chapters.mp4"}))}}));
+  await page.goto("/");await openCatalog(page,"Séries");await card(page,"Série de Teste").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await expect.poll(()=>media(page).evaluate(v=>v.duration)).toBeGreaterThan(170);
+  await media(page).evaluate(v=>{
+    const track=v.addTextTrack("chapters","Capítulos","pt-BR");track.mode="hidden";
+    for(const [start,end,title] of [[0,12,"Recapitulação"],[12,40,"Abertura"],[40,160,"Episódio"],[160,180,"Créditos finais"]])track.addCue(new VTTCue(start,end,title));
+    v.currentTime=15;
+  });
+  await player(page).getByRole("button",{name:"Pular abertura"}).click();
+  await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(40);
+  await media(page).evaluate(v=>{v.currentTime=161});
+  const prompt=player(page).getByRole("region",{name:"Próximo episódio"});
+  await expect(prompt).toBeVisible();await prompt.getByRole("button",{name:"Assistir agora"}).click();
+  await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
 });
 
 test("usa XMLTV configurável, agrupa IPTV e reproduz HLS pela fonte alternativa", async ({ page }) => {
