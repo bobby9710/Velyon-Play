@@ -38,8 +38,8 @@ test('Drive visual worker decodes actual synthetic video through strict cached b
     const s=await scanEpisode({url:'/api/acervo?id='+id},undefined,35000);
     return s&&{opening:s.opening.length,closing:s.closing.length,last:s.closing.at(-1)?.time,duration:s.duration};
    },id);
-   expect(result?.opening).toBeGreaterThan(6);
-   expect(result?.closing).toBeGreaterThan(6);
+   expect(result?.opening).toBeGreaterThan(20);
+   expect(result?.closing).toBeGreaterThan(20);
    expect(result.duration-result.last).toBeLessThanOrEqual(1.1);
    expect(requests-before).toBeLessThan(40);
   }
