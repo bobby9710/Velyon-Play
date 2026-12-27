@@ -47,3 +47,31 @@ test('Drive visual worker decodes actual synthetic video through strict cached b
   expect(transferred).toBeLessThan(2*128*1024*1024);
  }finally{await server?.close();await rm(folder,{recursive:true,force:true})}
 });
+
+test('Drive acoustic fallback reads a real synthetic noise track in a bounded worker',async({page})=>{
+ expect(spawnSync('ffmpeg',['-version']).status).toBe(0);
+ test.setTimeout(110000);
+ const folder=await mkdtemp(join(tmpdir(),'velyon-acoustic-'));
+ let server,transferred=0;
+ try{
+  const path=join(folder,'fixture.mp4');
+  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','color=s=160x90:r=1','-f','lavfi','-i','anoisesrc=color=pink:amplitude=0.15:seed=25','-t','240','-c:v','libx264','-c:a','aac','-movflags','+faststart',path]);
+  const data=await readFile(path);
+  server=await createServer({configFile:false,logLevel:'silent',plugins:[{name:'acoustic-fixture',configureServer(s){
+   s.middlewares.use((req,res,next)=>{
+    if(req.url==='/__scan'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>Fixture</title>');return}
+    if(req.url!=='/api/acervo?id=audio')return next();
+    const m=/^bytes=([0-9]+)-([0-9]+)$/.exec(req.headers.range??'');
+    if(!m){res.writeHead(400);res.end();return}
+    const start=Number(m[1]),end=Number(m[2]);if(end<start||end>=data.length){res.writeHead(416);res.end();return}
+    transferred+=end-start+1;res.writeHead(206,{'Content-Range':'bytes '+start+'-'+end+'/'+data.length,'Content-Length':end-start+1,'Content-Type':'video/mp4'});res.end(data.subarray(start,end+1));
+   });
+  }}],server:{host:'127.0.0.1',port:0}});
+  await server.listen();await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/__scan');
+  const result=await page.evaluate(async()=>{const {scanEpisodeAcoustic}=await import('/src/episodeAcousticScan.ts');const s=await scanEpisodeAcoustic('/api/acervo?id=audio');return s&&{opening:s.opening.length,closing:s.closing.length,covered:s.closingCoverage?.to,duration:s.duration}});
+  expect(result?.opening).toBeGreaterThan(260);
+  expect(result?.closing).toBeGreaterThan(450);
+  expect(result?.covered).toBeGreaterThanOrEqual(result.duration-.5);
+  expect(transferred).toBeLessThanOrEqual(128*1024*1024);
+ }finally{await server?.close();await rm(folder,{recursive:true,force:true})}
+});

@@ -166,3 +166,37 @@ export function recognizeRepeatedSequences(episodes:readonly EpisodeSignature[])
   return validEpisodeCues(result)?result:{};
  });
 }
+
+/** Corroborate an independently aligned candidate across multiple moving-image
+ * regions. A matching song or an isolated still never proves an opening. */
+export function visualCorroborates(a:EpisodeSignature,b:EpisodeSignature,key:"opening"|"closing",start:number,end:number,shift:number){
+ const length=end-start;if(length<40||length>180||!Number.isFinite(shift))return false;
+ const stepA=a.step??4,stepB=b.step??4;
+ if(stepA>1||stepB>1)return false;
+ const x=a[key],y=b[key],origin=key==="closing"?b.duration-stepB:0;
+ const peer=new Map(y.map(f=>[Math.round((f.time-origin)/stepB),f]));
+ const buckets=[0,0,0,0],matched:VisualFrame[]=[];
+ for(const f of x){
+  if(f.time<start||f.time>=end||black(f))continue;
+  const at=Math.round((f.time+shift-origin)/stepB);
+  if([-1,0,1].some(d=>{const p=peer.get(at+d);return !!p&&!black(p)&&similarClosing(f,p)})){
+   buckets[Math.min(3,Math.floor((f.time-start)/length*4))]+=stepA;matched.push(f);
+  }
+ }
+ return buckets.filter(n=>n>=3).length>=3&&buckets.reduce((sum,n)=>sum+n,0)>=18&&distinct(matched);
+}
+
+/** The final visual interval must itself be observed and repeated. It cannot
+ * be inferred from a matching audio theme or a missing final decoder sample. */
+export function terminalVisualCorroborates(a:EpisodeSignature,b:EpisodeSignature,fromA:number,fromB:number){
+ const stepA=a.step??4,stepB=b.step??4;
+ if(stepA>1||stepA!==stepB||a.duration-fromA>12.5||b.duration-fromB>12.5)return false;
+ const length=Math.max(6,a.duration-fromA,b.duration-fromB);
+ const framesA=new Map(a.closing.map(f=>[Math.round((f.time-(a.duration-stepA))/stepA),f]));
+ const framesB=new Map(b.closing.map(f=>[Math.round((f.time-(b.duration-stepB))/stepB),f]));
+ for(let t=0;t<length/stepA;t++){
+  const x=framesA.get(-t),y=framesB.get(-t);
+  if(!x||!y||!similarClosing(x,y))return false;
+ }
+ return true;
+}
