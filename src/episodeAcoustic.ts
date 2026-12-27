@@ -1,4 +1,4 @@
-// Diagnostic-only, non-reversible broad-band energy summaries. No PCM, pitch,
+// Non-reversible broad-band energy summaries. No PCM, pitch,
 // notes, lyrics, audio clips or media are retained or exported.
 export type EnergyFrame={t:number;values:number[]};
 export type AcousticScan={duration:number;opening:EnergyFrame[];closing:EnergyFrame[];closingCoverage?:{from:number;to:number;quietFrom:number|null}};

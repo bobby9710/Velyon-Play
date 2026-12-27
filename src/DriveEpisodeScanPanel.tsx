@@ -5,7 +5,10 @@ import {drivePlaybackSources} from "./DrivePlayer";
 import {scanDriveChapters} from "./driveEpisodeChapters";
 import {scanEpisode} from "./episodeScan";
 import {mergeRecognizedCues} from "./episodeRecognition";
-import {cuesFromPeers} from "./autoDriveEpisodeCues";
+import {recognizeCombinedCues} from "./episodeCombinedCues";
+import {scanEpisodeAcoustic} from "./episodeAcousticScan";
+import type {AcousticScan} from "./episodeAcoustic";
+import {cuesFromPeers,mergePeerCandidates} from "./autoDriveEpisodeCues";
 import {loadScanCheckpoint,saveScanCheckpoint,clearScanCheckpoint,type ScanRow} from "./episodeScanCheckpoint";
 
 type Candidate={item:Item;cues:EpisodeCues;selected:boolean};
@@ -17,8 +20,12 @@ export default function DriveEpisodeScanPanel({episodes,busy,onSave}:{episodes:I
  function show(results:ScanRow[]){
   const found=episodes.flatMap((item,i)=>{
    const current=results[i];if(!current)return [];
-   const peers=results.filter((r,j)=>j!==i&&r.signature&&Math.abs(j-i)<=4&&episodes[j]?.season===item.season).sort((a,b)=>Math.abs(ids.indexOf(a.id)-i)-Math.abs(ids.indexOf(b.id)-i)).slice(0,4).map(r=>r.signature!);
-   const merged=mergeRecognizedCues(current.cues,current.signature?cuesFromPeers(current.signature,peers):{});
+   const peerRows=results.filter((r,j)=>j!==i&&r.signature&&Math.abs(j-i)<=4&&episodes[j]?.season===item.season).sort((a,b)=>Math.abs(ids.indexOf(a.id)-i)-Math.abs(ids.indexOf(b.id)-i)).slice(0,4);
+   const peers=peerRows.map(r=>r.signature!);
+   const visual=current.signature?cuesFromPeers(current.signature,peers):{};
+   const audioPeers=peerRows.flatMap(r=>r.signature&&r.acoustic?[{visual:r.signature,acoustic:r.acoustic}]:[]);
+   const combined=current.signature&&current.acoustic?recognizeCombinedCues({visual:current.signature,acoustic:current.acoustic},audioPeers):{};
+   const merged=mergeRecognizedCues(current.cues,mergePeerCandidates(visual,combined));
    const cues:EpisodeCues={intro:item.intro===undefined?merged.intro:undefined,creditsStart:item.creditsStart===undefined?merged.creditsStart:undefined};
    return hasCues(cues)?[{item,cues,selected:false}]:[];
   });
@@ -26,7 +33,7 @@ export default function DriveEpisodeScanPanel({episodes,busy,onSave}:{episodes:I
  }
  useEffect(()=>{
   const previous=loadScanCheckpoint(key,ids);
-  if(previous.length===episodes.length&&previous.length)show(previous);
+  if(previous.length===episodes.length&&previous.length&&previous.every(r=>r.acoustic!==undefined||r.cues.intro&&r.cues.creditsStart!==undefined))show(previous);
   else if(previous.length)setStatus(`Análise recuperável: ${previous.length}/${episodes.length} episódios concluídos.`);
   return()=>task.current?.abort();
  },[key]);
@@ -36,20 +43,24 @@ export default function DriveEpisodeScanPanel({episodes,busy,onSave}:{episodes:I
   const controller=new AbortController();task.current=controller;setScanning(true);setRows([]);
   const results=loadScanCheckpoint(key,ids);let persisted=true;
   try{
-   for(let i=results.length;i<episodes.length;i++){
+   for(let i=0;i<episodes.length;i++){
     if(controller.signal.aborted)return;
-    const item=episodes[i],url=drivePlaybackSources(item)?.[0];
+    const item=episodes[i],url=drivePlaybackSources(item)?.[0],previous=results[i];
+    if(previous&&(previous.acoustic!==undefined||previous.cues.intro&&previous.cues.creditsStart!==undefined))continue;
     setStatus(`Analisando episódio ${i+1} de ${episodes.length}…${persisted?"":" (progresso não salvo neste navegador)"}`);
-    let cues:EpisodeCues=item,signature=null;
+    let cues:EpisodeCues=previous?.cues??item,signature=previous?.signature??null,acoustic:AcousticScan|null=null;
     if(url){
-     const timeout=new AbortController(),stop=()=>timeout.abort();controller.signal.addEventListener("abort",stop,{once:true});
+     if(!previous){const timeout=new AbortController(),stop=()=>timeout.abort();controller.signal.addEventListener("abort",stop,{once:true});
      const timer=setTimeout(stop,15000);
-     try{cues=mergeRecognizedCues(item,await scanDriveChapters(url,timeout.signal))}finally{clearTimeout(timer);controller.signal.removeEventListener("abort",stop)}
+     try{cues=mergeRecognizedCues(item,await scanDriveChapters(url,timeout.signal))}finally{clearTimeout(timer);controller.signal.removeEventListener("abort",stop)}}
      if(controller.signal.aborted)return;
-     if(!cues.intro||cues.creditsStart===undefined)signature=await scanEpisode({url},controller.signal,120000);
+     if(!cues.intro||cues.creditsStart===undefined){
+      if(!signature)signature=await scanEpisode({url},controller.signal,180000);
+      if(!controller.signal.aborted){setStatus(`Analisando áudio do episódio ${i+1} de ${episodes.length}…`);acoustic=await scanEpisodeAcoustic(url,controller.signal)}
+     }
     }
     if(controller.signal.aborted)return;
-    results.push({id:item.id,source:url??"",cues:{intro:cues.intro,creditsStart:cues.creditsStart},signature});
+    results[i]={id:item.id,source:url??"",cues:{intro:cues.intro,creditsStart:cues.creditsStart},signature,acoustic};
     persisted=saveScanCheckpoint(key,results);
    }
    if(!controller.signal.aborted)show(results);
@@ -58,7 +69,7 @@ export default function DriveEpisodeScanPanel({episodes,busy,onSave}:{episodes:I
  }
  return <section className="catalog-editor" aria-label="Analisar temporada do Drive">
   <h4>Aberturas e créditos da temporada</h4>
-  <p>Analisa até 100 episódios, um arquivo por vez, usando somente leituras parciais. Sugestões visuais exigem sua revisão. Use apenas conteúdos autorizados.</p>
+  <p>Analisa até 100 episódios, um arquivo por vez, usando somente leituras parciais. Combina imagem e áudio sem guardar a mídia. Sugestões exigem sua revisão. Use apenas conteúdos autorizados.</p>
   <button type="button" data-focusable disabled={busy||scanning||!episodes.length||episodes.length>100} onClick={()=>void scan()}>Analisar / retomar temporada ({episodes.length})</button>
   {!scanning&&<button type="button" data-focusable disabled={busy||!episodes.length||episodes.length>100} onClick={()=>void scan(true)}>Recomeçar análise</button>}
   {scanning&&<button type="button" data-focusable onClick={()=>task.current?.abort()}>Cancelar análise</button>}

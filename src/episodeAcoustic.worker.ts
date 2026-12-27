@@ -1,6 +1,6 @@
 import {ALL_FORMATS,AudioSampleSink,CustomSource,Input} from "mediabunny";
-import {createBufferedDriveRange} from "../../src/driveEpisodeRange";
-import {energyCollector,type AcousticScan} from "./acoustic";
+import {createBufferedDriveRange} from "./driveEpisodeRange";
+import {energyCollector,type AcousticScan} from "./episodeAcoustic";
 self.onmessage=async(e:MessageEvent<{url:string}>)=>{
  let input:Input|undefined;
  try{
