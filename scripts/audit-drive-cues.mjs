@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 import { appendFile } from 'node:fs/promises';
 import { applyDriveEdits, parseDriveEdits } from '../src/driveEdits.ts';
 
-const preview = 'https://velyon-play-8u0hb1xhk-roberts-projects-36e32c85.vercel.app';
+const preview = 'https://velyon-play-3h51dy79f-roberts-projects-36e32c85.vercel.app';
 const endpoint = preview + '/api/acervo';
 const token = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 if (!token) throw new Error('Configure the CI-only VERCEL_AUTOMATION_BYPASS_SECRET before running this audit.');
@@ -16,7 +16,13 @@ const get = async (url, extraHeaders={}) => {
   }
   return r.json();
 };
-const status = await get(endpoint+'?status=1');
+let status;
+for(let attempt=0;attempt<12;attempt++){
+ try{status=await get(endpoint+'?status=1');break}catch(e){
+ if(!/HTTP (200|404|503)\)/.test(String(e))||attempt===11)throw e;
+ await new Promise(r=>setTimeout(r,10000));
+ }
+}
 if (!status.configured || !status.publicAccess) throw new Error('Preview does not permit unauthenticated reads; stopping.');
 const catalog = await get(endpoint);
 if (catalog.warning || !Array.isArray(catalog.items)) throw new Error('Incomplete catalog; stopping.');
@@ -107,7 +113,7 @@ try {
       const c=new AbortController();const timer=setTimeout(()=>c.abort(),15000);
       let chapters;
       try{chapters=await scanDriveChapters(source.url,c.signal)}finally{clearTimeout(timer)}
-      const signature=(!chapters.intro||chapters.creditsStart===undefined)?await scanEpisode({url:source.url},undefined,120000):null;
+      const signature=await scanEpisode({url:source.url},undefined,150000);
       window.auditRows.push({source,chapters,signature});
       return {opening:signature?.opening.length??0,closing:signature?.closing.length??0,chapters:!!chapters.intro||chapters.creditsStart!==undefined};
     };

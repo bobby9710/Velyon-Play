@@ -78,3 +78,18 @@ test('créditos com texto variável localizado mantêm consenso terminal, sem ac
  const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-1),{time:599,signature:sig(999)}]}:e);
  assert.deepEqual(recognizeRepeatedSequences(post),[{},{},{}]);
 });
+
+test('dense visual recognition aligns shifted sequences, tolerates limited interior gaps and protects the final scene',()=>{
+ const dense=(start,seed,n)=>Array.from({length:n},(_,i)=>({time:start+i,signature:sig(seed+i)}));
+ const episodes=[0,1,3].map((offset,i)=>({duration:600,step:1,
+  opening:[...dense(0,1000+100*i,15+offset),...dense(15+offset,100,45),...dense(60+offset,3000+i*200,35)],
+  closing:dense(550,900,50)}));
+ episodes[1].opening=episodes[1].opening.filter(f=>f.time!==30&&f.time!==31);
+ episodes[2].closing=episodes[2].closing.filter(f=>f.time!==565&&f.time!==566);
+ const out=recognizeRepeatedSequences(episodes);
+ assert.deepEqual(out[0],{intro:{start:15,end:59},creditsStart:550});
+ const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-1),{time:599,signature:sig(99999)}]}:e);
+ assert.equal(recognizeRepeatedSequences(post)[0].creditsStart,undefined);
+ const staticFrames=episodes.map(e=>({...e,opening:e.opening.map(f=>({...f,signature:sig(123)}))}));
+ assert.equal(recognizeRepeatedSequences(staticFrames)[0].intro,undefined);
+});

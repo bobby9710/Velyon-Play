@@ -21,9 +21,24 @@ test('checkpoint recupera 17 dos 26 episódios sem reprocessar e rejeita outra t
  const rows=ids.slice(0,17).map(id=>({id,source:'/api/acervo?id='+id,cues:{},signature}));
  assert.equal(saveScanCheckpoint('season',rows,storage),true);
  assert.deepEqual(loadScanCheckpoint('season',ids,storage),rows);
- assert.deepEqual(cachedEpisodeSignature('/api/acervo?id=7',storage),signature);
+ assert.equal(cachedEpisodeSignature('/api/acervo?id=7',storage),null); // partial checkpoint remains resumable, not a playback cache hit
+ const frame=time=>({time,signature:Array(144).fill(0)});
+ const complete={duration:600,opening:Array.from({length:46},(_,i)=>frame(i*4)),closing:Array.from({length:22},(_,i)=>frame(515+i*4))};
+ const completeRows=rows.map((r,i)=>i===7?{...r,signature:complete}:r);
+ assert.equal(saveScanCheckpoint('season',completeRows,storage),true);
+ assert.deepEqual(cachedEpisodeSignature('/api/acervo?id=7',storage),complete);
  assert.deepEqual(loadScanCheckpoint('other',ids,storage),[]);
  assert.deepEqual(loadScanCheckpoint('season',ids.toReversed(),storage),[]);
  clearScanCheckpoint(storage);assert.deepEqual(loadScanCheckpoint('season',ids,storage),[]);
  assert.equal(saveScanCheckpoint('season',rows,{...storage,setItem(){throw Error('Quota')}}),false);
+});
+
+test('dense checkpoints preserve 26 complete episode signatures without exceeding browser storage budget',()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>{assert.ok(v.length<3_500_000);data.set(k,v)},removeItem:k=>data.delete(k)};
+ const frame=time=>({time,signature:Array.from({length:144},(_,i)=>(i%97)-48)});
+ const signature={duration:1400,step:1,opening:Array.from({length:301},(_,i)=>frame(i)),closing:Array.from({length:120},(_,i)=>frame(1280+i))};
+ const ids=Array.from({length:26},(_,i)=>String(i));const rows=ids.map(id=>({id,source:'/api/acervo?id='+id,cues:{},signature}));
+ assert.equal(saveScanCheckpoint('dense',rows,storage),true);
+ assert.deepEqual(loadScanCheckpoint('dense',ids,storage),rows);
+ assert.deepEqual(cachedEpisodeSignature('/api/acervo?id=7',storage),signature);
 });

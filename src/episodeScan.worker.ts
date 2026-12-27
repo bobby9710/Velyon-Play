@@ -12,7 +12,7 @@ self.onmessage=async(e:MessageEvent<File|{url:string}>)=>{
   const start=await track.getFirstTimestamp();
   if(!Number.isFinite(start)||Math.abs(start)>1)throw Error("unsupported timestamp");
   const sink=new CanvasSink(track,{width:16,height:9,fit:"fill",poolSize:1});
-  const result:EpisodeSignature={duration,opening:[],closing:[]};
+  const result:EpisodeSignature={duration,opening:[],closing:[],step:1};
   const publish=()=>self.postMessage({kind:"partial",signature:result});
   const sample=async(times:number[],values:VisualFrame[],terminal=false)=>{
    let index=0;
