@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cachedIPTV, fetchIPTV, IPTV_PLAYLISTS } from "./iptv";
 
-export function useLivePlaylists() {
+export function useLivePlaylists(enabled = true) {
   const [lists, setLists] = useState(() => IPTV_PLAYLISTS.map(cachedIPTV));
   const [states, setStates] = useState<string[]>(IPTV_PLAYLISTS.map(() => "Aguardando atualização"));
   const current = useRef<{ controller: AbortController; done: Promise<void> } | undefined>(undefined);
@@ -30,6 +30,7 @@ export function useLivePlaylists() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     void refresh();
     const timer = setInterval(() => void refresh(), 15 * 60 * 1000);
     return () => {
@@ -38,7 +39,7 @@ export function useLivePlaylists() {
       current.current = undefined;
       active?.controller.abort();
     };
-  }, [refresh]);
+  }, [refresh, enabled]);
 
   return {
     lists,

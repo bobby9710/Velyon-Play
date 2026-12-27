@@ -229,6 +229,26 @@
       "image": "https://i.imgur.com/aiGQtzI.png",
       "stream": "https://appletree-mytime-samsungbrazil.amagi.tv/playlist.m3u8",
       "epgId": "MyTimeMovieNetwork.br@SD"
+    },
+    {
+      "id": "ortvweb-cultura",
+      "title": "ORTVWEB — Filmes e Variedades Culturais",
+      "genre": "Filmes; Cultura e educação",
+      "description": "Canal aberto de cinema e produção audiovisual independente, transmitido pelo portal ORTVWEB.",
+      "image": "https://ortv.com.br/wp-content/uploads/2026/06/cropped-logo-ortvweb-fundo-transp.png",
+      "stream": "https://stmv1.voxtvhd.com.br/orlando3983/orlando3983/playlist.m3u8",
+      "sourcePage": "https://ortv.com.br/",
+      "tested": true
+    },
+    {
+      "id": "ortvweb-filmes",
+      "title": "ORTVWEB — Filmes e Séries",
+      "genre": "Filmes; Séries",
+      "description": "Canal aberto de cinema e produção audiovisual independente, transmitido pelo portal ORTVWEB.",
+      "image": "https://ortv.com.br/wp-content/uploads/2026/06/cropped-logo-ortvweb-fundo-transp.png",
+      "stream": "https://stmv5.voxtvhd.com.br/orlando8704/orlando8704/playlist.m3u8",
+      "sourcePage": "https://ortv.com.br/",
+      "tested": true
     }
   ]
 }

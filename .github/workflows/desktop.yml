@@ -53,6 +53,15 @@ jobs:
             sha256sum "$file"
           done
           echo "Desktop installers compiled and verified on $RUNNER_OS." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep verified installers for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: velyon-play-${{ matrix.os }}-${{ github.sha }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
       - name: Publish private test release
         if: github.event_name == 'workflow_dispatch'
         id: publish
@@ -75,4 +84,4 @@ jobs:
           echo "### Installers built but not downloadable" >> "$GITHUB_STEP_SUMMARY"
           echo "The GitHub token could not publish a private Release (often HTTP 403)." >> "$GITHUB_STEP_SUMMARY"
           echo "Enable Settings > Actions > General > Workflow permissions > Read and write permissions, then start a NEW workflow run." >> "$GITHUB_STEP_SUMMARY"
-          echo "The generated files only exist on the temporary runner until publication succeeds." >> "$GITHUB_STEP_SUMMARY"
+          echo "Download the verified installers from the workflow run artifacts." >> "$GITHUB_STEP_SUMMARY"

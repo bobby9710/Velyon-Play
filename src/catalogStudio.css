@@ -1,0 +1,21 @@
+.studio .curation { display:grid; gap:16px; min-width:0 }
+.studio .curation-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px }
+.curation article,.curation section { border:1px solid #ffffff21; background:#ffffff05; border-radius:16px; overflow:hidden }
+.curation article { display:flex; flex-direction:column; min-width:0 }
+.curation article img { width:100%; height:126px; object-fit:cover; background:#11111b }
+.curation article div { padding:12px; flex:1; overflow-wrap:anywhere }
+.curation strong { display:block; margin-top:6px }
+.curation small,.curation-row b { color:#cebaff }
+.curation footer,.curation-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.curation article footer { padding:0 12px 12px }
+.studio .curation button { width:auto; min-height:42px; padding:8px 12px; font-size:14px; border-radius:10px }
+.studio .curation button[aria-pressed=true],.studio .curation section footer button:first-child:enabled { background:#cbb5ff; color:#1a112e }
+.curation button:disabled { opacity:.5 }
+.curation section { padding:16px; background:linear-gradient(125deg,#312548,#191924) }
+.curation-row { border-top:1px solid #ffffff20; padding:7px 0; flex-wrap:nowrap }
+.curation-row span { flex:1; overflow-wrap:anywhere; min-width:0 }
+.studio .curation-row button { padding:8px; display:grid; place-items:center }
+.curation-row svg { width:18px; height:18px }
+.curation section footer { margin:14px 0 6px }
+.studio form[tabindex] { scroll-margin-top:85px }
+@media(min-width:900px){ .studio.catalog-editor .studio-search { grid-template-columns:2fr 1fr 1fr } }

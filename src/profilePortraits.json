@@ -1,0 +1,3807 @@
+[
+  {
+    "id": "tvmaze-619038",
+    "name": "Dad",
+    "title": "Bluey",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/506/1266377.jpg",
+    "source": "https://www.tvmaze.com/characters/619038/bluey-dad"
+  },
+  {
+    "id": "tvmaze-619039",
+    "name": "Mum",
+    "title": "Bluey",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/506/1266376.jpg",
+    "source": "https://www.tvmaze.com/characters/619039/bluey-mum"
+  },
+  {
+    "id": "tvmaze-1227498",
+    "name": "George Pig",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/507/1269674.jpg",
+    "source": "https://www.tvmaze.com/characters/1227498/peppa-pig-george-pig"
+  },
+  {
+    "id": "tvmaze-1227495",
+    "name": "Peppa Pig",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/507/1269672.jpg",
+    "source": "https://www.tvmaze.com/characters/1227495/peppa-pig-peppa-pig"
+  },
+  {
+    "id": "tvmaze-1227496",
+    "name": "Mummy Pig",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/507/1269673.jpg",
+    "source": "https://www.tvmaze.com/characters/1227496/peppa-pig-mummy-pig"
+  },
+  {
+    "id": "tvmaze-1227497",
+    "name": "Daddy Pig",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/507/1269675.jpg",
+    "source": "https://www.tvmaze.com/characters/1227497/peppa-pig-daddy-pig"
+  },
+  {
+    "id": "tvmaze-1259255",
+    "name": "Suzy Sheep",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/587/1469994.jpg",
+    "source": "https://www.tvmaze.com/characters/1259255/peppa-pig-suzy-sheep"
+  },
+  {
+    "id": "tvmaze-1227500",
+    "name": "Grandpa Pig",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/507/1269677.jpg",
+    "source": "https://www.tvmaze.com/characters/1227500/peppa-pig-grandpa-pig"
+  },
+  {
+    "id": "tvmaze-1227501",
+    "name": "Granny Pig",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/507/1269676.jpg",
+    "source": "https://www.tvmaze.com/characters/1227501/peppa-pig-granny-pig"
+  },
+  {
+    "id": "tvmaze-1260299",
+    "name": "Granny Sheep",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/628/1570936.jpg",
+    "source": "https://www.tvmaze.com/characters/1260299/peppa-pig-granny-sheep"
+  },
+  {
+    "id": "tvmaze-1262861",
+    "name": "Mummy Sheep",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/628/1570935.jpg",
+    "source": "https://www.tvmaze.com/characters/1262861/peppa-pig-mummy-sheep"
+  },
+  {
+    "id": "tvmaze-1532966",
+    "name": "Charlotte Sheep",
+    "title": "Peppa Pig",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/628/1570937.jpg",
+    "source": "https://www.tvmaze.com/characters/1532966/peppa-pig-charlotte-sheep"
+  },
+  {
+    "id": "tvmaze-87436",
+    "name": "SpongeBob SquarePants",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/485/1212605.jpg",
+    "source": "https://www.tvmaze.com/characters/87436/spongebob-squarepants-spongebob-squarepants"
+  },
+  {
+    "id": "tvmaze-87440",
+    "name": "Squidward Tentacles",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240250.jpg",
+    "source": "https://www.tvmaze.com/characters/87440/spongebob-squarepants-squidward-tentacles"
+  },
+  {
+    "id": "tvmaze-87439",
+    "name": "Patrick Star",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240249.jpg",
+    "source": "https://www.tvmaze.com/characters/87439/spongebob-squarepants-patrick-star"
+  },
+  {
+    "id": "tvmaze-87442",
+    "name": "Mr. Eugene H. Krabs",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240253.jpg",
+    "source": "https://www.tvmaze.com/characters/87442/spongebob-squarepants-mr-eugene-h-krabs"
+  },
+  {
+    "id": "tvmaze-87437",
+    "name": "Gary",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240248.jpg",
+    "source": "https://www.tvmaze.com/characters/87437/spongebob-squarepants-gary"
+  },
+  {
+    "id": "tvmaze-87441",
+    "name": "Sandy Cheeks",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240252.jpg",
+    "source": "https://www.tvmaze.com/characters/87441/spongebob-squarepants-sandy-cheeks"
+  },
+  {
+    "id": "tvmaze-858058",
+    "name": "Plankton",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458007.jpg",
+    "source": "https://www.tvmaze.com/characters/858058/spongebob-squarepants-plankton"
+  },
+  {
+    "id": "tvmaze-87443",
+    "name": "Mrs. Puff",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240244.jpg",
+    "source": "https://www.tvmaze.com/characters/87443/spongebob-squarepants-mrs-puff"
+  },
+  {
+    "id": "tvmaze-87445",
+    "name": "Mermaid Man",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240251.jpg",
+    "source": "https://www.tvmaze.com/characters/87445/spongebob-squarepants-mermaid-man"
+  },
+  {
+    "id": "tvmaze-87446",
+    "name": "Barnacle Boy",
+    "title": "Bob Esponja",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240246.jpg",
+    "source": "https://www.tvmaze.com/characters/87446/spongebob-squarepants-barnacle-boy"
+  },
+  {
+    "id": "tvmaze-268447",
+    "name": "Ryder",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240237.jpg",
+    "source": "https://www.tvmaze.com/characters/268447/paw-patrol-ryder"
+  },
+  {
+    "id": "tvmaze-268449",
+    "name": "Marshall",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240238.jpg",
+    "source": "https://www.tvmaze.com/characters/268449/paw-patrol-marshall"
+  },
+  {
+    "id": "tvmaze-268446",
+    "name": "Rocky",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240234.jpg",
+    "source": "https://www.tvmaze.com/characters/268446/paw-patrol-rocky"
+  },
+  {
+    "id": "tvmaze-268445",
+    "name": "Zuma",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240243.jpg",
+    "source": "https://www.tvmaze.com/characters/268445/paw-patrol-zuma"
+  },
+  {
+    "id": "tvmaze-268451",
+    "name": "Chase",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240235.jpg",
+    "source": "https://www.tvmaze.com/characters/268451/paw-patrol-chase"
+  },
+  {
+    "id": "tvmaze-268444",
+    "name": "Rubble",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240242.jpg",
+    "source": "https://www.tvmaze.com/characters/268444/paw-patrol-rubble"
+  },
+  {
+    "id": "tvmaze-268454",
+    "name": "Skye",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240236.jpg",
+    "source": "https://www.tvmaze.com/characters/268454/paw-patrol-skye"
+  },
+  {
+    "id": "tvmaze-88966",
+    "name": "Katie",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240239.jpg",
+    "source": "https://www.tvmaze.com/characters/88966/paw-patrol-katie"
+  },
+  {
+    "id": "tvmaze-88969",
+    "name": "Cap'n Turbot",
+    "title": "Patrulha Canina",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240240.jpg",
+    "source": "https://www.tvmaze.com/characters/88969/paw-patrol-capn-turbot"
+  },
+  {
+    "id": "tvmaze-162591",
+    "name": "Rarity",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53967.jpg",
+    "source": "https://www.tvmaze.com/characters/162591/my-little-pony-friendship-is-magic-rarity"
+  },
+  {
+    "id": "tvmaze-162592",
+    "name": "Twilight Sparkle",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53966.jpg",
+    "source": "https://www.tvmaze.com/characters/162592/my-little-pony-friendship-is-magic-twilight-sparkle"
+  },
+  {
+    "id": "tvmaze-162590",
+    "name": "Applejack",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53965.jpg",
+    "source": "https://www.tvmaze.com/characters/162590/my-little-pony-friendship-is-magic-applejack"
+  },
+  {
+    "id": "tvmaze-162588",
+    "name": "Pinkie Pie",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53960.jpg",
+    "source": "https://www.tvmaze.com/characters/162588/my-little-pony-friendship-is-magic-pinkie-pie"
+  },
+  {
+    "id": "tvmaze-162589",
+    "name": "Fluttershy",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53961.jpg",
+    "source": "https://www.tvmaze.com/characters/162589/my-little-pony-friendship-is-magic-fluttershy"
+  },
+  {
+    "id": "tvmaze-162593",
+    "name": "Rainbow Dash",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53968.jpg",
+    "source": "https://www.tvmaze.com/characters/162593/my-little-pony-friendship-is-magic-rainbow-dash"
+  },
+  {
+    "id": "tvmaze-190164",
+    "name": "Spike",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/25/64820.jpg",
+    "source": "https://www.tvmaze.com/characters/190164/my-little-pony-friendship-is-magic-spike"
+  },
+  {
+    "id": "tvmaze-177911",
+    "name": "Apple Bloom",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53990.jpg",
+    "source": "https://www.tvmaze.com/characters/177911/my-little-pony-friendship-is-magic-apple-bloom"
+  },
+  {
+    "id": "tvmaze-177895",
+    "name": "Big Macintosh",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53975.jpg",
+    "source": "https://www.tvmaze.com/characters/177895/my-little-pony-friendship-is-magic-big-macintosh"
+  },
+  {
+    "id": "tvmaze-177898",
+    "name": "Sweetie Belle",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53980.jpg",
+    "source": "https://www.tvmaze.com/characters/177898/my-little-pony-friendship-is-magic-sweetie-belle"
+  },
+  {
+    "id": "tvmaze-190160",
+    "name": "Princess Luna",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/25/64817.jpg",
+    "source": "https://www.tvmaze.com/characters/190160/my-little-pony-friendship-is-magic-princess-luna"
+  },
+  {
+    "id": "tvmaze-177910",
+    "name": "Scootaloo",
+    "title": "My Little Pony",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/21/53987.jpg",
+    "source": "https://www.tvmaze.com/characters/177910/my-little-pony-friendship-is-magic-scootaloo"
+  },
+  {
+    "id": "tvmaze-1303907",
+    "name": "Swiper",
+    "title": "Dora, a Aventureira",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440708.jpg",
+    "source": "https://www.tvmaze.com/characters/1303907/dora-the-explorer-swiper"
+  },
+  {
+    "id": "tvmaze-1303909",
+    "name": "Map",
+    "title": "Dora, a Aventureira",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440709.jpg",
+    "source": "https://www.tvmaze.com/characters/1303909/dora-the-explorer-map"
+  },
+  {
+    "id": "tvmaze-1408147",
+    "name": "Dora the Explorer",
+    "title": "Dora, a Aventureira",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440707.jpg",
+    "source": "https://www.tvmaze.com/characters/1408147/dora-the-explorer-dora-the-explorer"
+  },
+  {
+    "id": "tvmaze-1408148",
+    "name": "Boots",
+    "title": "Dora, a Aventureira",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440710.jpg",
+    "source": "https://www.tvmaze.com/characters/1408148/dora-the-explorer-boots"
+  },
+  {
+    "id": "tvmaze-1408149",
+    "name": "Backpack",
+    "title": "Dora, a Aventureira",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440711.jpg",
+    "source": "https://www.tvmaze.com/characters/1408149/dora-the-explorer-backpack"
+  },
+  {
+    "id": "tvmaze-1303904",
+    "name": "Big Red Chicken",
+    "title": "Dora, a Aventureira",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440717.jpg",
+    "source": "https://www.tvmaze.com/characters/1303904/dora-the-explorer-big-red-chicken"
+  },
+  {
+    "id": "tvmaze-1408150",
+    "name": "Benny",
+    "title": "Dora, a Aventureira",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440714.jpg",
+    "source": "https://www.tvmaze.com/characters/1408150/dora-the-explorer-benny"
+  },
+  {
+    "id": "tvmaze-1408152",
+    "name": "Tico",
+    "title": "Dora, a Aventureira",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440713.jpg",
+    "source": "https://www.tvmaze.com/characters/1408152/dora-the-explorer-tico"
+  },
+  {
+    "id": "tvmaze-313309",
+    "name": "Daniel Tiger",
+    "title": "Daniel Tigre",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173966.jpg",
+    "source": "https://www.tvmaze.com/characters/313309/daniel-tigers-neighborhood-daniel-tiger"
+  },
+  {
+    "id": "tvmaze-313310",
+    "name": "Prince Wednesday",
+    "title": "Daniel Tigre",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173968.jpg",
+    "source": "https://www.tvmaze.com/characters/313310/daniel-tigers-neighborhood-prince-wednesday"
+  },
+  {
+    "id": "tvmaze-313311",
+    "name": "Katerina Kittycat",
+    "title": "Daniel Tigre",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173969.jpg",
+    "source": "https://www.tvmaze.com/characters/313311/daniel-tigers-neighborhood-katerina-kittycat"
+  },
+  {
+    "id": "tvmaze-313312",
+    "name": "O The Owl",
+    "title": "Daniel Tigre",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173964.jpg",
+    "source": "https://www.tvmaze.com/characters/313312/daniel-tigers-neighborhood-o-the-owl"
+  },
+  {
+    "id": "tvmaze-313313",
+    "name": "Miss Elaina",
+    "title": "Daniel Tigre",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173965.jpg",
+    "source": "https://www.tvmaze.com/characters/313313/daniel-tigers-neighborhood-miss-elaina"
+  },
+  {
+    "id": "tvmaze-313314",
+    "name": "Prince Tuesday",
+    "title": "Daniel Tigre",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173963.jpg",
+    "source": "https://www.tvmaze.com/characters/313314/daniel-tigers-neighborhood-prince-tuesday"
+  },
+  {
+    "id": "tvmaze-350211",
+    "name": "Elmo",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405399.jpg",
+    "source": "https://www.tvmaze.com/characters/350211/sesame-street-elmo"
+  },
+  {
+    "id": "tvmaze-350201",
+    "name": "Cookie Monster",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405406.jpg",
+    "source": "https://www.tvmaze.com/characters/350201/sesame-street-cookie-monster"
+  },
+  {
+    "id": "tvmaze-350305",
+    "name": "Nina",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/639/1597504.jpg",
+    "source": "https://www.tvmaze.com/characters/350305/sesame-street-nina"
+  },
+  {
+    "id": "tvmaze-350261",
+    "name": "Aloysius Snuffleupagus",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405398.jpg",
+    "source": "https://www.tvmaze.com/characters/350261/sesame-street-aloysius-snuffleupagus"
+  },
+  {
+    "id": "tvmaze-187324",
+    "name": "Gordon Robinson",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/639/1597515.jpg",
+    "source": "https://www.tvmaze.com/characters/187324/sesame-street-gordon-robinson"
+  },
+  {
+    "id": "tvmaze-270263",
+    "name": "Alan",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/639/1597507.jpg",
+    "source": "https://www.tvmaze.com/characters/270263/sesame-street-alan"
+  },
+  {
+    "id": "tvmaze-350180",
+    "name": "Abby Cadabby",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405408.jpg",
+    "source": "https://www.tvmaze.com/characters/350180/sesame-street-abby-cadabby"
+  },
+  {
+    "id": "tvmaze-350260",
+    "name": "Slimey the Worm",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405400.jpg",
+    "source": "https://www.tvmaze.com/characters/350260/sesame-street-slimey-the-worm"
+  },
+  {
+    "id": "tvmaze-1460559",
+    "name": "Charlie",
+    "title": "Vila Sésamo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/638/1597495.jpg",
+    "source": "https://www.tvmaze.com/characters/1460559/sesame-street-charlie"
+  },
+  {
+    "id": "tvmaze-650006",
+    "name": "Miss Valerie Frizzle",
+    "title": "O Ônibus Mágico",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/564/1410318.jpg",
+    "source": "https://www.tvmaze.com/characters/650006/the-magic-school-bus-miss-valerie-frizzle"
+  },
+  {
+    "id": "tvmaze-313280",
+    "name": "George",
+    "title": "George, o Curioso",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173952.jpg",
+    "source": "https://www.tvmaze.com/characters/313280/curious-george-george"
+  },
+  {
+    "id": "tvmaze-313281",
+    "name": "Man with Yellow Hat",
+    "title": "George, o Curioso",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173954.jpg",
+    "source": "https://www.tvmaze.com/characters/313281/curious-george-man-with-yellow-hat"
+  },
+  {
+    "id": "tvmaze-313282",
+    "name": "Chef Pisghetti",
+    "title": "George, o Curioso",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173955.jpg",
+    "source": "https://www.tvmaze.com/characters/313282/curious-george-chef-pisghetti"
+  },
+  {
+    "id": "tvmaze-313283",
+    "name": "Bill",
+    "title": "George, o Curioso",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173951.jpg",
+    "source": "https://www.tvmaze.com/characters/313283/curious-george-bill"
+  },
+  {
+    "id": "tvmaze-313284",
+    "name": "Steve",
+    "title": "George, o Curioso",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173956.jpg",
+    "source": "https://www.tvmaze.com/characters/313284/curious-george-steve"
+  },
+  {
+    "id": "tvmaze-313285",
+    "name": "Mrs. Rankin",
+    "title": "George, o Curioso",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173957.jpg",
+    "source": "https://www.tvmaze.com/characters/313285/curious-george-mrs-rankin"
+  },
+  {
+    "id": "tvmaze-313286",
+    "name": "Allie Whoops",
+    "title": "George, o Curioso",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173958.jpg",
+    "source": "https://www.tvmaze.com/characters/313286/curious-george-allie-whoops"
+  },
+  {
+    "id": "tvmaze-313287",
+    "name": "Hundley",
+    "title": "George, o Curioso",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/69/173959.jpg",
+    "source": "https://www.tvmaze.com/characters/313287/curious-george-hundley"
+  },
+  {
+    "id": "tvmaze-179821",
+    "name": "Doc McStuffins",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/559/1399994.jpg",
+    "source": "https://www.tvmaze.com/characters/179821/doc-mcstuffins-doc-mcstuffins"
+  },
+  {
+    "id": "tvmaze-179822",
+    "name": "Lambie",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/559/1399995.jpg",
+    "source": "https://www.tvmaze.com/characters/179822/doc-mcstuffins-lambie"
+  },
+  {
+    "id": "tvmaze-179827",
+    "name": "Hallie",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/559/1399996.jpg",
+    "source": "https://www.tvmaze.com/characters/179827/doc-mcstuffins-hallie"
+  },
+  {
+    "id": "tvmaze-179828",
+    "name": "Stuffy",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/559/1399993.jpg",
+    "source": "https://www.tvmaze.com/characters/179828/doc-mcstuffins-stuffy"
+  },
+  {
+    "id": "tvmaze-179825",
+    "name": "Chilly",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/560/1400007.jpg",
+    "source": "https://www.tvmaze.com/characters/179825/doc-mcstuffins-chilly"
+  },
+  {
+    "id": "tvmaze-179824",
+    "name": "Donny McStuffins",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/560/1400001.jpg",
+    "source": "https://www.tvmaze.com/characters/179824/doc-mcstuffins-donny-mcstuffins"
+  },
+  {
+    "id": "tvmaze-179826",
+    "name": "Mom",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/559/1399997.jpg",
+    "source": "https://www.tvmaze.com/characters/179826/doc-mcstuffins-mom"
+  },
+  {
+    "id": "tvmaze-1407887",
+    "name": "The Wicked King",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440485.jpg",
+    "source": "https://www.tvmaze.com/characters/1407887/doc-mcstuffins-the-wicked-king"
+  },
+  {
+    "id": "tvmaze-1407886",
+    "name": "Buddy",
+    "title": "Doutora Brinquedos",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440478.jpg",
+    "source": "https://www.tvmaze.com/characters/1407886/doc-mcstuffins-buddy"
+  },
+  {
+    "id": "tvmaze-102735",
+    "name": "Princess Sofia",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243419.jpg",
+    "source": "https://www.tvmaze.com/characters/102735/sofia-the-first-princess-sofia"
+  },
+  {
+    "id": "tvmaze-102751",
+    "name": "Princess Amber",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243418.jpg",
+    "source": "https://www.tvmaze.com/characters/102751/sofia-the-first-princess-amber"
+  },
+  {
+    "id": "tvmaze-102777",
+    "name": "Prince James",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243417.jpg",
+    "source": "https://www.tvmaze.com/characters/102777/sofia-the-first-prince-james"
+  },
+  {
+    "id": "tvmaze-102741",
+    "name": "Queen Miranda",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243413.jpg",
+    "source": "https://www.tvmaze.com/characters/102741/sofia-the-first-queen-miranda"
+  },
+  {
+    "id": "tvmaze-102746",
+    "name": "Baileywick",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243416.jpg",
+    "source": "https://www.tvmaze.com/characters/102746/sofia-the-first-baileywick"
+  },
+  {
+    "id": "tvmaze-102774",
+    "name": "King Roland II",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243414.jpg",
+    "source": "https://www.tvmaze.com/characters/102774/sofia-the-first-king-roland-ii"
+  },
+  {
+    "id": "tvmaze-102775",
+    "name": "Clover the Rabbit",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243412.jpg",
+    "source": "https://www.tvmaze.com/characters/102775/sofia-the-first-clover-the-rabbit"
+  },
+  {
+    "id": "tvmaze-102760",
+    "name": "Cedric",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243411.jpg",
+    "source": "https://www.tvmaze.com/characters/102760/sofia-the-first-cedric"
+  },
+  {
+    "id": "tvmaze-102767",
+    "name": "Robin",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243410.jpg",
+    "source": "https://www.tvmaze.com/characters/102767/sofia-the-first-robin"
+  },
+  {
+    "id": "tvmaze-102739",
+    "name": "Mia the Bluebird",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/97/243409.jpg",
+    "source": "https://www.tvmaze.com/characters/102739/sofia-the-first-mia-the-bluebird"
+  },
+  {
+    "id": "tvmaze-1367454",
+    "name": "Flora",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405200.jpg",
+    "source": "https://www.tvmaze.com/characters/1367454/sofia-the-first-flora"
+  },
+  {
+    "id": "tvmaze-1367456",
+    "name": "Fauna",
+    "title": "Princesinha Sofia",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405199.jpg",
+    "source": "https://www.tvmaze.com/characters/1367456/sofia-the-first-fauna"
+  },
+  {
+    "id": "tvmaze-1324279",
+    "name": "Toodles",
+    "title": "A Casa do Mickey Mouse",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/575/1439133.jpg",
+    "source": "https://www.tvmaze.com/characters/1324279/mickey-mouse-clubhouse-toodles"
+  },
+  {
+    "id": "tvmaze-825554",
+    "name": "Connor / Catboy",
+    "title": "PJ Masks",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1422929.jpg",
+    "source": "https://www.tvmaze.com/characters/825554/pj-masks-connor-catboy"
+  },
+  {
+    "id": "tvmaze-825556",
+    "name": "Greg / Gekko",
+    "title": "PJ Masks",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1422930.jpg",
+    "source": "https://www.tvmaze.com/characters/825556/pj-masks-greg-gekko"
+  },
+  {
+    "id": "tvmaze-825555",
+    "name": "Amaya / Owlette",
+    "title": "PJ Masks",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1422931.jpg",
+    "source": "https://www.tvmaze.com/characters/825555/pj-masks-amaya-owlette"
+  },
+  {
+    "id": "tvmaze-825557",
+    "name": "PJ Robot",
+    "title": "PJ Masks",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1422932.jpg",
+    "source": "https://www.tvmaze.com/characters/825557/pj-masks-pj-robot"
+  },
+  {
+    "id": "tvmaze-1043445",
+    "name": "Romeo",
+    "title": "PJ Masks",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1422934.jpg",
+    "source": "https://www.tvmaze.com/characters/1043445/pj-masks-romeo"
+  },
+  {
+    "id": "tvmaze-175942",
+    "name": "Papa Smurf",
+    "title": "Os Smurfs",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/359/897910.jpg",
+    "source": "https://www.tvmaze.com/characters/175942/the-smurfs-papa-smurf"
+  },
+  {
+    "id": "tvmaze-275906",
+    "name": "Gargamel",
+    "title": "Os Smurfs",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/359/897916.jpg",
+    "source": "https://www.tvmaze.com/characters/275906/the-smurfs-gargamel"
+  },
+  {
+    "id": "tvmaze-275903",
+    "name": "Smurfette",
+    "title": "Os Smurfs",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/359/897888.jpg",
+    "source": "https://www.tvmaze.com/characters/275903/the-smurfs-smurfette"
+  },
+  {
+    "id": "tvmaze-422747",
+    "name": "Dewey Duck",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/128/322149.jpg",
+    "source": "https://www.tvmaze.com/characters/422747/ducktales-dewey-duck"
+  },
+  {
+    "id": "tvmaze-422752",
+    "name": "Scrooge McDuck",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/128/322151.jpg",
+    "source": "https://www.tvmaze.com/characters/422752/ducktales-scrooge-mcduck"
+  },
+  {
+    "id": "tvmaze-422749",
+    "name": "Huey Duck",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/128/322019.jpg",
+    "source": "https://www.tvmaze.com/characters/422749/ducktales-huey-duck"
+  },
+  {
+    "id": "tvmaze-422748",
+    "name": "Louie Duck",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/128/322150.jpg",
+    "source": "https://www.tvmaze.com/characters/422748/ducktales-louie-duck"
+  },
+  {
+    "id": "tvmaze-422753",
+    "name": "Webbigail Vanderquack",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/128/322153.jpg",
+    "source": "https://www.tvmaze.com/characters/422753/ducktales-webbigail-vanderquack"
+  },
+  {
+    "id": "tvmaze-422746",
+    "name": "Launchpad McQuack",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/128/322155.jpg",
+    "source": "https://www.tvmaze.com/characters/422746/ducktales-launchpad-mcquack"
+  },
+  {
+    "id": "tvmaze-422756",
+    "name": "Donald Duck",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/128/322152.jpg",
+    "source": "https://www.tvmaze.com/characters/422756/ducktales-donald-duck"
+  },
+  {
+    "id": "tvmaze-422755",
+    "name": "Mrs. Beakley",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/128/322154.jpg",
+    "source": "https://www.tvmaze.com/characters/422755/ducktales-mrs-beakley"
+  },
+  {
+    "id": "tvmaze-631149",
+    "name": "Della Duck",
+    "title": "DuckTales",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/202/506884.jpg",
+    "source": "https://www.tvmaze.com/characters/631149/ducktales-della-duck"
+  },
+  {
+    "id": "tvmaze-188894",
+    "name": "Tiifu",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140020.jpg",
+    "source": "https://www.tvmaze.com/characters/188894/the-lion-guard-tiifu"
+  },
+  {
+    "id": "tvmaze-188895",
+    "name": "Simba",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140019.jpg",
+    "source": "https://www.tvmaze.com/characters/188895/the-lion-guard-simba"
+  },
+  {
+    "id": "tvmaze-188897",
+    "name": "Nala",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140018.jpg",
+    "source": "https://www.tvmaze.com/characters/188897/the-lion-guard-nala"
+  },
+  {
+    "id": "tvmaze-188898",
+    "name": "Ono",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140017.jpg",
+    "source": "https://www.tvmaze.com/characters/188898/the-lion-guard-ono"
+  },
+  {
+    "id": "tvmaze-188899",
+    "name": "Zuri",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140016.jpg",
+    "source": "https://www.tvmaze.com/characters/188899/the-lion-guard-zuri"
+  },
+  {
+    "id": "tvmaze-188900",
+    "name": "Mufasa",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140015.jpg",
+    "source": "https://www.tvmaze.com/characters/188900/the-lion-guard-mufasa"
+  },
+  {
+    "id": "tvmaze-188901",
+    "name": "Kion",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140014.jpg",
+    "source": "https://www.tvmaze.com/characters/188901/the-lion-guard-kion"
+  },
+  {
+    "id": "tvmaze-188902",
+    "name": "Mzingo",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140013.jpg",
+    "source": "https://www.tvmaze.com/characters/188902/the-lion-guard-mzingo"
+  },
+  {
+    "id": "tvmaze-188904",
+    "name": "Zazu",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140012.jpg",
+    "source": "https://www.tvmaze.com/characters/188904/the-lion-guard-zazu"
+  },
+  {
+    "id": "tvmaze-188906",
+    "name": "Kiara",
+    "title": "A Guarda do Leão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/56/140011.jpg",
+    "source": "https://www.tvmaze.com/characters/188906/the-lion-guard-kiara"
+  },
+  {
+    "id": "tvmaze-511346",
+    "name": "Gumball Watterson",
+    "title": "O Incrível Mundo de Gumball",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/147/368655.jpg",
+    "source": "https://www.tvmaze.com/characters/511346/the-amazing-world-of-gumball-gumball-watterson"
+  },
+  {
+    "id": "tvmaze-511410",
+    "name": "Anais Watterson",
+    "title": "O Incrível Mundo de Gumball",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/147/368917.jpg",
+    "source": "https://www.tvmaze.com/characters/511410/the-amazing-world-of-gumball-anais-watterson"
+  },
+  {
+    "id": "tvmaze-511348",
+    "name": "Darwin Watterson",
+    "title": "O Incrível Mundo de Gumball",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/147/368915.jpg",
+    "source": "https://www.tvmaze.com/characters/511348/the-amazing-world-of-gumball-darwin-watterson"
+  },
+  {
+    "id": "tvmaze-1324397",
+    "name": "Satoshi",
+    "title": "Pokémon",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405009.jpg",
+    "source": "https://www.tvmaze.com/characters/1324397/pokemon-satoshi"
+  },
+  {
+    "id": "tvmaze-1324398",
+    "name": "Pikachu",
+    "title": "Pokémon",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/562/1405010.jpg",
+    "source": "https://www.tvmaze.com/characters/1324398/pokemon-pikachu"
+  },
+  {
+    "id": "tvmaze-1407234",
+    "name": "Kasumi",
+    "title": "Pokémon",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/575/1439985.jpg",
+    "source": "https://www.tvmaze.com/characters/1407234/pokemon-kasumi"
+  },
+  {
+    "id": "tvmaze-426925",
+    "name": "Professor Oak",
+    "title": "Pokémon",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/576/1440172.jpg",
+    "source": "https://www.tvmaze.com/characters/426925/pokemon-professor-oak"
+  },
+  {
+    "id": "tvmaze-1539300",
+    "name": "Takeshi",
+    "title": "Pokémon",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/630/1576033.jpg",
+    "source": "https://www.tvmaze.com/characters/1539300/pokemon-takeshi"
+  },
+  {
+    "id": "tvmaze-1539302",
+    "name": "Musashi",
+    "title": "Pokémon",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/630/1576039.jpg",
+    "source": "https://www.tvmaze.com/characters/1539302/pokemon-musashi"
+  },
+  {
+    "id": "tvmaze-1539303",
+    "name": "Kojirou",
+    "title": "Pokémon",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/630/1576040.jpg",
+    "source": "https://www.tvmaze.com/characters/1539303/pokemon-kojirou"
+  },
+  {
+    "id": "tvmaze-1539304",
+    "name": "Meowth",
+    "title": "Pokémon",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/630/1576041.jpg",
+    "source": "https://www.tvmaze.com/characters/1539304/pokemon-meowth"
+  },
+  {
+    "id": "tvmaze-172547",
+    "name": "Sumeragi Daichi",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166293.jpg",
+    "source": "https://www.tvmaze.com/characters/172547/beyblade-sumeragi-daichi"
+  },
+  {
+    "id": "tvmaze-306212",
+    "name": "Hiwatari, Kai",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166282.jpg",
+    "source": "https://www.tvmaze.com/characters/306212/beyblade-hiwatari-kai"
+  },
+  {
+    "id": "tvmaze-306213",
+    "name": "Kinomiya, Takao",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166284.jpg",
+    "source": "https://www.tvmaze.com/characters/306213/beyblade-kinomiya-takao"
+  },
+  {
+    "id": "tvmaze-306214",
+    "name": "Kon, Rei",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166285.jpg",
+    "source": "https://www.tvmaze.com/characters/306214/beyblade-kon-rei"
+  },
+  {
+    "id": "tvmaze-306215",
+    "name": "Kyouju",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166286.jpg",
+    "source": "https://www.tvmaze.com/characters/306215/beyblade-kyouju"
+  },
+  {
+    "id": "tvmaze-306216",
+    "name": "Mizuhara, Max",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166287.jpg",
+    "source": "https://www.tvmaze.com/characters/306216/beyblade-mizuhara-max"
+  },
+  {
+    "id": "tvmaze-306217",
+    "name": "Mariam",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166289.jpg",
+    "source": "https://www.tvmaze.com/characters/306217/beyblade-mariam"
+  },
+  {
+    "id": "tvmaze-306218",
+    "name": "Ozuma",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166290.jpg",
+    "source": "https://www.tvmaze.com/characters/306218/beyblade-ozuma"
+  },
+  {
+    "id": "tvmaze-306219",
+    "name": "Tachibana, Hiromi",
+    "title": "Beyblade",
+    "category": "Animes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/66/166291.jpg",
+    "source": "https://www.tvmaze.com/characters/306219/beyblade-tachibana-hiromi"
+  },
+  {
+    "id": "tvmaze-186810",
+    "name": "Sam",
+    "title": "Três Espiãs Demais",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/25/64236.jpg",
+    "source": "https://www.tvmaze.com/characters/186810/totally-spies-sam"
+  },
+  {
+    "id": "tvmaze-186811",
+    "name": "Clover",
+    "title": "Três Espiãs Demais",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/25/64237.jpg",
+    "source": "https://www.tvmaze.com/characters/186811/totally-spies-clover"
+  },
+  {
+    "id": "tvmaze-186812",
+    "name": "Alex",
+    "title": "Três Espiãs Demais",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/25/64238.jpg",
+    "source": "https://www.tvmaze.com/characters/186812/totally-spies-alex"
+  },
+  {
+    "id": "tvmaze-186813",
+    "name": "Jerry",
+    "title": "Três Espiãs Demais",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/25/64235.jpg",
+    "source": "https://www.tvmaze.com/characters/186813/totally-spies-jerry"
+  },
+  {
+    "id": "tvmaze-186814",
+    "name": "Mandy",
+    "title": "Três Espiãs Demais",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/25/64239.jpg",
+    "source": "https://www.tvmaze.com/characters/186814/totally-spies-mandy"
+  },
+  {
+    "id": "tvmaze-195986",
+    "name": "Fred Jones",
+    "title": "Scooby-Doo",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/296/742158.jpg",
+    "source": "https://www.tvmaze.com/characters/195986/whats-new-scooby-doo-fred-jones"
+  },
+  {
+    "id": "tvmaze-825321",
+    "name": "Stitch",
+    "title": "Lilo & Stitch: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458223.jpg",
+    "source": "https://www.tvmaze.com/characters/825321/lilo-stitch-the-series-stitch"
+  },
+  {
+    "id": "tvmaze-825322",
+    "name": "Lilo",
+    "title": "Lilo & Stitch: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458222.jpg",
+    "source": "https://www.tvmaze.com/characters/825322/lilo-stitch-the-series-lilo"
+  },
+  {
+    "id": "tvmaze-825323",
+    "name": "Dr. Jumba Jookiba",
+    "title": "Lilo & Stitch: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458224.jpg",
+    "source": "https://www.tvmaze.com/characters/825323/lilo-stitch-the-series-dr-jumba-jookiba"
+  },
+  {
+    "id": "tvmaze-825324",
+    "name": "Pleakley",
+    "title": "Lilo & Stitch: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458225.jpg",
+    "source": "https://www.tvmaze.com/characters/825324/lilo-stitch-the-series-pleakley"
+  },
+  {
+    "id": "tvmaze-825325",
+    "name": "Nani Pelekai",
+    "title": "Lilo & Stitch: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458226.jpg",
+    "source": "https://www.tvmaze.com/characters/825325/lilo-stitch-the-series-nani-pelekai"
+  },
+  {
+    "id": "tvmaze-825327",
+    "name": "Gantu",
+    "title": "Lilo & Stitch: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458227.jpg",
+    "source": "https://www.tvmaze.com/characters/825327/lilo-stitch-the-series-gantu"
+  },
+  {
+    "id": "tvmaze-825328",
+    "name": "X-625/Reuben",
+    "title": "Lilo & Stitch: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458228.jpg",
+    "source": "https://www.tvmaze.com/characters/825328/lilo-stitch-the-series-x-625reuben"
+  },
+  {
+    "id": "tvmaze-1424452",
+    "name": "X-062/Frenchfry",
+    "title": "Lilo & Stitch: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/583/1458229.jpg",
+    "source": "https://www.tvmaze.com/characters/1424452/lilo-stitch-the-series-x-062frenchfry"
+  },
+  {
+    "id": "tvmaze-165111",
+    "name": "Joyce Byers",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506062.jpg",
+    "source": "https://www.tvmaze.com/characters/165111/stranger-things-joyce-byers"
+  },
+  {
+    "id": "tvmaze-165113",
+    "name": "Lucas Sinclair",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506089.jpg",
+    "source": "https://www.tvmaze.com/characters/165113/stranger-things-lucas-sinclair"
+  },
+  {
+    "id": "tvmaze-165115",
+    "name": "Mike Wheeler",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506088.jpg",
+    "source": "https://www.tvmaze.com/characters/165115/stranger-things-mike-wheeler"
+  },
+  {
+    "id": "tvmaze-165116",
+    "name": "Dustin Henderson",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506079.jpg",
+    "source": "https://www.tvmaze.com/characters/165116/stranger-things-dustin-henderson"
+  },
+  {
+    "id": "tvmaze-165117",
+    "name": "Nancy Wheeler",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506076.jpg",
+    "source": "https://www.tvmaze.com/characters/165117/stranger-things-nancy-wheeler"
+  },
+  {
+    "id": "tvmaze-297371",
+    "name": "Chief Jim Hopper",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506096.jpg",
+    "source": "https://www.tvmaze.com/characters/297371/stranger-things-chief-jim-hopper"
+  },
+  {
+    "id": "tvmaze-297372",
+    "name": "Steve Harrington",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506068.jpg",
+    "source": "https://www.tvmaze.com/characters/297372/stranger-things-steve-harrington"
+  },
+  {
+    "id": "tvmaze-165114",
+    "name": "Jonathan Byers",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506084.jpg",
+    "source": "https://www.tvmaze.com/characters/165114/stranger-things-jonathan-byers"
+  },
+  {
+    "id": "tvmaze-285572",
+    "name": "Jane \"Eleven\" Hopper",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506071.jpg",
+    "source": "https://www.tvmaze.com/characters/285572/stranger-things-jane-eleven-hopper"
+  },
+  {
+    "id": "tvmaze-165118",
+    "name": "Will Byers",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506058.jpg",
+    "source": "https://www.tvmaze.com/characters/165118/stranger-things-will-byers"
+  },
+  {
+    "id": "tvmaze-285573",
+    "name": "Karen Wheeler",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506092.jpg",
+    "source": "https://www.tvmaze.com/characters/285573/stranger-things-karen-wheeler"
+  },
+  {
+    "id": "tvmaze-473821",
+    "name": "Maxine \"Max\" Mayfield",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/604/1512324.jpg",
+    "source": "https://www.tvmaze.com/characters/473821/stranger-things-maxine-max-mayfield"
+  },
+  {
+    "id": "tvmaze-308387",
+    "name": "Holly Wheeler",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506106.jpg",
+    "source": "https://www.tvmaze.com/characters/308387/stranger-things-holly-wheeler"
+  },
+  {
+    "id": "tvmaze-577195",
+    "name": "Robin Buckley",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/410/1025596.jpg",
+    "source": "https://www.tvmaze.com/characters/577195/stranger-things-robin-buckley"
+  },
+  {
+    "id": "tvmaze-473854",
+    "name": "Murray Bauman",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506103.jpg",
+    "source": "https://www.tvmaze.com/characters/473854/stranger-things-murray-bauman"
+  },
+  {
+    "id": "tvmaze-473900",
+    "name": "Erica Sinclair",
+    "title": "Stranger Things",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/602/1506105.jpg",
+    "source": "https://www.tvmaze.com/characters/473900/stranger-things-erica-sinclair"
+  },
+  {
+    "id": "tvmaze-872055",
+    "name": "Wednesday Addams",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/432/1082139.jpg",
+    "source": "https://www.tvmaze.com/characters/872055/wednesday-wednesday-addams"
+  },
+  {
+    "id": "tvmaze-904084",
+    "name": "Tyler Galpin",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/432/1082142.jpg",
+    "source": "https://www.tvmaze.com/characters/904084/wednesday-tyler-galpin"
+  },
+  {
+    "id": "tvmaze-904085",
+    "name": "Ajax Petropolus",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/432/1082152.jpg",
+    "source": "https://www.tvmaze.com/characters/904085/wednesday-ajax-petropolus"
+  },
+  {
+    "id": "tvmaze-904087",
+    "name": "Enid Sinclair",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/440/1100599.jpg",
+    "source": "https://www.tvmaze.com/characters/904087/wednesday-enid-sinclair"
+  },
+  {
+    "id": "tvmaze-904089",
+    "name": "Bianca Barclay",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/432/1080021.jpg",
+    "source": "https://www.tvmaze.com/characters/904089/wednesday-bianca-barclay"
+  },
+  {
+    "id": "tvmaze-1052628",
+    "name": "Thing",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/432/1082158.jpg",
+    "source": "https://www.tvmaze.com/characters/1052628/wednesday-thing"
+  },
+  {
+    "id": "tvmaze-904086",
+    "name": "Eugene Otinger",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/586/1466697.jpg",
+    "source": "https://www.tvmaze.com/characters/904086/wednesday-eugene-otinger"
+  },
+  {
+    "id": "tvmaze-1052629",
+    "name": "Deputy Ritchie Santiago",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/586/1466314.jpg",
+    "source": "https://www.tvmaze.com/characters/1052629/wednesday-deputy-ritchie-santiago"
+  },
+  {
+    "id": "tvmaze-904093",
+    "name": "Sheriff Donovan Galpin",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/432/1082154.jpg",
+    "source": "https://www.tvmaze.com/characters/904093/wednesday-sheriff-donovan-galpin"
+  },
+  {
+    "id": "tvmaze-1052619",
+    "name": "Principal Larissa Weems",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/432/1082156.jpg",
+    "source": "https://www.tvmaze.com/characters/1052619/wednesday-principal-larissa-weems"
+  },
+  {
+    "id": "tvmaze-897836",
+    "name": "Morticia Addams",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/420/1051332.jpg",
+    "source": "https://www.tvmaze.com/characters/897836/wednesday-morticia-addams"
+  },
+  {
+    "id": "tvmaze-897837",
+    "name": "Gomez Addams",
+    "title": "Wandinha",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/431/1079637.jpg",
+    "source": "https://www.tvmaze.com/characters/897837/wednesday-gomez-addams"
+  },
+  {
+    "id": "tvmaze-85556",
+    "name": "Dwight Kurt Schrute",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11326.jpg",
+    "source": "https://www.tvmaze.com/characters/85556/the-office-dwight-kurt-schrute"
+  },
+  {
+    "id": "tvmaze-85557",
+    "name": "Jim Halpert",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11324.jpg",
+    "source": "https://www.tvmaze.com/characters/85557/the-office-jim-halpert"
+  },
+  {
+    "id": "tvmaze-85560",
+    "name": "Stanley Hudson",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11340.jpg",
+    "source": "https://www.tvmaze.com/characters/85560/the-office-stanley-hudson"
+  },
+  {
+    "id": "tvmaze-85565",
+    "name": "Phyllis Lapin-Vance",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11335.jpg",
+    "source": "https://www.tvmaze.com/characters/85565/the-office-phyllis-lapin-vance"
+  },
+  {
+    "id": "tvmaze-85558",
+    "name": "Pam Beesly",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11325.jpg",
+    "source": "https://www.tvmaze.com/characters/85558/the-office-pam-beesly"
+  },
+  {
+    "id": "tvmaze-85561",
+    "name": "Kevin Malone",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11339.jpg",
+    "source": "https://www.tvmaze.com/characters/85561/the-office-kevin-malone"
+  },
+  {
+    "id": "tvmaze-85563",
+    "name": "Angela Martin",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11336.jpg",
+    "source": "https://www.tvmaze.com/characters/85563/the-office-angela-martin"
+  },
+  {
+    "id": "tvmaze-85564",
+    "name": "Oscar Martinez",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11338.jpg",
+    "source": "https://www.tvmaze.com/characters/85564/the-office-oscar-martinez"
+  },
+  {
+    "id": "tvmaze-85562",
+    "name": "Meredith Palmer",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11333.jpg",
+    "source": "https://www.tvmaze.com/characters/85562/the-office-meredith-palmer"
+  },
+  {
+    "id": "tvmaze-85570",
+    "name": "Creed Bratton",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/496/1240157.jpg",
+    "source": "https://www.tvmaze.com/characters/85570/the-office-creed-bratton"
+  },
+  {
+    "id": "tvmaze-85569",
+    "name": "Andy Bernard",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11334.jpg",
+    "source": "https://www.tvmaze.com/characters/85569/the-office-andy-bernard"
+  },
+  {
+    "id": "tvmaze-85567",
+    "name": "Kelly Kapoor",
+    "title": "The Office",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/4/11332.jpg",
+    "source": "https://www.tvmaze.com/characters/85567/the-office-kelly-kapoor"
+  },
+  {
+    "id": "tvmaze-78218",
+    "name": "Rachel Green",
+    "title": "Friends",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/3/7875.jpg",
+    "source": "https://www.tvmaze.com/characters/78218/friends-rachel-green"
+  },
+  {
+    "id": "tvmaze-78219",
+    "name": "Monica Geller",
+    "title": "Friends",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/3/7879.jpg",
+    "source": "https://www.tvmaze.com/characters/78219/friends-monica-geller"
+  },
+  {
+    "id": "tvmaze-78220",
+    "name": "Phoebe Buffay",
+    "title": "Friends",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/3/7876.jpg",
+    "source": "https://www.tvmaze.com/characters/78220/friends-phoebe-buffay"
+  },
+  {
+    "id": "tvmaze-78221",
+    "name": "Joey Tribbiani",
+    "title": "Friends",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/3/7877.jpg",
+    "source": "https://www.tvmaze.com/characters/78221/friends-joey-tribbiani"
+  },
+  {
+    "id": "tvmaze-78222",
+    "name": "Chandler Bing",
+    "title": "Friends",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/3/7878.jpg",
+    "source": "https://www.tvmaze.com/characters/78222/friends-chandler-bing"
+  },
+  {
+    "id": "tvmaze-78223",
+    "name": "Ross Geller",
+    "title": "Friends",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/3/7880.jpg",
+    "source": "https://www.tvmaze.com/characters/78223/friends-ross-geller"
+  },
+  {
+    "id": "tvmaze-8867",
+    "name": "Leonard Leakey Hofstadter",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/175/439562.jpg",
+    "source": "https://www.tvmaze.com/characters/8867/the-big-bang-theory-leonard-leakey-hofstadter"
+  },
+  {
+    "id": "tvmaze-8868",
+    "name": "Sheldon Lee Cooper",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/175/439561.jpg",
+    "source": "https://www.tvmaze.com/characters/8868/the-big-bang-theory-sheldon-lee-cooper"
+  },
+  {
+    "id": "tvmaze-8870",
+    "name": "Howard Joel Wolowitz",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/175/439567.jpg",
+    "source": "https://www.tvmaze.com/characters/8870/the-big-bang-theory-howard-joel-wolowitz"
+  },
+  {
+    "id": "tvmaze-8871",
+    "name": "Rajesh Ramayan Koothrappali",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/175/439564.jpg",
+    "source": "https://www.tvmaze.com/characters/8871/the-big-bang-theory-rajesh-ramayan-koothrappali"
+  },
+  {
+    "id": "tvmaze-8869",
+    "name": "Penny",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/175/439563.jpg",
+    "source": "https://www.tvmaze.com/characters/8869/the-big-bang-theory-penny"
+  },
+  {
+    "id": "tvmaze-8873",
+    "name": "Bernadette Marianne Rostenkowski",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/175/439566.jpg",
+    "source": "https://www.tvmaze.com/characters/8873/the-big-bang-theory-bernadette-marianne-rostenkowski"
+  },
+  {
+    "id": "tvmaze-8872",
+    "name": "Amy Farrah Fowler",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/175/439565.jpg",
+    "source": "https://www.tvmaze.com/characters/8872/the-big-bang-theory-amy-farrah-fowler"
+  },
+  {
+    "id": "tvmaze-8874",
+    "name": "Stuart Bloom",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/132/330841.jpg",
+    "source": "https://www.tvmaze.com/characters/8874/the-big-bang-theory-stuart-bloom"
+  },
+  {
+    "id": "tvmaze-53928",
+    "name": "Emily Sweeney",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/45/114666.jpg",
+    "source": "https://www.tvmaze.com/characters/53928/the-big-bang-theory-emily-sweeney"
+  },
+  {
+    "id": "tvmaze-8875",
+    "name": "Leslie Winkle",
+    "title": "The Big Bang Theory",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/3/8230.jpg",
+    "source": "https://www.tvmaze.com/characters/8875/the-big-bang-theory-leslie-winkle"
+  },
+  {
+    "id": "tvmaze-572164",
+    "name": "Mandalorian",
+    "title": "The Mandalorian",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/450/1127373.jpg",
+    "source": "https://www.tvmaze.com/characters/572164/the-mandalorian-mandalorian"
+  },
+  {
+    "id": "tvmaze-735736",
+    "name": "Bo-Katan Kryze",
+    "title": "The Mandalorian",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/450/1127372.jpg",
+    "source": "https://www.tvmaze.com/characters/735736/the-mandalorian-bo-katan-kryze"
+  },
+  {
+    "id": "tvmaze-2293",
+    "name": "Bartholomew Henry \"Barry\" Allen",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/239388.jpg",
+    "source": "https://www.tvmaze.com/characters/2293/the-flash-bartholomew-henry-barry-allen"
+  },
+  {
+    "id": "tvmaze-2294",
+    "name": "Iris Ann West-Allen",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/239392.jpg",
+    "source": "https://www.tvmaze.com/characters/2294/the-flash-iris-ann-west-allen"
+  },
+  {
+    "id": "tvmaze-277370",
+    "name": "Caitlin Snow",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/239382.jpg",
+    "source": "https://www.tvmaze.com/characters/277370/the-flash-caitlin-snow"
+  },
+  {
+    "id": "tvmaze-2299",
+    "name": "Joe West",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/239391.jpg",
+    "source": "https://www.tvmaze.com/characters/2299/the-flash-joe-west"
+  },
+  {
+    "id": "tvmaze-350048",
+    "name": "Cisco Ramon",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/239389.jpg",
+    "source": "https://www.tvmaze.com/characters/350048/the-flash-cisco-ramon"
+  },
+  {
+    "id": "tvmaze-109414",
+    "name": "DA Cecile Horton",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/37/93250.jpg",
+    "source": "https://www.tvmaze.com/characters/109414/the-flash-da-cecile-horton"
+  },
+  {
+    "id": "tvmaze-666156",
+    "name": "Allegra Garcia",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/226/565320.jpg",
+    "source": "https://www.tvmaze.com/characters/666156/the-flash-allegra-garcia"
+  },
+  {
+    "id": "tvmaze-175145",
+    "name": "Dr. Harrison Wells",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/239393.jpg",
+    "source": "https://www.tvmaze.com/characters/175145/the-flash-dr-harrison-wells"
+  },
+  {
+    "id": "tvmaze-199969",
+    "name": "Dr. Harrison \"Harry\" Wells / Earth-2",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/239397.jpg",
+    "source": "https://www.tvmaze.com/characters/199969/the-flash-dr-harrison-harry-wells-earth-2"
+  },
+  {
+    "id": "tvmaze-663927",
+    "name": "Chester P. Runk",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/226/565335.jpg",
+    "source": "https://www.tvmaze.com/characters/663927/the-flash-chester-p-runk"
+  },
+  {
+    "id": "tvmaze-350047",
+    "name": "Wallace \"Wally\" West",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/239395.jpg",
+    "source": "https://www.tvmaze.com/characters/350047/the-flash-wallace-wally-west"
+  },
+  {
+    "id": "tvmaze-469534",
+    "name": "Ralph Dibny",
+    "title": "The Flash",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/143/358728.jpg",
+    "source": "https://www.tvmaze.com/characters/469534/the-flash-ralph-dibny"
+  },
+  {
+    "id": "tvmaze-202",
+    "name": "Oliver Queen / The Arrow",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/0/44.jpg",
+    "source": "https://www.tvmaze.com/characters/202/arrow-oliver-queen-the-arrow"
+  },
+  {
+    "id": "tvmaze-205",
+    "name": "John Diggle",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/0/46.jpg",
+    "source": "https://www.tvmaze.com/characters/205/arrow-john-diggle"
+  },
+  {
+    "id": "tvmaze-207",
+    "name": "Felicity Smoak",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/0/45.jpg",
+    "source": "https://www.tvmaze.com/characters/207/arrow-felicity-smoak"
+  },
+  {
+    "id": "tvmaze-206",
+    "name": "Thea Queen",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/0/59.jpg",
+    "source": "https://www.tvmaze.com/characters/206/arrow-thea-queen"
+  },
+  {
+    "id": "tvmaze-211",
+    "name": "Detective Quentin Lance",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/0/49.jpg",
+    "source": "https://www.tvmaze.com/characters/211/arrow-detective-quentin-lance"
+  },
+  {
+    "id": "tvmaze-203",
+    "name": "Laurel Lance",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/0/50.jpg",
+    "source": "https://www.tvmaze.com/characters/203/arrow-laurel-lance"
+  },
+  {
+    "id": "tvmaze-175076",
+    "name": "Curtis Holt",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/94/237164.jpg",
+    "source": "https://www.tvmaze.com/characters/175076/arrow-curtis-holt"
+  },
+  {
+    "id": "tvmaze-208",
+    "name": "Roy Harper",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/0/48.jpg",
+    "source": "https://www.tvmaze.com/characters/208/arrow-roy-harper"
+  },
+  {
+    "id": "tvmaze-327886",
+    "name": "Rene Ramirez",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/83/208557.jpg",
+    "source": "https://www.tvmaze.com/characters/327886/arrow-rene-ramirez"
+  },
+  {
+    "id": "tvmaze-369222",
+    "name": "Dinah Drake",
+    "title": "Arrow",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/131/327973.jpg",
+    "source": "https://www.tvmaze.com/characters/369222/arrow-dinah-drake"
+  },
+  {
+    "id": "tvmaze-1920",
+    "name": "James Gordon",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448430.jpg",
+    "source": "https://www.tvmaze.com/characters/1920/gotham-james-gordon"
+  },
+  {
+    "id": "tvmaze-1921",
+    "name": "Detective Harvey Bullock",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448427.jpg",
+    "source": "https://www.tvmaze.com/characters/1921/gotham-detective-harvey-bullock"
+  },
+  {
+    "id": "tvmaze-1922",
+    "name": "Bruce Wayne",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448428.jpg",
+    "source": "https://www.tvmaze.com/characters/1922/gotham-bruce-wayne"
+  },
+  {
+    "id": "tvmaze-1925",
+    "name": "Oswald \"Penguin\" Cobblepot",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448436.jpg",
+    "source": "https://www.tvmaze.com/characters/1925/gotham-oswald-penguin-cobblepot"
+  },
+  {
+    "id": "tvmaze-1928",
+    "name": "Edward Nygma",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448433.jpg",
+    "source": "https://www.tvmaze.com/characters/1928/gotham-edward-nygma"
+  },
+  {
+    "id": "tvmaze-1924",
+    "name": "Alfred Pennyworth",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448437.jpg",
+    "source": "https://www.tvmaze.com/characters/1924/gotham-alfred-pennyworth"
+  },
+  {
+    "id": "tvmaze-1926",
+    "name": "Barbara Kean",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448425.jpg",
+    "source": "https://www.tvmaze.com/characters/1926/gotham-barbara-kean"
+  },
+  {
+    "id": "tvmaze-1927",
+    "name": "Selina Kyle",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448434.jpg",
+    "source": "https://www.tvmaze.com/characters/1927/gotham-selina-kyle"
+  },
+  {
+    "id": "tvmaze-92184",
+    "name": "Dr. Leslie Thompkins",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/179/448435.jpg",
+    "source": "https://www.tvmaze.com/characters/92184/gotham-dr-leslie-thompkins"
+  },
+  {
+    "id": "tvmaze-165955",
+    "name": "Butch Gilzean / Solomon Grundy",
+    "title": "Gotham",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/132/332080.jpg",
+    "source": "https://www.tvmaze.com/characters/165955/gotham-butch-gilzean-solomon-grundy"
+  },
+  {
+    "id": "tvmaze-598622",
+    "name": "Loki",
+    "title": "Loki",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/321/804326.jpg",
+    "source": "https://www.tvmaze.com/characters/598622/loki-loki"
+  },
+  {
+    "id": "tvmaze-694336",
+    "name": "Mobius M. Mobius",
+    "title": "Loki",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/321/804325.jpg",
+    "source": "https://www.tvmaze.com/characters/694336/loki-mobius-m-mobius"
+  },
+  {
+    "id": "tvmaze-698301",
+    "name": "Sylvie",
+    "title": "Loki",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/332/831013.jpg",
+    "source": "https://www.tvmaze.com/characters/698301/loki-sylvie"
+  },
+  {
+    "id": "tvmaze-874139",
+    "name": "Hunter B-15",
+    "title": "Loki",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/321/804329.jpg",
+    "source": "https://www.tvmaze.com/characters/874139/loki-hunter-b-15"
+  },
+  {
+    "id": "tvmaze-684374",
+    "name": "Triss Merigold",
+    "title": "The Witcher",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/232/581031.jpg",
+    "source": "https://www.tvmaze.com/characters/684374/the-witcher-triss-merigold"
+  },
+  {
+    "id": "tvmaze-563740",
+    "name": "Tissaia de Vries",
+    "title": "The Witcher",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/232/580996.jpg",
+    "source": "https://www.tvmaze.com/characters/563740/the-witcher-tissaia-de-vries"
+  },
+  {
+    "id": "tvmaze-684434",
+    "name": "Vilgefortz of Roggeveen",
+    "title": "The Witcher",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/232/582455.jpg",
+    "source": "https://www.tvmaze.com/characters/684434/the-witcher-vilgefortz-of-roggeveen"
+  },
+  {
+    "id": "tvmaze-684350",
+    "name": "Istredd",
+    "title": "The Witcher",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/232/580990.jpg",
+    "source": "https://www.tvmaze.com/characters/684350/the-witcher-istredd"
+  },
+  {
+    "id": "tvmaze-66736",
+    "name": "Sherlock Holmes",
+    "title": "Sherlock",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/91/228015.jpg",
+    "source": "https://www.tvmaze.com/characters/66736/sherlock-sherlock-holmes"
+  },
+  {
+    "id": "tvmaze-275135",
+    "name": "Dr. John Watson",
+    "title": "Sherlock",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/91/228016.jpg",
+    "source": "https://www.tvmaze.com/characters/275135/sherlock-dr-john-watson"
+  },
+  {
+    "id": "tvmaze-452178",
+    "name": "Daniel LaRusso",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313586.jpg",
+    "source": "https://www.tvmaze.com/characters/452178/cobra-kai-daniel-larusso"
+  },
+  {
+    "id": "tvmaze-452179",
+    "name": "Johnny Lawrence",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313587.jpg",
+    "source": "https://www.tvmaze.com/characters/452179/cobra-kai-johnny-lawrence"
+  },
+  {
+    "id": "tvmaze-507543",
+    "name": "Miguel Diaz",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313590.jpg",
+    "source": "https://www.tvmaze.com/characters/507543/cobra-kai-miguel-diaz"
+  },
+  {
+    "id": "tvmaze-507544",
+    "name": "Samantha LaRusso",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313591.jpg",
+    "source": "https://www.tvmaze.com/characters/507544/cobra-kai-samantha-larusso"
+  },
+  {
+    "id": "tvmaze-473103",
+    "name": "Amanda LaRusso",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313589.jpg",
+    "source": "https://www.tvmaze.com/characters/473103/cobra-kai-amanda-larusso"
+  },
+  {
+    "id": "tvmaze-507545",
+    "name": "Robby Keene",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313593.jpg",
+    "source": "https://www.tvmaze.com/characters/507545/cobra-kai-robby-keene"
+  },
+  {
+    "id": "tvmaze-543939",
+    "name": "Eli \"Hawk\" Moskowitz",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313808.jpg",
+    "source": "https://www.tvmaze.com/characters/543939/cobra-kai-eli-hawk-moskowitz"
+  },
+  {
+    "id": "tvmaze-543938",
+    "name": "Demetri Alexopoulos",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313809.jpg",
+    "source": "https://www.tvmaze.com/characters/543938/cobra-kai-demetri-alexopoulos"
+  },
+  {
+    "id": "tvmaze-543951",
+    "name": "Carmen Diaz",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/408/1021567.jpg",
+    "source": "https://www.tvmaze.com/characters/543951/cobra-kai-carmen-diaz"
+  },
+  {
+    "id": "tvmaze-621190",
+    "name": "Tory Nichols",
+    "title": "Cobra Kai",
+    "category": "Séries",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/525/1313594.jpg",
+    "source": "https://www.tvmaze.com/characters/621190/cobra-kai-tory-nichols"
+  },
+  {
+    "id": "tvmaze-637855",
+    "name": "Ri Jung Hyuk",
+    "title": "Pousando no Amor",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/232/580367.jpg",
+    "source": "https://www.tvmaze.com/characters/637855/crash-landing-on-you-ri-jung-hyuk"
+  },
+  {
+    "id": "tvmaze-637856",
+    "name": "Yoon Se Ri",
+    "title": "Pousando no Amor",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/232/580368.jpg",
+    "source": "https://www.tvmaze.com/characters/637856/crash-landing-on-you-yoon-se-ri"
+  },
+  {
+    "id": "tvmaze-670009",
+    "name": "Goo Seung Joon",
+    "title": "Pousando no Amor",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/232/580370.jpg",
+    "source": "https://www.tvmaze.com/characters/670009/crash-landing-on-you-goo-seung-joon"
+  },
+  {
+    "id": "tvmaze-670008",
+    "name": "Seo Dan",
+    "title": "Pousando no Amor",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/232/580369.jpg",
+    "source": "https://www.tvmaze.com/characters/670008/crash-landing-on-you-seo-dan"
+  },
+  {
+    "id": "tvmaze-894267",
+    "name": "Yoon Hye Jin",
+    "title": "Hometown Cha-Cha-Cha",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/349/872686.jpg",
+    "source": "https://www.tvmaze.com/characters/894267/hometown-cha-cha-cha-yoon-hye-jin"
+  },
+  {
+    "id": "tvmaze-894268",
+    "name": "Hong Du Sik",
+    "title": "Hometown Cha-Cha-Cha",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/349/872685.jpg",
+    "source": "https://www.tvmaze.com/characters/894268/hometown-cha-cha-cha-hong-du-sik"
+  },
+  {
+    "id": "tvmaze-1002111",
+    "name": "Woo Young Woo",
+    "title": "Uma Advogada Extraordinária",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1035999.jpg",
+    "source": "https://www.tvmaze.com/characters/1002111/extraordinary-attorney-woo-woo-young-woo"
+  },
+  {
+    "id": "tvmaze-1002112",
+    "name": "Lee Joon Ho",
+    "title": "Uma Advogada Extraordinária",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036007.jpg",
+    "source": "https://www.tvmaze.com/characters/1002112/extraordinary-attorney-woo-lee-joon-ho"
+  },
+  {
+    "id": "tvmaze-1002113",
+    "name": "Jung Myung Seok",
+    "title": "Uma Advogada Extraordinária",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036000.jpg",
+    "source": "https://www.tvmaze.com/characters/1002113/extraordinary-attorney-woo-jung-myung-seok"
+  },
+  {
+    "id": "tvmaze-953100",
+    "name": "Kang Tae Moo",
+    "title": "Pretendente Surpresa",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/404/1011347.jpg",
+    "source": "https://www.tvmaze.com/characters/953100/business-proposal-kang-tae-moo"
+  },
+  {
+    "id": "tvmaze-953101",
+    "name": "Shin Ha Ri",
+    "title": "Pretendente Surpresa",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/404/1011348.jpg",
+    "source": "https://www.tvmaze.com/characters/953101/business-proposal-shin-ha-ri"
+  },
+  {
+    "id": "tvmaze-953102",
+    "name": "Cha Sung Hoon",
+    "title": "Pretendente Surpresa",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/404/1011349.jpg",
+    "source": "https://www.tvmaze.com/characters/953102/business-proposal-cha-sung-hoon"
+  },
+  {
+    "id": "tvmaze-953103",
+    "name": "Jin Young Seo",
+    "title": "Pretendente Surpresa",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/404/1011350.jpg",
+    "source": "https://www.tvmaze.com/characters/953103/business-proposal-jin-young-seo"
+  },
+  {
+    "id": "tvmaze-822958",
+    "name": "Vincenzo Cassano",
+    "title": "Vincenzo",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/296/741365.jpg",
+    "source": "https://www.tvmaze.com/characters/822958/vincenzo-vincenzo-cassano"
+  },
+  {
+    "id": "tvmaze-822959",
+    "name": "Hong Cha Yeong",
+    "title": "Vincenzo",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/296/741367.jpg",
+    "source": "https://www.tvmaze.com/characters/822959/vincenzo-hong-cha-yeong"
+  },
+  {
+    "id": "tvmaze-822960",
+    "name": "Jang Jun Woo",
+    "title": "Vincenzo",
+    "category": "Doramas",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/296/741368.jpg",
+    "source": "https://www.tvmaze.com/characters/822960/vincenzo-jang-jun-woo"
+  },
+  {
+    "id": "tvmaze-81903",
+    "name": "Naruto Uzumaki",
+    "title": "Naruto",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/352/882219.jpg",
+    "source": "https://www.tvmaze.com/characters/81903/naruto-naruto-uzumaki"
+  },
+  {
+    "id": "tvmaze-81906",
+    "name": "Sakura Haruno",
+    "title": "Naruto",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/352/882221.jpg",
+    "source": "https://www.tvmaze.com/characters/81906/naruto-sakura-haruno"
+  },
+  {
+    "id": "tvmaze-81905",
+    "name": "Sasuke Uchiha",
+    "title": "Naruto",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/352/882224.jpg",
+    "source": "https://www.tvmaze.com/characters/81905/naruto-sasuke-uchiha"
+  },
+  {
+    "id": "tvmaze-81907",
+    "name": "Kakashi Hatake",
+    "title": "Naruto",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/352/882236.jpg",
+    "source": "https://www.tvmaze.com/characters/81907/naruto-kakashi-hatake"
+  },
+  {
+    "id": "tvmaze-80659",
+    "name": "Hatake Kakashi",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526209.jpg",
+    "source": "https://www.tvmaze.com/characters/80659/naruto-shippuden-hatake-kakashi"
+  },
+  {
+    "id": "tvmaze-1490144",
+    "name": "Tsunade",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526234.jpg",
+    "source": "https://www.tvmaze.com/characters/1490144/naruto-shippuden-tsunade"
+  },
+  {
+    "id": "tvmaze-1182652",
+    "name": "Shikamaru Nara",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526210.jpg",
+    "source": "https://www.tvmaze.com/characters/1182652/naruto-shippuden-shikamaru-nara"
+  },
+  {
+    "id": "tvmaze-1184677",
+    "name": "Kiba Inuzuka",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526217.jpg",
+    "source": "https://www.tvmaze.com/characters/1184677/naruto-shippuden-kiba-inuzuka"
+  },
+  {
+    "id": "tvmaze-1184678",
+    "name": "Choji Akimichi",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526211.jpg",
+    "source": "https://www.tvmaze.com/characters/1184678/naruto-shippuden-choji-akimichi"
+  },
+  {
+    "id": "tvmaze-1184358",
+    "name": "Sai",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526219.jpg",
+    "source": "https://www.tvmaze.com/characters/1184358/naruto-shippuden-sai"
+  },
+  {
+    "id": "tvmaze-1184685",
+    "name": "Ino Yamanaka",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526212.jpg",
+    "source": "https://www.tvmaze.com/characters/1184685/naruto-shippuden-ino-yamanaka"
+  },
+  {
+    "id": "tvmaze-1183041",
+    "name": "Rock Lee",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526213.jpg",
+    "source": "https://www.tvmaze.com/characters/1183041/naruto-shippuden-rock-lee"
+  },
+  {
+    "id": "tvmaze-1183040",
+    "name": "Might Guy",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526220.jpg",
+    "source": "https://www.tvmaze.com/characters/1183040/naruto-shippuden-might-guy"
+  },
+  {
+    "id": "tvmaze-1184679",
+    "name": "Hinata Hyuga",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526216.jpg",
+    "source": "https://www.tvmaze.com/characters/1184679/naruto-shippuden-hinata-hyuga"
+  },
+  {
+    "id": "tvmaze-1183043",
+    "name": "Tenten",
+    "title": "Naruto Shippuden",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/610/1526214.jpg",
+    "source": "https://www.tvmaze.com/characters/1183043/naruto-shippuden-tenten"
+  },
+  {
+    "id": "tvmaze-1369724",
+    "name": "Son Gohan",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/566/1416973.jpg",
+    "source": "https://www.tvmaze.com/characters/1369724/dragon-ball-z-son-gohan"
+  },
+  {
+    "id": "tvmaze-1369723",
+    "name": "Son Goku",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423044.jpg",
+    "source": "https://www.tvmaze.com/characters/1369723/dragon-ball-z-son-goku"
+  },
+  {
+    "id": "tvmaze-1385051",
+    "name": "Krillin",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423156.jpg",
+    "source": "https://www.tvmaze.com/characters/1385051/dragon-ball-z-krillin"
+  },
+  {
+    "id": "tvmaze-1385053",
+    "name": "Vegeta",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423112.jpg",
+    "source": "https://www.tvmaze.com/characters/1385053/dragon-ball-z-vegeta"
+  },
+  {
+    "id": "tvmaze-1385052",
+    "name": "Piccolo",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/566/1416988.jpg",
+    "source": "https://www.tvmaze.com/characters/1385052/dragon-ball-z-piccolo"
+  },
+  {
+    "id": "tvmaze-1385047",
+    "name": "Bulma",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423155.jpg",
+    "source": "https://www.tvmaze.com/characters/1385047/dragon-ball-z-bulma"
+  },
+  {
+    "id": "tvmaze-1385057",
+    "name": "Chi-Chi",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/566/1417149.jpg",
+    "source": "https://www.tvmaze.com/characters/1385057/dragon-ball-z-chi-chi"
+  },
+  {
+    "id": "tvmaze-1385449",
+    "name": "Master Roshi",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/566/1417150.jpg",
+    "source": "https://www.tvmaze.com/characters/1385449/dragon-ball-z-master-roshi"
+  },
+  {
+    "id": "tvmaze-1385468",
+    "name": "Yamcha",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/566/1417167.jpg",
+    "source": "https://www.tvmaze.com/characters/1385468/dragon-ball-z-yamcha"
+  },
+  {
+    "id": "tvmaze-1385054",
+    "name": "Tenshinhan",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/568/1422475.jpg",
+    "source": "https://www.tvmaze.com/characters/1385054/dragon-ball-z-tenshinhan"
+  },
+  {
+    "id": "tvmaze-1385048",
+    "name": "Trunks",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/566/1416984.jpg",
+    "source": "https://www.tvmaze.com/characters/1385048/dragon-ball-z-trunks"
+  },
+  {
+    "id": "tvmaze-1392405",
+    "name": "Freeza",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/568/1422489.jpg",
+    "source": "https://www.tvmaze.com/characters/1392405/dragon-ball-z-freeza"
+  },
+  {
+    "id": "tvmaze-1392826",
+    "name": "Future Trunks",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423048.jpg",
+    "source": "https://www.tvmaze.com/characters/1392826/dragon-ball-z-future-trunks"
+  },
+  {
+    "id": "tvmaze-1385485",
+    "name": "Artificial Human No. 18",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423052.jpg",
+    "source": "https://www.tvmaze.com/characters/1385485/dragon-ball-z-artificial-human-no-18"
+  },
+  {
+    "id": "tvmaze-1392872",
+    "name": "Cell",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423096.jpg",
+    "source": "https://www.tvmaze.com/characters/1392872/dragon-ball-z-cell"
+  },
+  {
+    "id": "tvmaze-1385475",
+    "name": "Chiaotzu",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423161.jpg",
+    "source": "https://www.tvmaze.com/characters/1385475/dragon-ball-z-chiaotzu"
+  },
+  {
+    "id": "tvmaze-1385480",
+    "name": "Dende",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1422514.jpg",
+    "source": "https://www.tvmaze.com/characters/1385480/dragon-ball-z-dende"
+  },
+  {
+    "id": "tvmaze-1385476",
+    "name": "Mister Satan",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1422541.jpg",
+    "source": "https://www.tvmaze.com/characters/1385476/dragon-ball-z-mister-satan"
+  },
+  {
+    "id": "tvmaze-1392444",
+    "name": "Kaiō",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1422535.jpg",
+    "source": "https://www.tvmaze.com/characters/1392444/dragon-ball-z-kaio"
+  },
+  {
+    "id": "tvmaze-1392383",
+    "name": "Oolong",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423163.jpg",
+    "source": "https://www.tvmaze.com/characters/1392383/dragon-ball-z-oolong"
+  },
+  {
+    "id": "tvmaze-1385050",
+    "name": "Son Goten",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/566/1416985.jpg",
+    "source": "https://www.tvmaze.com/characters/1385050/dragon-ball-z-son-goten"
+  },
+  {
+    "id": "tvmaze-1385454",
+    "name": "Ox-King",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/568/1422480.jpg",
+    "source": "https://www.tvmaze.com/characters/1385454/dragon-ball-z-ox-king"
+  },
+  {
+    "id": "tvmaze-1385049",
+    "name": "Videl",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/575/1438717.jpg",
+    "source": "https://www.tvmaze.com/characters/1385049/dragon-ball-z-videl"
+  },
+  {
+    "id": "tvmaze-1385469",
+    "name": "Puar",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/566/1417168.jpg",
+    "source": "https://www.tvmaze.com/characters/1385469/dragon-ball-z-puar"
+  },
+  {
+    "id": "tvmaze-1392859",
+    "name": "Artificial Human No. 17",
+    "title": "Dragon Ball Z",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/569/1423074.jpg",
+    "source": "https://www.tvmaze.com/characters/1392859/dragon-ball-z-artificial-human-no-17"
+  },
+  {
+    "id": "tvmaze-99725",
+    "name": "Monkey D. Luffy",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163776.jpg",
+    "source": "https://www.tvmaze.com/characters/99725/one-piece-monkey-d-luffy"
+  },
+  {
+    "id": "tvmaze-99727",
+    "name": "Nami",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163777.jpg",
+    "source": "https://www.tvmaze.com/characters/99727/one-piece-nami"
+  },
+  {
+    "id": "tvmaze-99726",
+    "name": "Roronoa Zoro",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163779.jpg",
+    "source": "https://www.tvmaze.com/characters/99726/one-piece-roronoa-zoro"
+  },
+  {
+    "id": "tvmaze-99729",
+    "name": "Sanji",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163780.jpg",
+    "source": "https://www.tvmaze.com/characters/99729/one-piece-sanji"
+  },
+  {
+    "id": "tvmaze-99728",
+    "name": "Usopp",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163782.jpg",
+    "source": "https://www.tvmaze.com/characters/99728/one-piece-usopp"
+  },
+  {
+    "id": "tvmaze-99730",
+    "name": "Tony Tony Chopper",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163781.jpg",
+    "source": "https://www.tvmaze.com/characters/99730/one-piece-tony-tony-chopper"
+  },
+  {
+    "id": "tvmaze-99731",
+    "name": "Nico Robin",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163778.jpg",
+    "source": "https://www.tvmaze.com/characters/99731/one-piece-nico-robin"
+  },
+  {
+    "id": "tvmaze-99732",
+    "name": "Franky",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163775.jpg",
+    "source": "https://www.tvmaze.com/characters/99732/one-piece-franky"
+  },
+  {
+    "id": "tvmaze-99733",
+    "name": "Brook",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/163774.jpg",
+    "source": "https://www.tvmaze.com/characters/99733/one-piece-brook"
+  },
+  {
+    "id": "tvmaze-966762",
+    "name": "Jinbe",
+    "title": "One Piece",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/398/996608.jpg",
+    "source": "https://www.tvmaze.com/characters/966762/one-piece-jinbe"
+  },
+  {
+    "id": "tvmaze-111611",
+    "name": "Ichigo Kurosaki",
+    "title": "Bleach",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/427/1067784.jpg",
+    "source": "https://www.tvmaze.com/characters/111611/bleach-ichigo-kurosaki"
+  },
+  {
+    "id": "tvmaze-111612",
+    "name": "Rukia Kuchiki",
+    "title": "Bleach",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/427/1067786.jpg",
+    "source": "https://www.tvmaze.com/characters/111612/bleach-rukia-kuchiki"
+  },
+  {
+    "id": "tvmaze-111615",
+    "name": "Orihime Inoue",
+    "title": "Bleach",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/427/1067783.jpg",
+    "source": "https://www.tvmaze.com/characters/111615/bleach-orihime-inoue"
+  },
+  {
+    "id": "tvmaze-111613",
+    "name": "Yasutora \"Chad\" Sado",
+    "title": "Bleach",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/427/1067782.jpg",
+    "source": "https://www.tvmaze.com/characters/111613/bleach-yasutora-chad-sado"
+  },
+  {
+    "id": "tvmaze-111614",
+    "name": "Uryū Ishida",
+    "title": "Bleach",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240536.jpg",
+    "source": "https://www.tvmaze.com/characters/111614/bleach-uryu-ishida"
+  },
+  {
+    "id": "tvmaze-111616",
+    "name": "Renji Abarai",
+    "title": "Bleach",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240541.jpg",
+    "source": "https://www.tvmaze.com/characters/111616/bleach-renji-abarai"
+  },
+  {
+    "id": "tvmaze-173815",
+    "name": "Saitama",
+    "title": "One-Punch Man",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/74/186022.jpg",
+    "source": "https://www.tvmaze.com/characters/173815/one-punch-man-saitama"
+  },
+  {
+    "id": "tvmaze-173814",
+    "name": "Genos",
+    "title": "One-Punch Man",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/74/186021.jpg",
+    "source": "https://www.tvmaze.com/characters/173814/one-punch-man-genos"
+  },
+  {
+    "id": "tvmaze-252490",
+    "name": "Izuku Midoriya",
+    "title": "My Hero Academia",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/164722.jpg",
+    "source": "https://www.tvmaze.com/characters/252490/my-hero-academia-izuku-midoriya"
+  },
+  {
+    "id": "tvmaze-252491",
+    "name": "Katsuki Bakugou",
+    "title": "My Hero Academia",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/164723.jpg",
+    "source": "https://www.tvmaze.com/characters/252491/my-hero-academia-katsuki-bakugou"
+  },
+  {
+    "id": "tvmaze-1023709",
+    "name": "Shoto Todoroki",
+    "title": "My Hero Academia",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/420/1051321.jpg",
+    "source": "https://www.tvmaze.com/characters/1023709/my-hero-academia-shoto-todoroki"
+  },
+  {
+    "id": "tvmaze-252492",
+    "name": "Ochako Uraraka",
+    "title": "My Hero Academia",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/420/1051471.jpg",
+    "source": "https://www.tvmaze.com/characters/252492/my-hero-academia-ochako-uraraka"
+  },
+  {
+    "id": "tvmaze-252493",
+    "name": "Tenya Iida",
+    "title": "My Hero Academia",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/65/164721.jpg",
+    "source": "https://www.tvmaze.com/characters/252493/my-hero-academia-tenya-iida"
+  },
+  {
+    "id": "tvmaze-252489",
+    "name": "All Might",
+    "title": "My Hero Academia",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/420/1051019.jpg",
+    "source": "https://www.tvmaze.com/characters/252489/my-hero-academia-all-might"
+  },
+  {
+    "id": "tvmaze-124364",
+    "name": "Edward Elric",
+    "title": "Fullmetal Alchemist",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/400/1000255.jpg",
+    "source": "https://www.tvmaze.com/characters/124364/fullmetal-alchemist-brotherhood-edward-elric"
+  },
+  {
+    "id": "tvmaze-124363",
+    "name": "Alphonse Elric",
+    "title": "Fullmetal Alchemist",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/400/1000256.jpg",
+    "source": "https://www.tvmaze.com/characters/124363/fullmetal-alchemist-brotherhood-alphonse-elric"
+  },
+  {
+    "id": "tvmaze-124366",
+    "name": "Roy Mustang",
+    "title": "Fullmetal Alchemist",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/400/1000260.jpg",
+    "source": "https://www.tvmaze.com/characters/124366/fullmetal-alchemist-brotherhood-roy-mustang"
+  },
+  {
+    "id": "tvmaze-124374",
+    "name": "Scar",
+    "title": "Fullmetal Alchemist",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/400/1000262.jpg",
+    "source": "https://www.tvmaze.com/characters/124374/fullmetal-alchemist-brotherhood-scar"
+  },
+  {
+    "id": "tvmaze-971330",
+    "name": "May Chang",
+    "title": "Fullmetal Alchemist",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/400/1000272.jpg",
+    "source": "https://www.tvmaze.com/characters/971330/fullmetal-alchemist-brotherhood-may-chang"
+  },
+  {
+    "id": "tvmaze-124365",
+    "name": "Winry Rockbell",
+    "title": "Fullmetal Alchemist",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/400/1000259.jpg",
+    "source": "https://www.tvmaze.com/characters/124365/fullmetal-alchemist-brotherhood-winry-rockbell"
+  },
+  {
+    "id": "tvmaze-971328",
+    "name": "Ling Yao",
+    "title": "Fullmetal Alchemist",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/400/1000275.jpg",
+    "source": "https://www.tvmaze.com/characters/971328/fullmetal-alchemist-brotherhood-ling-yao"
+  },
+  {
+    "id": "tvmaze-1282024",
+    "name": "Professor Inkling",
+    "title": "Octonautas",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/529/1324049.jpg",
+    "source": "https://www.tvmaze.com/characters/1282024/octonauts-professor-inkling"
+  },
+  {
+    "id": "tvmaze-1282025",
+    "name": "Shellington",
+    "title": "Octonautas",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/529/1324058.jpg",
+    "source": "https://www.tvmaze.com/characters/1282025/octonauts-shellington"
+  },
+  {
+    "id": "tvmaze-1282026",
+    "name": "Captain Barnacles",
+    "title": "Octonautas",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/547/1368642.jpg",
+    "source": "https://www.tvmaze.com/characters/1282026/octonauts-captain-barnacles"
+  },
+  {
+    "id": "tvmaze-1282057",
+    "name": "Peso",
+    "title": "Octonautas",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/547/1368643.jpg",
+    "source": "https://www.tvmaze.com/characters/1282057/octonauts-peso"
+  },
+  {
+    "id": "tvmaze-1063644",
+    "name": "Marinette Dupain-Cheng / Ladybug",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/535/1338734.jpg",
+    "source": "https://www.tvmaze.com/characters/1063644/miraculous-les-aventures-de-ladybug-et-chat-noir-marinette-dupain-cheng-ladybug"
+  },
+  {
+    "id": "tvmaze-1063645",
+    "name": "Adrien Agreste / Cat Noir",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/437/1093350.jpg",
+    "source": "https://www.tvmaze.com/characters/1063645/miraculous-les-aventures-de-ladybug-et-chat-noir-adrien-agreste-cat-noir"
+  },
+  {
+    "id": "tvmaze-1063657",
+    "name": "Gabriel Agreste",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/535/1338739.jpg",
+    "source": "https://www.tvmaze.com/characters/1063657/miraculous-les-aventures-de-ladybug-et-chat-noir-gabriel-agreste"
+  },
+  {
+    "id": "tvmaze-1074775",
+    "name": "Chloé Bourgeois",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/535/1338741.jpg",
+    "source": "https://www.tvmaze.com/characters/1074775/miraculous-les-aventures-de-ladybug-et-chat-noir-chloe-bourgeois"
+  },
+  {
+    "id": "tvmaze-1075032",
+    "name": "Adrien's bodyguard",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/444/1110696.jpg",
+    "source": "https://www.tvmaze.com/characters/1075032/miraculous-les-aventures-de-ladybug-et-chat-noir-adriens-bodyguard"
+  },
+  {
+    "id": "tvmaze-1074818",
+    "name": "Alix Kubdel",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/444/1110602.jpg",
+    "source": "https://www.tvmaze.com/characters/1074818/miraculous-les-aventures-de-ladybug-et-chat-noir-alix-kubdel"
+  },
+  {
+    "id": "tvmaze-1075945",
+    "name": "Sabrina Raincomprix",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/535/1338742.jpg",
+    "source": "https://www.tvmaze.com/characters/1075945/miraculous-les-aventures-de-ladybug-et-chat-noir-sabrina-raincomprix"
+  },
+  {
+    "id": "tvmaze-1075944",
+    "name": "Nathaniel Kurtzberg",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/535/1338744.jpg",
+    "source": "https://www.tvmaze.com/characters/1075944/miraculous-les-aventures-de-ladybug-et-chat-noir-nathaniel-kurtzberg"
+  },
+  {
+    "id": "tvmaze-1075029",
+    "name": "Alec Cataldi",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/444/1110685.jpg",
+    "source": "https://www.tvmaze.com/characters/1075029/miraculous-les-aventures-de-ladybug-et-chat-noir-alec-cataldi"
+  },
+  {
+    "id": "tvmaze-1075031",
+    "name": "Vincent",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/444/1110694.jpg",
+    "source": "https://www.tvmaze.com/characters/1075031/miraculous-les-aventures-de-ladybug-et-chat-noir-vincent"
+  },
+  {
+    "id": "tvmaze-1074898",
+    "name": "Aurore Beauréal",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/444/1110627.jpg",
+    "source": "https://www.tvmaze.com/characters/1074898/miraculous-les-aventures-de-ladybug-et-chat-noir-aurore-beaureal"
+  },
+  {
+    "id": "tvmaze-1075028",
+    "name": "Manon Chamack",
+    "title": "Miraculous",
+    "category": "Desenhos",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/444/1110678.jpg",
+    "source": "https://www.tvmaze.com/characters/1075028/miraculous-les-aventures-de-ladybug-et-chat-noir-manon-chamack"
+  },
+  {
+    "id": "tvmaze-92703",
+    "name": "Hiccup Haddock",
+    "title": "Dragões: Como Treinar o Seu Dragão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/185/463876.jpg",
+    "source": "https://www.tvmaze.com/characters/92703/dreamworks-dragons-hiccup-haddock"
+  },
+  {
+    "id": "tvmaze-92705",
+    "name": "Fishlegs Ingerman",
+    "title": "Dragões: Como Treinar o Seu Dragão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/185/463877.jpg",
+    "source": "https://www.tvmaze.com/characters/92705/dreamworks-dragons-fishlegs-ingerman"
+  },
+  {
+    "id": "tvmaze-92706",
+    "name": "Tuffnut Thorston",
+    "title": "Dragões: Como Treinar o Seu Dragão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/185/463875.jpg",
+    "source": "https://www.tvmaze.com/characters/92706/dreamworks-dragons-tuffnut-thorston"
+  },
+  {
+    "id": "tvmaze-92704",
+    "name": "Astrid Hofferson",
+    "title": "Dragões: Como Treinar o Seu Dragão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/185/463880.jpg",
+    "source": "https://www.tvmaze.com/characters/92704/dreamworks-dragons-astrid-hofferson"
+  },
+  {
+    "id": "tvmaze-92707",
+    "name": "Ruffnut Thorston",
+    "title": "Dragões: Como Treinar o Seu Dragão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/185/463879.jpg",
+    "source": "https://www.tvmaze.com/characters/92707/dreamworks-dragons-ruffnut-thorston"
+  },
+  {
+    "id": "tvmaze-92708",
+    "name": "Snotlout Jorgenson",
+    "title": "Dragões: Como Treinar o Seu Dragão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/185/463878.jpg",
+    "source": "https://www.tvmaze.com/characters/92708/dreamworks-dragons-snotlout-jorgenson"
+  },
+  {
+    "id": "tvmaze-92712",
+    "name": "Stoick Haddock",
+    "title": "Dragões: Como Treinar o Seu Dragão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/185/463883.jpg",
+    "source": "https://www.tvmaze.com/characters/92712/dreamworks-dragons-stoick-haddock"
+  },
+  {
+    "id": "tvmaze-92711",
+    "name": "Gobber",
+    "title": "Dragões: Como Treinar o Seu Dragão",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/185/463881.jpg",
+    "source": "https://www.tvmaze.com/characters/92711/dreamworks-dragons-gobber"
+  },
+  {
+    "id": "tvmaze-172194",
+    "name": "Skipper",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240100.jpg",
+    "source": "https://www.tvmaze.com/characters/172194/the-penguins-of-madagascar-skipper"
+  },
+  {
+    "id": "tvmaze-172195",
+    "name": "Kowalski",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240095.jpg",
+    "source": "https://www.tvmaze.com/characters/172195/the-penguins-of-madagascar-kowalski"
+  },
+  {
+    "id": "tvmaze-172196",
+    "name": "Private",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240115.jpg",
+    "source": "https://www.tvmaze.com/characters/172196/the-penguins-of-madagascar-private"
+  },
+  {
+    "id": "tvmaze-172197",
+    "name": "Rico",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240106.jpg",
+    "source": "https://www.tvmaze.com/characters/172197/the-penguins-of-madagascar-rico"
+  },
+  {
+    "id": "tvmaze-172198",
+    "name": "Mort",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240093.jpg",
+    "source": "https://www.tvmaze.com/characters/172198/the-penguins-of-madagascar-mort"
+  },
+  {
+    "id": "tvmaze-172201",
+    "name": "King Julien XIII",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240090.jpg",
+    "source": "https://www.tvmaze.com/characters/172201/the-penguins-of-madagascar-king-julien-xiii"
+  },
+  {
+    "id": "tvmaze-172204",
+    "name": "Maurice",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240116.jpg",
+    "source": "https://www.tvmaze.com/characters/172204/the-penguins-of-madagascar-maurice"
+  },
+  {
+    "id": "tvmaze-172208",
+    "name": "Marlene",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240101.jpg",
+    "source": "https://www.tvmaze.com/characters/172208/the-penguins-of-madagascar-marlene"
+  },
+  {
+    "id": "tvmaze-172210",
+    "name": "Roger",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240112.jpg",
+    "source": "https://www.tvmaze.com/characters/172210/the-penguins-of-madagascar-roger"
+  },
+  {
+    "id": "tvmaze-172199",
+    "name": "Officer X",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240105.jpg",
+    "source": "https://www.tvmaze.com/characters/172199/the-penguins-of-madagascar-officer-x"
+  },
+  {
+    "id": "tvmaze-172200",
+    "name": "Leonard",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240114.jpg",
+    "source": "https://www.tvmaze.com/characters/172200/the-penguins-of-madagascar-leonard"
+  },
+  {
+    "id": "tvmaze-172202",
+    "name": "Burt",
+    "title": "Os Pinguins de Madagascar",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/96/240097.jpg",
+    "source": "https://www.tvmaze.com/characters/172202/the-penguins-of-madagascar-burt"
+  },
+  {
+    "id": "tvmaze-172212",
+    "name": "Dulcinea",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907771.jpg",
+    "source": "https://www.tvmaze.com/characters/172212/the-adventures-of-puss-in-boots-dulcinea"
+  },
+  {
+    "id": "tvmaze-172211",
+    "name": "Puss in Boots",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907770.jpg",
+    "source": "https://www.tvmaze.com/characters/172211/the-adventures-of-puss-in-boots-puss-in-boots"
+  },
+  {
+    "id": "tvmaze-392170",
+    "name": "Artephius",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907772.jpg",
+    "source": "https://www.tvmaze.com/characters/392170/the-adventures-of-puss-in-boots-artephius"
+  },
+  {
+    "id": "tvmaze-392171",
+    "name": "Toby",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907782.jpg",
+    "source": "https://www.tvmaze.com/characters/392171/the-adventures-of-puss-in-boots-toby"
+  },
+  {
+    "id": "tvmaze-172213",
+    "name": "Vina",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907783.jpg",
+    "source": "https://www.tvmaze.com/characters/172213/the-adventures-of-puss-in-boots-vina"
+  },
+  {
+    "id": "tvmaze-392173",
+    "name": "Kid Pickles",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907784.jpg",
+    "source": "https://www.tvmaze.com/characters/392173/the-adventures-of-puss-in-boots-kid-pickles"
+  },
+  {
+    "id": "tvmaze-392172",
+    "name": "Esme",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907785.jpg",
+    "source": "https://www.tvmaze.com/characters/392172/the-adventures-of-puss-in-boots-esme"
+  },
+  {
+    "id": "tvmaze-392178",
+    "name": "Pajuna",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907786.jpg",
+    "source": "https://www.tvmaze.com/characters/392178/the-adventures-of-puss-in-boots-pajuna"
+  },
+  {
+    "id": "tvmaze-172214",
+    "name": "Señora Zapata",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907788.jpg",
+    "source": "https://www.tvmaze.com/characters/172214/the-adventures-of-puss-in-boots-senora-zapata"
+  },
+  {
+    "id": "tvmaze-172215",
+    "name": "Mayor Temoroso",
+    "title": "As Aventuras do Gato de Botas",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/363/907790.jpg",
+    "source": "https://www.tvmaze.com/characters/172215/the-adventures-of-puss-in-boots-mayor-temoroso"
+  },
+  {
+    "id": "tvmaze-617166",
+    "name": "Tylor Tuskmon",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/338/846141.jpg",
+    "source": "https://www.tvmaze.com/characters/617166/monsters-at-work-tylor-tuskmon"
+  },
+  {
+    "id": "tvmaze-617168",
+    "name": "Mike Wazowski",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/338/846178.jpg",
+    "source": "https://www.tvmaze.com/characters/617168/monsters-at-work-mike-wazowski"
+  },
+  {
+    "id": "tvmaze-617172",
+    "name": "Val Little",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/338/846143.jpg",
+    "source": "https://www.tvmaze.com/characters/617172/monsters-at-work-val-little"
+  },
+  {
+    "id": "tvmaze-617173",
+    "name": "Fritz",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/338/846142.jpg",
+    "source": "https://www.tvmaze.com/characters/617173/monsters-at-work-fritz"
+  },
+  {
+    "id": "tvmaze-617174",
+    "name": "Duncan",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/338/846176.jpg",
+    "source": "https://www.tvmaze.com/characters/617174/monsters-at-work-duncan"
+  },
+  {
+    "id": "tvmaze-617175",
+    "name": "Cutter",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/338/846164.jpg",
+    "source": "https://www.tvmaze.com/characters/617175/monsters-at-work-cutter"
+  },
+  {
+    "id": "tvmaze-617167",
+    "name": "James P. \"Sulley\" Sullivan",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/338/846177.jpg",
+    "source": "https://www.tvmaze.com/characters/617167/monsters-at-work-james-p-sulley-sullivan"
+  },
+  {
+    "id": "tvmaze-1239323",
+    "name": "Smitty",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/513/1283600.jpg",
+    "source": "https://www.tvmaze.com/characters/1239323/monsters-at-work-smitty"
+  },
+  {
+    "id": "tvmaze-1239326",
+    "name": "Needleman",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/513/1283601.jpg",
+    "source": "https://www.tvmaze.com/characters/1239326/monsters-at-work-needleman"
+  },
+  {
+    "id": "tvmaze-1239329",
+    "name": "Celia Mae",
+    "title": "Monstros no Trabalho",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/513/1283605.jpg",
+    "source": "https://www.tvmaze.com/characters/1239329/monsters-at-work-celia-mae"
+  },
+  {
+    "id": "tvmaze-343541",
+    "name": "Aunt Cass",
+    "title": "Operação Big Hero: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036303.jpg",
+    "source": "https://www.tvmaze.com/characters/343541/big-hero-6-the-series-aunt-cass"
+  },
+  {
+    "id": "tvmaze-343534",
+    "name": "Hiro Hamada",
+    "title": "Operação Big Hero: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036304.jpg",
+    "source": "https://www.tvmaze.com/characters/343534/big-hero-6-the-series-hiro-hamada"
+  },
+  {
+    "id": "tvmaze-343535",
+    "name": "Baymax",
+    "title": "Operação Big Hero: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036305.jpg",
+    "source": "https://www.tvmaze.com/characters/343535/big-hero-6-the-series-baymax"
+  },
+  {
+    "id": "tvmaze-343536",
+    "name": "Honey Lemon",
+    "title": "Operação Big Hero: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036307.jpg",
+    "source": "https://www.tvmaze.com/characters/343536/big-hero-6-the-series-honey-lemon"
+  },
+  {
+    "id": "tvmaze-343537",
+    "name": "GoGo Tomago",
+    "title": "Operação Big Hero: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036308.jpg",
+    "source": "https://www.tvmaze.com/characters/343537/big-hero-6-the-series-gogo-tomago"
+  },
+  {
+    "id": "tvmaze-343538",
+    "name": "Wasabi",
+    "title": "Operação Big Hero: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036310.jpg",
+    "source": "https://www.tvmaze.com/characters/343538/big-hero-6-the-series-wasabi"
+  },
+  {
+    "id": "tvmaze-343539",
+    "name": "Fred",
+    "title": "Operação Big Hero: A Série",
+    "category": "Filmes",
+    "kids": true,
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/414/1036309.jpg",
+    "source": "https://www.tvmaze.com/characters/343539/big-hero-6-the-series-fred"
+  },
+  {
+    "id": "tvmaze-86034",
+    "name": "Anakin Skywalker",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/26/66766.jpg",
+    "source": "https://www.tvmaze.com/characters/86034/star-wars-the-clone-wars-anakin-skywalker"
+  },
+  {
+    "id": "tvmaze-86036",
+    "name": "Obi-Wan Kenobi",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/26/66791.jpg",
+    "source": "https://www.tvmaze.com/characters/86036/star-wars-the-clone-wars-obi-wan-kenobi"
+  },
+  {
+    "id": "tvmaze-86035",
+    "name": "Ahsoka Tano",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/348/870960.jpg",
+    "source": "https://www.tvmaze.com/characters/86035/star-wars-the-clone-wars-ahsoka-tano"
+  },
+  {
+    "id": "tvmaze-86040",
+    "name": "Yoda",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/26/66790.jpg",
+    "source": "https://www.tvmaze.com/characters/86040/star-wars-the-clone-wars-yoda"
+  },
+  {
+    "id": "tvmaze-86050",
+    "name": "Count Dooku",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/348/870968.jpg",
+    "source": "https://www.tvmaze.com/characters/86050/star-wars-the-clone-wars-count-dooku"
+  },
+  {
+    "id": "tvmaze-86056",
+    "name": "Mace Windu",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/26/66764.jpg",
+    "source": "https://www.tvmaze.com/characters/86056/star-wars-the-clone-wars-mace-windu"
+  },
+  {
+    "id": "tvmaze-86051",
+    "name": "Padmé Amidala",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/347/868428.jpg",
+    "source": "https://www.tvmaze.com/characters/86051/star-wars-the-clone-wars-padme-amidala"
+  },
+  {
+    "id": "tvmaze-86045",
+    "name": "Chancellor Palpatine",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/237932.jpg",
+    "source": "https://www.tvmaze.com/characters/86045/star-wars-the-clone-wars-chancellor-palpatine"
+  },
+  {
+    "id": "tvmaze-86052",
+    "name": "General Grievous",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/26/66787.jpg",
+    "source": "https://www.tvmaze.com/characters/86052/star-wars-the-clone-wars-general-grievous"
+  },
+  {
+    "id": "tvmaze-86046",
+    "name": "Darth Sidious",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/95/237934.jpg",
+    "source": "https://www.tvmaze.com/characters/86046/star-wars-the-clone-wars-darth-sidious"
+  },
+  {
+    "id": "tvmaze-86043",
+    "name": "Asajj Ventress",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/350/875373.jpg",
+    "source": "https://www.tvmaze.com/characters/86043/star-wars-the-clone-wars-asajj-ventress"
+  },
+  {
+    "id": "tvmaze-901009",
+    "name": "Darth Maul",
+    "title": "Star Wars: The Clone Wars",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/350/875407.jpg",
+    "source": "https://www.tvmaze.com/characters/901009/star-wars-the-clone-wars-darth-maul"
+  },
+  {
+    "id": "tvmaze-32723",
+    "name": "Ezra Bridger",
+    "title": "Star Wars Rebels",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/425/1063691.jpg",
+    "source": "https://www.tvmaze.com/characters/32723/star-wars-rebels-ezra-bridger"
+  },
+  {
+    "id": "tvmaze-32726",
+    "name": "Hera Syndulla",
+    "title": "Star Wars Rebels",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/425/1063692.jpg",
+    "source": "https://www.tvmaze.com/characters/32726/star-wars-rebels-hera-syndulla"
+  },
+  {
+    "id": "tvmaze-32722",
+    "name": "Garazeb \"Zeb\" Orrelios",
+    "title": "Star Wars Rebels",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/425/1063693.jpg",
+    "source": "https://www.tvmaze.com/characters/32722/star-wars-rebels-garazeb-zeb-orrelios"
+  },
+  {
+    "id": "tvmaze-32719",
+    "name": "Kanan Jarrus",
+    "title": "Star Wars Rebels",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/425/1063694.jpg",
+    "source": "https://www.tvmaze.com/characters/32719/star-wars-rebels-kanan-jarrus"
+  },
+  {
+    "id": "tvmaze-32725",
+    "name": "Sabine Wren",
+    "title": "Star Wars Rebels",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/425/1063696.jpg",
+    "source": "https://www.tvmaze.com/characters/32725/star-wars-rebels-sabine-wren"
+  },
+  {
+    "id": "tvmaze-32720",
+    "name": "The Inquisitor",
+    "title": "Star Wars Rebels",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/425/1063697.jpg",
+    "source": "https://www.tvmaze.com/characters/32720/star-wars-rebels-the-inquisitor"
+  },
+  {
+    "id": "tvmaze-32724",
+    "name": "Emperor Palpatine",
+    "title": "Star Wars Rebels",
+    "category": "Filmes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/68/171995.jpg",
+    "source": "https://www.tvmaze.com/characters/32724/star-wars-rebels-emperor-palpatine"
+  },
+  {
+    "id": "tvmaze-988664",
+    "name": "Anya Forger",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/408/1021386.jpg",
+    "source": "https://www.tvmaze.com/characters/988664/spyfamily-anya-forger"
+  },
+  {
+    "id": "tvmaze-988663",
+    "name": "Loid Forger / Agent Twilight",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/408/1021389.jpg",
+    "source": "https://www.tvmaze.com/characters/988663/spyfamily-loid-forger-agent-twilight"
+  },
+  {
+    "id": "tvmaze-988665",
+    "name": "Yor Forger / Ibarahime",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/408/1021387.jpg",
+    "source": "https://www.tvmaze.com/characters/988665/spyfamily-yor-forger-ibarahime"
+  },
+  {
+    "id": "tvmaze-1324300",
+    "name": "Bond",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/558/1395690.jpg",
+    "source": "https://www.tvmaze.com/characters/1324300/spyfamily-bond"
+  },
+  {
+    "id": "tvmaze-1324291",
+    "name": "Damian Desmond",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/597/1493409.jpg",
+    "source": "https://www.tvmaze.com/characters/1324291/spyfamily-damian-desmond"
+  },
+  {
+    "id": "tvmaze-1459852",
+    "name": "Becky Blackbell",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/597/1493410.jpg",
+    "source": "https://www.tvmaze.com/characters/1459852/spyfamily-becky-blackbell"
+  },
+  {
+    "id": "tvmaze-1324293",
+    "name": "Henry Henderson",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/600/1501040.jpg",
+    "source": "https://www.tvmaze.com/characters/1324293/spyfamily-henry-henderson"
+  },
+  {
+    "id": "tvmaze-1324298",
+    "name": "Yuri Briar",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/548/1371295.jpg",
+    "source": "https://www.tvmaze.com/characters/1324298/spyfamily-yuri-briar"
+  },
+  {
+    "id": "tvmaze-1324295",
+    "name": "Sylvia Sherwood",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/558/1395167.jpg",
+    "source": "https://www.tvmaze.com/characters/1324295/spyfamily-sylvia-sherwood"
+  },
+  {
+    "id": "tvmaze-1324297",
+    "name": "Franky Franklin",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/605/1514000.jpg",
+    "source": "https://www.tvmaze.com/characters/1324297/spyfamily-franky-franklin"
+  },
+  {
+    "id": "tvmaze-1359615",
+    "name": "Fiona Frost / Nightfall",
+    "title": "Spy x Family",
+    "category": "Animes",
+    "portrait": "https://static.tvmaze.com/uploads/images/medium_portrait/558/1395168.jpg",
+    "source": "https://www.tvmaze.com/characters/1359615/spyfamily-fiona-frost-nightfall"
+  }
+]

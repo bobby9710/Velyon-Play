@@ -1,0 +1,38 @@
+.detail.title-dialog { max-width:920px; min-width:0; background:#151420; overscroll-behavior:contain; overflow-x:hidden; overflow-wrap:anywhere }
+.title-dialog .close { z-index:2; border-radius:50% }
+.title-art { position:relative; display:flex; align-items:flex-end; min-height:clamp(230px,39vh,390px); padding:68px clamp(17px,3vw,32px) 0; isolation:isolate }
+.title-art > img,.title-art::after { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 33%; z-index:-2 }
+.title-art::after { content:""; z-index:-1; background:linear-gradient(0deg,#151420 0%,#15142099 36%,transparent 88%),linear-gradient(90deg,#100e1bd9,transparent 90%) }
+.title-art > div { max-width:80%; min-width:0 }
+.title-art strong,.title-art small { display:block; margin-top:10px; color:#d7c6ff }
+.title-dialog .title-art h2 { font-size:clamp(24px,3.4vw,44px); text-wrap:balance }
+.title-facts,.episode-tools,.episode-pages { display:flex; align-items:center; flex-wrap:wrap; gap:9px }
+.title-facts span { color:#eeeaf7; font-weight:600; font-size:13px; padding:4px 8px; background:#ffffff12; border-radius:6px }
+.title-dialog .detail-body { padding-top:16px }
+.title-dialog .detail-actions { margin-top:0 }
+.title-intro { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; margin:16px 0 0; max-width:76ch }
+.episode-tools { margin-bottom:12px }
+.episode-tools h3 { margin-right:auto }
+.episode-tools small { font-weight:400; color:#bdb6d4 }
+.episode-tools .season-select { margin:0; max-width:100% }
+.episode-pages button,.title-suggestions button { display:grid; place-items:center; background:#ffffff0d; border:1px solid #ffffff17; border-radius:10px; color:white; padding:8px }
+.episode-pages button:disabled { opacity:.4 }
+.episode-guide .episode-list { max-height:380px; overflow:auto; padding:5px }
+.episode-guide .episode-row { min-width:0; background:#ffffff06; overflow-wrap:anywhere }
+.episode-guide .episode-row[aria-current=true] { background:#9672ff21; border-color:#b39afa }
+.episode-cover { position:relative; overflow:hidden; border-radius:6px }
+.episode-cover img { display:block }
+.episode-cover i { position:absolute; left:0; bottom:0; height:4px; background:#bf9aff }
+.title-suggestions > div { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:14px }
+.title-suggestions button { display:block; padding:0; text-align:left; align-self:start; min-width:0 }
+.title-suggestions img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:9px 9px 0 0 }
+.title-suggestions strong { display:block; padding:10px; overflow-wrap:anywhere }
+.title-dialog button:is(:hover,:focus-visible):enabled { border-color:#c2a7ff; box-shadow:0 0 0 2px #b496ff }
+@media(max-width:620px){
+  .title-art > div { max-width:100% }
+  .title-suggestions > div { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .episode-guide .episode-row { gap:8px; font-size:13px }
+  .episode-cover img { width:72px; height:44px }
+  .episode-guide .episode-row > svg { display:none }
+}
+.smart-tv .title-art { min-height:32vh }

@@ -1,0 +1,5 @@
+FFmpeg WebAssembly 0.13.0 (@ffmpeg/core), GPL-2.0-or-later as declared by npm.
+Wrapper (@ffmpeg/ffmpeg and @ffmpeg/types) 0.13.0, MIT; copyright Jerome Wu.
+Upstream source, build scripts and dependency notices: https://github.com/ffmpegwasm/ffmpeg.wasm
+Release sources: https://github.com/ffmpegwasm/ffmpeg.wasm/releases
+Package: https://www.npmjs.com/package/@ffmpeg/core/v/0.13.0

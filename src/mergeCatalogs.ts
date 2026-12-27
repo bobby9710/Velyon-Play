@@ -1,11 +1,12 @@
 import type { Item } from "./catalog";
+import {liveIdentity} from "./liveIdentity.ts";
 
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
   .toLowerCase().trim().replace(/\s+/g, " ");
 
 function edition(item: Item): string | undefined {
   const title = normalize(item.title);
-  if (item.kind === "Canal") return item.epgId ? JSON.stringify([item.kind, item.epgId.toLowerCase()]) : undefined;
+  if (item.kind === "Canal") return item.epgId ? JSON.stringify([item.kind, liveIdentity(item.epgId)]) : undefined;
   if (!item.year) return;
   if (item.kind === "Filme") return JSON.stringify([item.kind, title, item.year]);
   if (item.seriesId && item.season && item.episode) {
@@ -16,14 +17,14 @@ function edition(item: Item): string | undefined {
 function compatible(first: Item, other: Item) {
   if (first.kind !== other.kind) return false;
   if (first.kind === "Canal" && first.epgId && other.epgId) {
-    return first.epgId.toLowerCase() === other.epgId.toLowerCase();
+    return liveIdentity(first.epgId) === liveIdentity(other.epgId);
   }
   if (normalize(first.title) !== normalize(other.title)) return false;
   return (!first.year || !other.year || first.year === other.year) &&
     (first.seriesId || "") === (other.seriesId || "") &&
     (first.season || 0) === (other.season || 0) &&
     (first.episode || 0) === (other.episode || 0) &&
-    (!first.epgId || !other.epgId || first.epgId.toLowerCase() === other.epgId.toLowerCase()) &&
+    (!first.epgId || !other.epgId || liveIdentity(first.epgId) === liveIdentity(other.epgId)) &&
     (!first.durationMinutes || !other.durationMinutes || Math.abs(first.durationMinutes - other.durationMinutes) <= 1);
 }
 

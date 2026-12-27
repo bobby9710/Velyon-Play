@@ -1,6 +1,18 @@
 name: Android debug APK
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/test-android-startup.py'
+      - 'scripts/configure-android.py'
+      - 'assets/android/**'
+      - 'src/**'
+      - 'api/**'
+      - 'public/**'
+      - 'package*.json'
+      - 'capacitor.config.ts'
+      - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'src/**'
@@ -38,6 +50,11 @@ jobs:
           test -x "$MANAGER"
           "$MANAGER" --version
           "$MANAGER" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0"
+      - name: Validate native Shorts gesture classification
+        run: |
+          mkdir -p /tmp/velyon-gesture-tests
+          javac -d /tmp/velyon-gesture-tests assets/android/ShortsSwipe.java scripts/tests/ShortsSwipeTest.java
+          java -cp /tmp/velyon-gesture-tests com.velyon.play.ShortsSwipeTest
       - run: npm ci
       - run: npm run build
       - run: npm run android:init
@@ -45,11 +62,19 @@ jobs:
       - run: npx cap sync android
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
       - name: Verify built APK
+        id: apk
         shell: bash
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
           ls -lh android/app/build/outputs/apk/debug/app-debug.apk
           sha256sum android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Velyon-Play-Android-test
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - name: Enable KVM for the Android emulator
         run: |
           if test -c /dev/kvm; then
@@ -69,7 +94,7 @@ jobs:
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: python3 scripts/test-android-startup.py android/app/build/outputs/apk/debug/app-debug.apk
       - name: Publish APK in GitHub Releases
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ success() && steps.apk.outcome == 'success' && github.event_name != 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -81,11 +106,11 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Velyon Play - Android debug #${GITHUB_RUN_NUMBER}" \
-            --notes "APK de testes para Android e Android TV. Compilado a partir do commit ${GITHUB_SHA}. Não é uma versão de produção." \
+            --notes "APK de testes com login obrigatório para Android, Android TV e Fire TV com Fire OS baseado em Android. Compilado a partir do commit ${GITHUB_SHA}. Não é uma versão de produção." \
             --prerelease
           echo "APK publicado em Releases" >> "$GITHUB_STEP_SUMMARY"
       - name: Explain delivery permissions
-        if: github.event_name == 'workflow_dispatch'
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' && github.event_name != 'pull_request' }}
         shell: bash
         run: |
           echo "Compilação Android concluída. O APK foi criado e validado no runner." >> "$GITHUB_STEP_SUMMARY"

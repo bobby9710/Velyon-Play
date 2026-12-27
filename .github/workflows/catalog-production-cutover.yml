@@ -1,0 +1,76 @@
+name: Catalog production cutover (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 'migrate = activate V2; rollback = restore current legacy catalogue'
+        type: choice
+        options: [migrate, rollback]
+        default: migrate
+        required: true
+      mode:
+        description: 'plan = read-only + encrypted backup; apply = explicit write'
+        type: choice
+        options: [plan, apply]
+        default: plan
+        required: true
+      fingerprint:
+        description: 'For apply only: exact fingerprint from successful plan'
+        type: string
+        default: ''
+      confirm:
+        description: 'For apply only: type catalog-production after pausing editorial writes'
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: catalog-production-cutover
+  cancel-in-progress: false
+jobs:
+  cutover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: catalog-migration
+    steps:
+      - name: Validate operator input
+        env:
+          MODE: ${{ inputs.mode }}
+          FINGERPRINT: ${{ inputs.fingerprint }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == apply ]]; then
+            [[ "$CONFIRM" == catalog-production && "$FINGERPRINT" =~ ^[a-f0-9]{64}$ ]] || { echo "Explicit confirmation and plan fingerprint required"; exit 1; }
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Dry run and encrypt private backup
+        env:
+          VELYON_CATALOG_MIGRATION_URI: ${{ secrets.VELYON_CATALOG_MIGRATION_URI }}
+          VELYON_CATALOG_BACKUP_KEY: ${{ secrets.VELYON_CATALOG_BACKUP_KEY }}
+          OPERATION: ${{ inputs.operation }}
+          MODE: ${{ inputs.mode }}
+          FINGERPRINT: ${{ inputs.fingerprint }}
+        run: node scripts/catalog-production-cutover.mjs prepare "$OPERATION" "$MODE" "$FINGERPRINT" "$RUNNER_TEMP/catalog-backup.enc.json"
+      - name: Persist encrypted backup before any write
+        uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-catalog-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/catalog-backup.enc.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Explicit transaction and public parity
+        if: inputs.mode == 'apply'
+        env:
+          VELYON_CATALOG_MIGRATION_URI: ${{ secrets.VELYON_CATALOG_MIGRATION_URI }}
+          VELYON_CATALOG_BACKUP_KEY: ${{ secrets.VELYON_CATALOG_BACKUP_KEY }}
+          OPERATION: ${{ inputs.operation }}
+          FINGERPRINT: ${{ inputs.fingerprint }}
+        run: node scripts/catalog-production-cutover.mjs apply "$OPERATION" apply "$FINGERPRINT" "$RUNNER_TEMP/catalog-backup.enc.json"

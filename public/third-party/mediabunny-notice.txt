@@ -1,0 +1,9 @@
+Mediabunny, @mediabunny/ac3 and @mediabunny/aac-encoder, version 1.66.8.
+Copyright their respective contributors. Mozilla Public License 2.0.
+Source, license notices and build instructions are available at:
+https://github.com/Vanilagy/mediabunny
+https://www.npmjs.com/package/mediabunny/v/1.66.8
+https://www.npmjs.com/package/@mediabunny/ac3/v/1.66.8
+https://www.npmjs.com/package/@mediabunny/aac-encoder/v/1.66.8
+The codec extensions incorporate libavcodec/libavutil from FFmpeg.
+See the extensions' source and included licenses for details.

@@ -1,0 +1,13 @@
+VELYON SMART CONVERTER 2.0 — arquivos grandes
+Use somente vídeos de sua autoria ou cuja distribuição foi autorizada.
+O conversor é local: não acessa a internet, não usa sua conta e não envia arquivos.
+Requisitos: Python 3.9+ com Tkinter (apenas para janela) e FFmpeg/FFprobe instalados no PATH.
+Linux: python3 velyon-smart-converter.py
+Windows: py velyon-smart-converter.py
+Na janela, selecione um vídeo ou pasta e uma pasta de saída diferente.
+Sem janela: python3 velyon-smart-converter.py "pasta de origem" "pasta de saída"
+Após terminar, no Velyon Play, escolha "Enviar lote ou pasta" e selecione a pasta de saída.
+Entrada MKV até 10 GiB; saída até 5 GiB por vídeo. Reserve espaço no disco.
+Vídeo H264 compatível é copiado; outros são recodificados. Áudio até seis canais é preservado em AAC; legendas de texto são convertidas para mov_text e podem perder estilos. Legendas gráficas são rejeitadas.
+A escolha por nome é heurística: revise a lista antes de aprovar. Arquivos auxiliares não são copiados. Os originais permanecem intactos.
+O volume, as faixas selecionáveis e as legendas dependem do player de cada dispositivo.

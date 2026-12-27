@@ -1,0 +1,34 @@
+name: Live playback audit
+on:
+  push:
+    branches: [preview/smart-live]
+    paths:
+      - scripts/audit-live-playback.py
+      - scripts/live-audit-candidates.json
+      - .github/workflows/live-playback-audit.yml
+permissions:
+  contents: read
+concurrency:
+  group: live-playback-audit
+  cancel-in-progress: true
+jobs:
+  playback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch public playlist inventories
+        run: |
+          curl -fsSL --max-time 45 https://iptv-org.github.io/iptv/index.m3u -o global.m3u
+          curl -fsSL --max-time 45 https://iptv-org.github.io/iptv/countries/br.m3u -o br.m3u
+          curl -fsSL --max-time 45 https://github.com/iptv-com/iptv/raw/refs/heads/main/lists/brazil.m3u -o brazil.m3u
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Decode bounded samples from public unencrypted streams
+        run: python3 scripts/audit-live-playback.py --output playback-audit.json global.m3u br.m3u brazil.m3u
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brazilian-playback-audit
+          path: playback-audit.json
+          retention-days: 7

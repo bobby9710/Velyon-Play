@@ -1,0 +1,32 @@
+name: Kids narration assets
+on:
+  pull_request:
+    paths:
+      - scripts/generate-kids-narration.py
+      - scripts/kids-narration-text.mjs
+      - src/kidsGamesData.ts
+      - .github/workflows/kids-narration.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'piper-tts==1.5.0'
+      - run: python -m piper.download_voices pt_BR-cadu-medium --data-dir /tmp/voice
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python scripts/generate-kids-narration.py /tmp/voice/pt_BR-cadu-medium.onnx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kids-narration-pt-br
+          path: public/assets/kids-voice-*.json
+          if-no-files-found: error

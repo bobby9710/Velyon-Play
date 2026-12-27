@@ -1,0 +1,20 @@
+.kids-sky {
+  position:relative; isolation:isolate; overflow:hidden; margin-bottom:24px;
+  padding:clamp(22px,3vw,46px); border-radius:26px; border:1px solid #b499ff66;
+  background:radial-gradient(ellipse at 84% 115%,#458dc0,transparent 56%),linear-gradient(114deg,#392574,#513593 52%,#232867);
+}
+.kids-sky > svg { position:absolute; z-index:-1; width:44%; right:1%; height:100%; top:0 }
+.kids-sky h1 { margin:0; font-size:clamp(28px,4vw,58px); letter-spacing:-.045em }
+.kids-sky p { max-width:54%; margin:8px 0 20px; color:#f3ecff; font-size:clamp(15px,1.4vw,21px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.kids-sky div { display:flex; gap:10px; flex-wrap:wrap; max-width:59% }
+.kids-sky button { display:flex; align-items:center; gap:7px; min-height:46px; padding:10px 17px; font-weight:700; border-radius:30px; background:#30225e; border:1px solid #ffffff50; color:white }
+.kids-sky button:first-child { background:#a4f7ef; color:#191638 }
+.kids-sky button:hover,.kids-sky button:focus-visible { background:#fff3a8; color:#191638 }
+.kids-home .media-card { border-radius:18px }
+@media(max-width:660px){
+  .kids-sky { padding:20px 14px }
+  .kids-sky > svg { top:2px; height:90px; width:40%; right:0 }
+  .kids-sky div { max-width:none; gap:6px }
+  .kids-sky button { padding:8px 10px; font-size:13px }
+  .kids-sky p { max-width:62%; font-size:13px }
+}

@@ -1,0 +1,30 @@
+name: Guardian availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: guardian-availability
+  cancel-in-progress: false
+jobs:
+  probe:
+    # Disabled by default; explicitly activate only after preview approval.
+    if: github.ref == 'refs/heads/main' && vars.VELYON_GUARDIAN_ENABLED == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check public service without credentials
+        run: node --experimental-strip-types scripts/guardian-health.mjs
+      - name: Report health check failure
+        if: failure()
+        run: |
+          echo "::error::Guardian: a disponibilidade ou a versão pública não foi confirmada; examine a execução."
+          echo "Guardian não confirmou a disponibilidade ou versão após duas tentativas. Verifique o deploy e a API; nenhuma alteração automática foi executada." >> "$GITHUB_STEP_SUMMARY"
