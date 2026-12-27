@@ -146,7 +146,11 @@ test("créditos iniciam contagem de cinco segundos sem sair de tela cheia", asyn
   await card(page,"Série de Teste").click();
   await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>document.fullscreenElement===document.documentElement)).toBe(true);
-  await player(page).getByRole("button",{name:"Pular abertura"}).click();
+  const skip=player(page).getByRole("button",{name:"Pular abertura"});
+  await expect(skip).toBeVisible();
+  const bottom=await skip.evaluate(el=>{const r=el.getBoundingClientRect();return (innerHeight-r.bottom)/innerHeight});
+  expect(bottom).toBeLessThan(.23);
+  await skip.click();
   await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(2);
   await media(page).evaluate(v=>{v.currentTime=6.2});
   const prompt=player(page).getByRole("region",{name:"Próximo episódio"});
@@ -1608,4 +1612,69 @@ test("navegador celular mantém rotação livre ao trocar episódios do Drive e 
   await page.keyboard.press("Escape");
   await expect(player(page)).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>window.rotationCalls.at(-1))).toBe("unlock");
+});
+
+test("fullscreen negado mantém a sessão no viewport entre episódios",async({page})=>{
+ await page.addInitScript(()=>{
+  window.fullscreenAttempts=0;
+  Element.prototype.requestFullscreen=function(){window.fullscreenAttempts++;return Promise.reject(new DOMException("Denied","NotAllowedError"))};
+ });
+ await page.goto("/");await openCatalog(page,"Séries");await card(page,"Série de Teste").click();
+ await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+ await expect(page.locator("[data-playback-screen=viewport] > .player-overlay")).toBeVisible();
+ await expect.poll(()=>player(page).evaluate(el=>Math.abs(el.getBoundingClientRect().height-innerHeight)<2)).toBe(true);
+ await expect.poll(()=>page.evaluate(()=>window.fullscreenAttempts)).toBe(1);
+ await player(page).hover();
+ await player(page).getByRole("button",{name:"Próximo episódio",exact:true}).click();
+ await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
+ await expect(page.locator("[data-playback-screen=viewport] > .player-overlay")).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.fullscreenAttempts)).toBe(1);
+ await expect.poll(()=>player(page).evaluate(el=>Math.abs(el.getBoundingClientRect().height-innerHeight)<2)).toBe(true);
+});
+
+test("Drive cloud reconecta automaticamente e retoma sem desmontar a tela cheia",async({page})=>{
+ await page.addInitScript(()=>{Element.prototype.requestFullscreen=()=>Promise.reject(new DOMException("Denied","NotAllowedError"))});
+ const item={...directTitle,stream:undefined,title:"Recuperação fictícia Drive",id:"drive-recovery",driveId:"recovery",cloudDrive:true,kind:"Filme"};
+ await page.route("**/api/drive/catalog",r=>r.fulfill({json:{items:[item]}}));
+ let mediaRequests=0;
+ await page.route("**/api/acervo?id=recovery",r=>{mediaRequests++;return serveMP4(r)});
+ await page.goto("/");
+ // Search directly: Drive titles can be beyond the first paginated film shelf.
+ await nav(page,"Pesquisar").click();
+ await page.getByPlaceholder("Buscar filmes, séries e canais...").fill(item.title);
+ await expect(card(page,item.title)).toBeVisible();
+ await card(page,item.title).click();
+ await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThan(1);
+ await media(page).evaluate(v=>{v.currentTime=6});
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime)).toBeGreaterThanOrEqual(6);
+ const requestsBefore=mediaRequests;
+ const before=await media(page).evaluate(v=>{const t=v.currentTime;v.dispatchEvent(new Event("error"));return t});
+ await expect(player(page).getByText("Reconectando automaticamente…")).toBeVisible();
+ await expect.poll(()=>mediaRequests,{timeout:8000}).toBeGreaterThan(requestsBefore);
+ await expect(media(page)).toBeVisible();
+ // After a new request, position must be restored immediately, not replayed from zero.
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime),{timeout:3000}).toBeGreaterThanOrEqual(before-.25);
+ await expect.poll(()=>media(page).evaluate(v=>v.currentTime),{timeout:3000}).toBeGreaterThan(before+.1);
+ await expect(page.locator("[data-playback-screen=viewport] > .player-overlay")).toBeVisible();
+});
+
+test("sem créditos confirmados oferece avanço manual, sem contagem prematura",async({page})=>{
+  const file=join(fixtureDir,"manual-next-duration.mp4");
+  execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=blue:s=32x18:r=1","-t","600","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",file]);
+  const bytes=readFileSync(file);
+  await page.route("https://video.blender.org/velyon-manual-next.mp4",r=>serveMP4Bytes(r,bytes));
+  await page.route("**/catalog.json",r=>r.fulfill({json:{version:1,items:directFixtures.map(item=>({...item,stream:"https://video.blender.org/velyon-manual-next.mp4"}))}}));
+  await page.goto("/");await openCatalog(page,"Séries");await card(page,"Série de Teste").click();
+  await dialog(page).getByRole("button",{name:"Assistir",exact:true}).click();
+  await expect.poll(()=>media(page).evaluate(v=>v.duration)).toBeGreaterThan(590);
+  await media(page).evaluate(v=>{v.currentTime=545});
+  const prompt=player(page).getByRole("region",{name:"Próximo episódio"});
+  await expect(prompt.getByRole("button",{name:"Assistir agora"})).toBeVisible();
+  await expect(prompt.getByText(/Próximo episódio em/)).toHaveCount(0);
+  await page.waitForTimeout(5500);
+  await expect(player(page).locator("header strong")).toHaveText("Episódio inicial");
+  await prompt.getByRole("button",{name:"Assistir agora"}).click();
+  await expect(player(page).locator("header strong")).toHaveText("Segundo episódio");
+  await expect.poll(()=>page.evaluate(()=>document.fullscreenElement===document.documentElement)).toBe(true);
 });

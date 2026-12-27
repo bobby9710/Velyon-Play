@@ -18,6 +18,11 @@ export function creditsReached(item: EpisodeCues, position: number, duration: nu
   return validEpisodeCues(item) && item.creditsStart !== undefined && Number.isFinite(duration) &&
     item.creditsStart < duration && position >= item.creditsStart;
 }
+/** Manual navigation near the end, never evidence of actual credits. */
+export function showManualNext(position:number,duration:number){
+  return Number.isFinite(position)&&Number.isFinite(duration)&&duration>=180&&
+    position>=duration-Math.min(90,duration*.1)&&position<=duration;
+}
 export function parseEpisodeCues(start: string, end: string, credits: string): EpisodeCues {
   if (!!start.trim() !== !!end.trim()) throw new Error("Preencha o início e o fim da abertura.");
   const result = {
