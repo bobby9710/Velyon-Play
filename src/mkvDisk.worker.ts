@@ -1,3 +1,4 @@
+import {originalGeometry,sameGeometry} from "./smartQuality";
 import {subtitleTrailer} from "./subtitleTrailer";
 import {BlobSource,Conversion,Input,MATROSKA,MP4,Mp4OutputFormat,Output,StreamTarget,TextSubtitleSource} from "mediabunny";
 import {FFmpeg,FFFSType} from "@ffmpeg/ffmpeg";
@@ -45,8 +46,8 @@ async function probe(file:File,extract=false):Promise<{info:Probe;subtitles:{str
 async function run(file:File,name:string){
   const {info:before,subtitles}=await probe(file,true), videos=media(before,"video"), audio=media(before,"audio");
   if(!before.format?.format_name.split(",").includes("matroska")||videos.length!==1||!Number.isFinite(Number(before.format.duration))||Number(before.format.duration)<=0)throw Error("MKV inválido ou com múltiplas faixas de vídeo.");
-  const v=videos[0];
-  const copyVideo=v.codec_name==="h264"&&v.pix_fmt==="yuv420p"&&!!v.level&&v.level<=42&&Math.max(v.width||0,v.height||0)<=1920&&Math.min(v.width||0,v.height||0)<=1080;
+  const v=videos[0],geometry=originalGeometry(v);
+  const copyVideo=v.codec_name==="h264"&&v.pix_fmt==="yuv420p"&&!!v.level&&v.level<=52;
   // Re-encoding needs an actual WebCodecs encoder. No fallback silently drops tracks.
   if(audio.some(a=>!a.channels||a.channels>6))throw Error("Áudio com mais de seis canais ou canais desconhecidos.");
   if(copyVideo&&audio.every(a=>a.codec_name==="aac"&&a.profile==="LC")&&file.size>smartMp4Limit+64*1024**2)throw Error("O vídeo sem perda excederia o limite atual de envio de 5 GiB.");
@@ -82,7 +83,7 @@ async function run(file:File,name:string){
     output=new Output({format:new Mp4OutputFormat({fastStart:false}),target});
     const c=await Conversion.init({
       input,output,tracks:"all",showWarnings:false,composable:subtitles.length>0,copy:{mode:copyVideo&&audio.every(a=>a.codec_name==="aac"&&a.profile==="LC")?"forced":"preferred"},
-      video:copyVideo?{codec:"avc"}:{codec:"avc",forceTranscode:true,width:Math.min(v.width||1920,1920),height:Math.min(v.height||1080,1080),fit:"contain"},
+      video:copyVideo?{codec:"avc"}:{codec:"avc",forceTranscode:true,...geometry,fit:"contain"},
       audio:async(track)=>({codec:"aac",numberOfChannels:await track.getNumberOfChannels(),forceTranscode:(await track.getCodecParameterString())!=="mp4a.40.2"}),
     });
     if(!c.isValid||c.discardedTracks.length||c.utilizedTracks.length!==tracks.length)throw Error("Os codecs deste MKV não podem ser convertidos integralmente neste navegador.");
@@ -112,6 +113,7 @@ async function run(file:File,name:string){
     const outVideo=await validation.getVideoTracks(),outAudio=await validation.getAudioTracks();
     const duration=await validation.computeDuration();
     if(outVideo.length!==1||await outVideo[0].getCodec()!=="avc"||outAudio.length!==audio.length||!Number.isFinite(duration)||Math.abs(duration-Number(before.format.duration))>Math.min(2,Math.max(.5,Number(before.format.duration)*.002)))throw Error("A conversão não preservou o vídeo, as faixas ou sua duração.");
+    if(!sameGeometry(geometry,{width:await outVideo[0].getCodedWidth(),height:await outVideo[0].getCodedHeight()}))throw Error("A conversão alterou a resolução original. Nenhum arquivo foi enviado.");
     if(subtitles.length){
       const {info:after}=await probe(result);
       const actual=media(after,"subtitle").concat(after.streams.filter(s=>s.codec_type==="data"&&s.codec_tag_string==="wvtt"));

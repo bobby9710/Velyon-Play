@@ -32,3 +32,14 @@ test("legenda de texto final termina no instante original, sem permanecer até o
   assert.equal(finishWebVtt(text,3),text);
   assert.throws(()=>finishWebVtt("WEBVTT",3));
 });
+
+test("Smart Quality preserva 4K e rejeita resultado menor",()=>{
+ const hi={...v,width:3840,height:2160,level:51};
+ const src={...input,streams:[hi,a,s]};
+ const dst={...output,streams:[hi,...output.streams.slice(1)]};
+ const args=conversionArgs(src,"/in","/out",1000);
+ assert.equal(args[args.indexOf("-c:v")+1],"copy");
+ assert.doesNotThrow(()=>validateConversion(src,dst));
+ assert.throws(()=>validateConversion(src,output));
+ assert.ok(!conversionArgs({...src,streams:[{...hi,codec_name:"vp9"},a,s]},"/in","/out",1000).includes("-vf"));
+});

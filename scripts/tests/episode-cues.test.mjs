@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {introTarget,creditsReached,parseEpisodeCues,validEpisodeCues} from '../../src/episodeCues.ts';
+import {introTarget,creditsReached,showManualNext,parseEpisodeCues,validEpisodeCues} from '../../src/episodeCues.ts';
 import {parseDriveEdits,applyDriveEdits} from '../../src/driveEdits.ts';
 test('marcações de episódio respeitam os limites reais e não adivinham cenas',()=>{
  const cues=parseEpisodeCues('3','10','40');
@@ -26,4 +26,13 @@ test('edições Drive preservam marcações por episódio sem contaminar outros 
  const applied=applyDriveEdits(items,edits);
  assert.equal(applied[0].creditsStart,40);assert.equal(applied[1].creditsStart,undefined);
  assert.throws(()=>parseDriveEdits([{...edit,creditsStart:5}]));
+});
+
+test('atalho manual nos últimos 90 segundos não confirma créditos',()=>{
+ assert.equal(showManualNext(1329,1420),false);
+ assert.equal(showManualNext(1330,1420),true);
+ assert.equal(showManualNext(1400,1420),true);
+ assert.equal(creditsReached({},1400,1420),false);
+ assert.equal(showManualNext(50,60),false);
+ assert.equal(showManualNext(170,Infinity),false);
 });
