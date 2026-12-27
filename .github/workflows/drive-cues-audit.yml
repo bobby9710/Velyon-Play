@@ -1,4 +1,4 @@
-name: Read-only Drive cue audit (PR 32)
+name: Read-only acoustic diagnostic (PR 32)
 on:
   push:
     branches: [preview/drive-cues-audit-32]
@@ -9,7 +9,7 @@ jobs:
   audit:
     name: Analyze 26 episodes against preview
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +17,7 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install chrome
-      - run: node --experimental-strip-types scripts/audit-drive-cues.mjs
+      - run: node --experimental-strip-types --test scripts/audit/acoustic.test.mjs
+      - run: node --experimental-strip-types scripts/audit-drive-acoustic.mjs
         env:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
