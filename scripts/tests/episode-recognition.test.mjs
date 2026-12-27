@@ -93,3 +93,15 @@ test('dense visual recognition aligns shifted sequences, tolerates limited inter
  const staticFrames=episodes.map(e=>({...e,opening:e.opening.map(f=>({...f,signature:sig(123)}))}));
  assert.equal(recognizeRepeatedSequences(staticFrames)[0].intro,undefined);
 });
+
+test('half-second visual grid preserves shifted full sequences and post-credit protection',()=>{
+ const dense=(start,seed,n)=>Array.from({length:n},(_,i)=>({time:start+i*.5,signature:sig(seed+i)}));
+ const episodes=[0,.5,1.5].map((offset,i)=>({duration:600,step:.5,
+  opening:[...dense(0,1000+i*100,30+offset*2),...dense(15+offset,100,150),...dense(90+offset,3000+i*200,70)],
+  closing:dense(510,900,180)}));
+ const out=recognizeRepeatedSequences(episodes);
+ assert.deepEqual(out[0],{intro:{start:15,end:89.5},creditsStart:510});
+ const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-12),...dense(594,3000,12)]}:e);
+ assert.equal(recognizeRepeatedSequences(post)[0].creditsStart,undefined);
+ assert.deepEqual(recognizeRepeatedSequences([episodes[0],{...episodes[1],step:1},episodes[2]]),[{},{},{}]);
+});

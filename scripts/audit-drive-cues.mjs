@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 import { appendFile } from 'node:fs/promises';
 import { applyDriveEdits, parseDriveEdits } from '../src/driveEdits.ts';
 
-const preview = 'https://velyon-play-3h51dy79f-roberts-projects-36e32c85.vercel.app';
+const preview = 'https://velyon-play-la75p5uln-roberts-projects-36e32c85.vercel.app';
 const endpoint = preview + '/api/acervo';
 const token = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 if (!token) throw new Error('Configure the CI-only VERCEL_AUTOMATION_BYPASS_SECRET before running this audit.');
@@ -17,11 +17,11 @@ const get = async (url, extraHeaders={}) => {
   return r.json();
 };
 let status;
-for(let attempt=0;attempt<12;attempt++){
- try{status=await get(endpoint+'?status=1');break}catch(e){
- if(!/HTTP (200|404|503)\)/.test(String(e))||attempt===11)throw e;
- await new Promise(r=>setTimeout(r,10000));
- }
+for(let attempt=0;attempt<18;attempt++){
+  try{status=await get(endpoint+'?status=1');break}catch(error){
+    if(attempt===17)throw error;
+    await new Promise(resolve=>setTimeout(resolve,10000));
+  }
 }
 if (!status.configured || !status.publicAccess) throw new Error('Preview does not permit unauthenticated reads; stopping.');
 const catalog = await get(endpoint);
@@ -113,7 +113,7 @@ try {
       const c=new AbortController();const timer=setTimeout(()=>c.abort(),15000);
       let chapters;
       try{chapters=await scanDriveChapters(source.url,c.signal)}finally{clearTimeout(timer)}
-      const signature=await scanEpisode({url:source.url},undefined,150000);
+      const signature=await scanEpisode({url:source.url},undefined,180000);
       window.auditRows.push({source,chapters,signature});
       return {opening:signature?.opening.length??0,closing:signature?.closing.length??0,chapters:!!chapters.intro||chapters.creditsStart!==undefined};
     };
@@ -137,7 +137,7 @@ try {
   const lines=['## Read-only Drive cue audit (PR #32)','',
     '| Episode | Opening frames | Closing frames | Intro | Credits |','|---|---:|---:|---|---|',
     ...report.map(r=>'| '+r.episode+' | '+r.openingFrames+' | '+r.closingFrames+' | '+(r.intro?r.intro.start+'–'+r.intro.end:'unverified')+' | '+(r.credits??'unverified')+' |'),
-    '', 'Candidate coverage only; timestamps from visual recognition require playback validation. No media, identifiers or credentials retained.'];
+    '', 'Candidate coverage only; half-second visual recognition requires playback validation. No media, identifiers or credentials retained.'];
   console.log(lines.join('\n'));
   if(process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,lines.join('\n')+'\n');
   if(report.length!==26||report.some(r=>!r.intro||r.credits===null)) throw new Error('Cue coverage incomplete; release blocked.');

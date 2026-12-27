@@ -42,3 +42,12 @@ test('dense checkpoints preserve 26 complete episode signatures without exceedin
  assert.deepEqual(loadScanCheckpoint('dense',ids,storage),rows);
  assert.deepEqual(cachedEpisodeSignature('/api/acervo?id=7',storage),signature);
 });
+
+test('compact checkpoint retains all 26 half-second signatures losslessly',()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>{assert.ok(v.length<2_600_000);data.set(k,v)},removeItem:k=>data.delete(k)};
+ const frame=time=>({time,signature:Array.from({length:144},(_,i)=>(i%97)-48)});
+ const signature={duration:1400,step:.5,opening:Array.from({length:601},(_,i)=>frame(i*.5)),closing:Array.from({length:240},(_,i)=>frame(1280+i*.5))};
+ const ids=Array.from({length:26},(_,i)=>String(i));const rows=ids.map(id=>({id,source:'/api/acervo?id='+id,cues:{},signature}));
+ assert.equal(saveScanCheckpoint('dense-half',rows,storage),true);
+ assert.deepEqual(loadScanCheckpoint('dense-half',ids,storage),rows);
+});

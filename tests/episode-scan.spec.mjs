@@ -36,10 +36,11 @@ test('Drive visual worker decodes actual synthetic video through strict cached b
    const result=await page.evaluate(async id=>{
     const {scanEpisode}=await import('/src/episodeScan.ts');
     const s=await scanEpisode({url:'/api/acervo?id='+id},undefined,35000);
-    return s&&{opening:s.opening.length,closing:s.closing.length,last:s.closing.at(-1)?.time,duration:s.duration};
+    return s&&{opening:s.opening.length,closing:s.closing.length,last:s.closing.at(-1)?.time,duration:s.duration,step:s.step};
    },id);
    expect(result?.opening).toBeGreaterThan(20);
    expect(result?.closing).toBeGreaterThan(20);
+   expect(result?.step).toBe(.5);
    expect(result.duration-result.last).toBeLessThanOrEqual(1.1);
    expect(requests-before).toBeLessThan(40);
   }
