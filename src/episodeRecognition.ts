@@ -23,10 +23,10 @@ export function mergeRecognizedCues(explicit:EpisodeCues,detected:EpisodeCues):E
 
 // Tiny downsampled visual signatures, not images, audio, or media payloads.
 export type VisualFrame={time:number;signature:number[]};
-export type EpisodeSignature={duration:number;opening:VisualFrame[];closing:VisualFrame[];step?:1|4};
-export const visualStep=1;
+export type EpisodeSignature={duration:number;opening:VisualFrame[];closing:VisualFrame[];step?:0.5|1|4};
+export const visualStep=0.5 as const;
 export const visualOpeningWindow=300;
-export const visualFrameLimit=320;
+export const visualFrameLimit=640;
 /** A partially scanned window is useful evidence, but never a durable cache hit. */
 export function completeVisualScan(s:EpisodeSignature){
  return s.opening.length>=6&&s.closing.length>=6&&s.duration-s.closing[s.closing.length-1].time<=1.1&&s.opening[s.opening.length-1].time>=Math.min(visualOpeningWindow,s.duration*.3)-2*(s.step??4);
@@ -46,7 +46,7 @@ function black(f:VisualFrame){return f.signature.every(v=>v===0)}
 function similar(a:VisualFrame,b:VisualFrame){
  if(a.signature.length!==144||b.signature.length!==144)return false;
  if(black(a)||black(b))return black(a)&&black(b);
- let d=0;for(let i=0;i<144;i++)d+=Math.abs(a.signature[i]-b.signature[i]);
+ let d=0;for(let i=0;i<144;i++){d+=Math.abs(a.signature[i]-b.signature[i]);if(d>576)return false;}
  return d/144<=4; // conservative, exposure-normalized pixel distance
 }
 // Ending titles can change over a shared moving background. Require most
@@ -102,11 +102,11 @@ function common(a:VisualFrame[],others:VisualFrame[][],terminal:boolean,duration
 // frames inside a run are acceptable, never at the terminal boundary.
 type DenseRun={start:number;end:number;matches:Set<number>};
 const densePairCache=new WeakMap<VisualFrame[],WeakMap<VisualFrame[],DenseRun[]>>();
-function densePair(a:VisualFrame[],b:VisualFrame[],terminal:boolean,duration:number,otherDuration:number):DenseRun[]{
+function densePair(a:VisualFrame[],b:VisualFrame[],terminal:boolean,duration:number,otherDuration:number,step:number):DenseRun[]{
  let cache=densePairCache.get(a);if(!cache){cache=new WeakMap();densePairCache.set(a,cache)}
  const cached=cache.get(b);if(cached)return cached;
- const origin=terminal?duration-1:0,peerOrigin=terminal?otherDuration-1:0;
- const A=new Map(a.map(f=>[Math.round(f.time-origin),f])),B=new Map(b.map(f=>[Math.round(f.time-peerOrigin),f]));
+ const origin=terminal?duration-step:0,peerOrigin=terminal?otherDuration-step:0;
+ const A=new Map(a.map(f=>[Math.round((f.time-origin)/step),f])),B=new Map(b.map(f=>[Math.round((f.time-peerOrigin)/step),f]));
  const first=Math.min(...A.keys()),last=Math.max(...A.keys());
  if(!Number.isFinite(first)||!Number.isFinite(last)||!B.size)return [];
  const low=terminal?0:Math.min(...B.keys())-last,high=terminal?0:Math.max(...B.keys())-first;
@@ -114,9 +114,9 @@ function densePair(a:VisualFrame[],b:VisualFrame[],terminal:boolean,duration:num
  for(let shift=low;shift<=high;shift++){
   let match:Set<number>=new Set(),start=0,end=0,misses=0;
   const finish=()=>{
-   if(match.size>=20&&end-start>=24&&match.size/(end-start+1)>=.78&&
-    (terminal?end===0&&Array.from({length:6},(_,i)=>-i).every(i=>match.has(i)):last>end+1)&&
-    distinct([...match].map(i=>A.get(i)!).filter(f=>!black(f)))&&[...match].filter(i=>!black(A.get(i)!)).length>=20){
+   if(match.size>=20/step&&(end-start)*step>=24&&match.size/(end-start+1)>=.78&&
+    (terminal?end===0&&Array.from({length:Math.ceil(6/step)},(_,i)=>-i).every(i=>match.has(i)):(last-end)*step>1)&&
+    distinct([...match].map(i=>A.get(i)!).filter(f=>!black(f)))&&[...match].filter(i=>!black(A.get(i)!)).length>=20/step){
     runs.push({start,end,matches:match});
    }
    match=new Set();misses=0;
@@ -125,38 +125,40 @@ function densePair(a:VisualFrame[],b:VisualFrame[],terminal:boolean,duration:num
    const x=A.get(i),y=B.get(i+shift);
    const ok=x&&y&&similarClosing(x,y);
    if(ok){if(!match.size)start=i;end=i;match.add(i);misses=0}
-   else if(match.size&&++misses>2)finish();
+   else if(match.size&&++misses>2/step)finish();
   }
   finish();
  }
  const result=runs.sort((x,y)=>(y.end-y.start)-(x.end-x.start)).slice(0,24);cache.set(b,result);return result;
 }
-function denseCommon(a:VisualFrame[],others:VisualFrame[][],terminal:boolean,duration:number,otherDurations:number[]){
+function denseCommon(a:VisualFrame[],others:VisualFrame[][],terminal:boolean,duration:number,otherDurations:number[],step:number){
  if(others.length!==2)return;
- const pairs=others.map((b,i)=>densePair(a,b,terminal,duration,otherDurations[i]));
+ const pairs=others.map((b,i)=>densePair(a,b,terminal,duration,otherDurations[i],step));
  const choices:{start:number;end:number;score:number}[]=[];
  for(const x of pairs[0])for(const y of pairs[1]){
   const start=Math.max(x.start,y.start),end=Math.min(x.end,y.end);
-  if(end-start<24)continue;
+  if((end-start)*step<24)continue;
   const n=end-start+1;
   const overlap=[...x.matches].filter(i=>i>=start&&i<=end&&y.matches.has(i));
-  if(overlap.length<20||overlap.length/n<.70)continue;
+  if(overlap.length<20/step||overlap.length/n<.70)continue;
   // Boundaries must be directly supported by both peers.
   const lo=overlap[0],hi=overlap[overlap.length-1];
-  if(hi-lo<24||terminal&&hi!==0)continue;
+  if((hi-lo)*step<24||terminal&&hi!==0)continue;
   choices.push({start:lo,end:hi,score:hi-lo});
  }
  choices.sort((a,b)=>b.score-a.score);
- const best=choices[0];if(!best||choices.some(c=>c.score>=best.score-4&&(c.end<best.start||c.start>best.end)))return;
- const origin=terminal?duration-1:0;
- return {start:best.start+origin,end:best.end+origin};
+ const best=choices[0];if(!best||choices.some(c=>c.score>=best.score-4/step&&(c.end<best.start||c.start>best.end)))return;
+ const origin=terminal?duration-step:0;
+ return {start:best.start*step+origin,end:best.end*step+origin};
 }
 /** Conservative visual candidates; callers must validate consensus and avoid skipping unverified scenes. */
 export function recognizeRepeatedSequences(episodes:readonly EpisodeSignature[]):EpisodeCues[]{
  if(episodes.length<3||episodes.length>12||episodes.some(e=>!Number.isFinite(e.duration)||e.duration<180||e.opening.length>visualFrameLimit||e.closing.length>visualFrameLimit))return episodes.map(()=>({}));
  return episodes.map((e,i)=>{
   const other=episodes.filter((_,j)=>j!==i);
-  const matcher=episodes.every(x=>x.step===1)?denseCommon:common;
+  const step=e.step??4;
+  if(episodes.some(x=>(x.step??4)!==step))return {}; // never compare mismatched sample grids
+  const matcher=step===4?common:(a:VisualFrame[],b:VisualFrame[][],terminal:boolean,duration:number,durations:number[])=>denseCommon(a,b,terminal,duration,durations,step);
   const a=matcher(e.opening,other.map(x=>x.opening),false,e.duration,other.map(x=>x.duration));
   const b=matcher(e.closing,other.map(x=>x.closing),true,e.duration,other.map(x=>x.duration));
   // Skip only through the last matching sample, not the next unverified scene.
