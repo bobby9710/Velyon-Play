@@ -33,6 +33,21 @@ test('rejeita frames estáticos e créditos que não terminam no fim de todos os
  const episodes=[0,1,2].map(i=>({duration:600,opening:Array.from({length:10},(_,j)=>({time:j*4,signature:sig(7)})),closing:frames(i===2?535:579,200,6)}));
  assert.deepEqual(recognizeRepeatedSequences(episodes),[{},{},{}]);
 });
+test('créditos recorrentes com quadros pretos capturados no final, sem confundir amostras ausentes',()=>{
+ const rgba=new Uint8ClampedArray(16*9*4);for(let i=3;i<rgba.length;i+=4)rgba[i]=255;
+ const signature=visualSignature(rgba,true);
+ assert.deepEqual(signature,Array(144).fill(0));
+ assert.equal(visualSignature(rgba),undefined);
+ assert.equal(visualSignature(new Uint8ClampedArray(16*9*4),true),undefined);
+ const episodes=[0,1,2].map(()=>({duration:600,opening:[],closing:[...frames(571,200,6),{time:595,signature},{time:599,signature}]}));
+ assert.deepEqual(recognizeRepeatedSequences(episodes),Array.from({length:3},()=>({creditsStart:571})));
+ const missing=episodes.map((e,i)=>i===2?{...e,closing:e.closing.slice(0,-1)}:e);
+ assert.deepEqual(recognizeRepeatedSequences(missing),[{},{},{}]);
+ const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-1),{time:599,signature:sig(999)}]}:e);
+ assert.deepEqual(recognizeRepeatedSequences(post),[{},{},{}]);
+ const darkOnly=episodes.map(e=>({...e,closing:e.closing.map(f=>({...f,signature}))}));
+ assert.deepEqual(recognizeRepeatedSequences(darkOnly),[{},{},{}]);
+});
 test('arquivos reais fictícios MKV e MP4 com capítulos, sem ler a mídia inteira',{skip:spawnSync('ffmpeg',['-version']).status!==0},async()=>{
  const dir=mkdtempSync(join(tmpdir(),'velyon-chapters-'));
  try{
@@ -55,4 +70,38 @@ test('marcações confirmadas sobrevivem à validação da Comunidade e publica�
  assert.deepEqual(entries[0].intro,draft.intro);
  assert.throws(()=>validateDraft({...draft,creditsStart:10}));
  assert.equal(validateDraft({...draft,kind:'Filme'}).intro,undefined);
+});
+
+test('créditos com texto variável localizado mantêm consenso terminal, sem aceitar cena pós-créditos',()=>{
+ const episodes=[0,1,2].map(i=>({duration:600,opening:[],closing:frames(551,200,13).map(f=>({...f,signature:f.signature.map((v,j)=>j%16>=12&&Math.floor(j/16)<6?v+i*16:v)}))}));
+ assert.deepEqual(recognizeRepeatedSequences(episodes),Array.from({length:3},()=>({creditsStart:551})));
+ const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-1),{time:599,signature:sig(999)}]}:e);
+ assert.deepEqual(recognizeRepeatedSequences(post),[{},{},{}]);
+});
+
+test('dense visual recognition aligns shifted sequences, tolerates limited interior gaps and protects the final scene',()=>{
+ const dense=(start,seed,n)=>Array.from({length:n},(_,i)=>({time:start+i,signature:sig(seed+i)}));
+ const episodes=[0,1,3].map((offset,i)=>({duration:600,step:1,
+  opening:[...dense(0,1000+100*i,15+offset),...dense(15+offset,100,45),...dense(60+offset,3000+i*200,35)],
+  closing:dense(550,900,50)}));
+ episodes[1].opening=episodes[1].opening.filter(f=>f.time!==30&&f.time!==31);
+ episodes[2].closing=episodes[2].closing.filter(f=>f.time!==565&&f.time!==566);
+ const out=recognizeRepeatedSequences(episodes);
+ assert.deepEqual(out[0],{intro:{start:15,end:59},creditsStart:550});
+ const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-1),{time:599,signature:sig(99999)}]}:e);
+ assert.equal(recognizeRepeatedSequences(post)[0].creditsStart,undefined);
+ const staticFrames=episodes.map(e=>({...e,opening:e.opening.map(f=>({...f,signature:sig(123)}))}));
+ assert.equal(recognizeRepeatedSequences(staticFrames)[0].intro,undefined);
+});
+
+test('half-second visual grid preserves shifted full sequences and post-credit protection',()=>{
+ const dense=(start,seed,n)=>Array.from({length:n},(_,i)=>({time:start+i*.5,signature:sig(seed+i)}));
+ const episodes=[0,.5,1.5].map((offset,i)=>({duration:600,step:.5,
+  opening:[...dense(0,1000+i*100,30+offset*2),...dense(15+offset,100,150),...dense(90+offset,3000+i*200,70)],
+  closing:dense(510,900,180)}));
+ const out=recognizeRepeatedSequences(episodes);
+ assert.deepEqual(out[0],{intro:{start:15,end:89.5},creditsStart:510});
+ const post=episodes.map((e,i)=>i===2?{...e,closing:[...e.closing.slice(0,-12),...dense(594,3000,12)]}:e);
+ assert.equal(recognizeRepeatedSequences(post)[0].creditsStart,undefined);
+ assert.deepEqual(recognizeRepeatedSequences([episodes[0],{...episodes[1],step:1},episodes[2]]),[{},{},{}]);
 });
